@@ -1,7 +1,7 @@
 /**
  * The shared settings, the working set and the scheduled transactions on WebDAV, as delta sync (see
  * sync/deltaSync.ts): upload, check, merge, compact, and the devices found in the folder. The
- * folder holds the same flat objects as the S3 bucket, with file names `cashier-<kind>-<name>`.
+ * folder holds the same objects as the S3 bucket, in the same directories (see webdavRemoteStore.ts).
  *
  * A background action must not create the scheduled-transactions store, which would pre-empt its
  * first-launch migration prompt (see webdavAutoBackupService), so it is skipped while it does not

@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
 const mocks = vi.hoisted(() => ({
-	/** The WebDAV folder: file name -> content. */
+	/** The WebDAV folder: path -> content, in real nested directories (see webdavRemoteStore.ts). */
 	files: new Map<string, Uint8Array>(),
-	/** Names of the files PUT, in order. */
+	dirs: new Set<string>(['']),
+	/** Paths PUT, in order. */
 	puts: [] as string[],
 	putStatus: 201,
 	clientArgs: [] as unknown[][],
@@ -22,6 +23,14 @@ vi.mock('#lib/utils/webdav', () => ({
 			mocks.clientArgs.push(args);
 		}
 		fileUrl = (name: string) => `https://dav.example.com/${name}`;
+		mkcol = async (path: string) => {
+			const dir = path.replace(/^\/+|\/+$/g, '');
+			if (mocks.dirs.has(dir)) {
+				return new Response('', { status: 405, statusText: 'Method Not Allowed' });
+			}
+			mocks.dirs.add(dir);
+			return new Response('', { status: 201 });
+		};
 		put = async (name: string, body: Uint8Array) => {
 			mocks.puts.push(name);
 			if (mocks.putStatus !== 201) {
@@ -34,13 +43,38 @@ vi.mock('#lib/utils/webdav', () => ({
 			const body = mocks.files.get(name);
 			return body ? new Response(body as BlobPart) : new Response('', { status: 404 });
 		};
-		list = async () =>
-			[...mocks.files].map(([name, body]) => ({
-				name,
-				isDirectory: false,
-				size: body.length,
-				lastModified: new Date()
-			}));
+		/** Depth-1 listing: the direct children (files and sub-directories) of `path`. */
+		list = async (path = '') => {
+			const dir = path.replace(/^\/+|\/+$/g, '');
+			const prefix = dir ? `${dir}/` : '';
+			const entries: {
+				name: string;
+				isDirectory: boolean;
+				size: number | null;
+				lastModified: Date | null;
+			}[] = [];
+			const seen = new Set<string>();
+			for (const d of mocks.dirs) {
+				if (d === dir || !d.startsWith(prefix)) continue;
+				const rest = d.slice(prefix.length);
+				if (rest.includes('/') || seen.has(rest)) continue;
+				seen.add(rest);
+				entries.push({ name: rest, isDirectory: true, size: null, lastModified: null });
+			}
+			for (const [name, body] of mocks.files) {
+				if (!name.startsWith(prefix)) continue;
+				const rest = name.slice(prefix.length);
+				if (rest.includes('/') || seen.has(rest)) continue;
+				seen.add(rest);
+				entries.push({
+					name: rest,
+					isDirectory: false,
+					size: body.length,
+					lastModified: new Date()
+				});
+			}
+			return entries;
+		};
 		exists = async (name: string) => mocks.files.has(name);
 		lastModified = async (name: string) => (mocks.files.has(name) ? new Date() : null);
 		delete = async (name: string) => {
@@ -99,6 +133,8 @@ async function runBackup() {
 beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 	mocks.files.clear();
+	mocks.dirs.clear();
+	mocks.dirs.add('');
 	mocks.puts.length = 0;
 	mocks.putStatus = 201;
 	mocks.clientArgs.length = 0;
@@ -186,7 +222,7 @@ describe('upload', () => {
 		await runBackup();
 
 		expect(mocks.clientArgs[0]).toEqual([CFG.url, CFG.username, CFG.password]);
-		expect(deltaPuts()).toEqual([`cashier-xacts-${await getDeviceId()}.000001.upd`]);
+		expect(deltaPuts()).toEqual([`crdt/xacts/${await getDeviceId()}.000001.upd`]);
 		expect(get(lastBackupTime)).toBeInstanceOf(Date);
 		expect(mocks.notify).toHaveBeenCalled();
 	});

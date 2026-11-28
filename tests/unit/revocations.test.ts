@@ -20,7 +20,6 @@ import {
 	syncBucketRevocations
 } from '#lib/sync/revocations';
 import { MemoryRemoteStore } from '#lib/sync/remoteStore';
-import { fileNameOf, keyOfFile } from '#lib/services/webdavRemoteStore';
 
 async function device(name: string) {
 	const key = await generateDeviceKey();
@@ -360,10 +359,5 @@ describe('eviction records in a bucket or folder', () => {
 
 		expect(await syncBucketRevocations('store-c', remote, ME)).toEqual([]);
 		expect(await db.peers.get(old.id)).toBeDefined();
-	});
-
-	it('maps the records to WebDAV file names and back', () => {
-		expect(fileNameOf('revocations/abc.json')).toBe('cashier-revocation-abc.json');
-		expect(keyOfFile('cashier-revocation-abc.json')).toBe('revocations/abc.json');
 	});
 });

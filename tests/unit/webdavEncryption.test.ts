@@ -19,42 +19,13 @@ import {
 import { WebDavRemoteStore } from '#lib/services/webdavRemoteStore';
 import { MemoryRemoteStore } from '#lib/sync/remoteStore';
 import type { WebDavClient } from '#lib/utils/webdav';
-
-/** A WebDAV folder in memory, as much of `WebDavClient` as encryption uses. */
-class FakeClient {
-	files = new Map<string, Uint8Array>();
-	fileUrl = (name: string) => `https://dav.example.com/${name}`;
-
-	async list() {
-		return [...this.files].map(([name, body]) => ({
-			name,
-			isDirectory: false,
-			size: body.length,
-			lastModified: new Date()
-		}));
-	}
-	async get(name: string) {
-		const body = this.files.get(name);
-		return body ? new Response(body as BlobPart) : new Response('', { status: 404 });
-	}
-	async put(name: string, body: string | Uint8Array) {
-		this.files.set(name, typeof body === 'string' ? new TextEncoder().encode(body) : body.slice());
-		return new Response('', { status: 201 });
-	}
-	async delete(name: string) {
-		const had = this.files.delete(name);
-		return new Response(null, { status: had ? 204 : 404 });
-	}
-	async lastModified(name: string) {
-		return this.files.has(name) ? new Date() : null;
-	}
-}
+import { FakeWebDavServer as FakeClient } from '../helpers/fakeWebDav';
 
 const asClient = (c: FakeClient) => c as unknown as WebDavClient;
 const bytes = (text: string) => new TextEncoder().encode(text);
 const text = (b: Uint8Array | null | undefined) => (b ? new TextDecoder().decode(b) : null);
-const DELTA = 'cashier-xacts-dev1.000001.upd';
-const LEGACY = 'cashier-xacts-dev2.ydoc';
+const DELTA = 'crdt/xacts/dev1.000001.upd';
+const LEGACY = 'crdt/xacts/dev2.ydoc';
 
 async function configure(enabled: boolean, passphrase = 'secret') {
 	await saveWebDavEncryption({ enabled, passphrase });
@@ -107,7 +78,7 @@ describe('remoteFor', () => {
 	it('refuses when encryption is on but the folder already holds plain files', async () => {
 		await configure(true);
 		const dav = new FakeClient();
-		dav.files.set(DELTA, bytes('plain'));
+		dav.seed(DELTA, bytes('plain'));
 
 		await expect(remoteFor(asClient(dav))).rejects.toMatchObject({ mode: 'needs-encrypt' });
 		await expect(remoteFor(asClient(dav))).rejects.toBeInstanceOf(EncryptionMismatchError);
@@ -115,7 +86,7 @@ describe('remoteFor', () => {
 
 	it('refuses when the folder is encrypted but encryption is off', async () => {
 		const dav = new FakeClient();
-		dav.files.set(KEY_FILE, bytes(JSON.stringify((await createKeyParams('secret')).params)));
+		dav.seed(KEY_FILE, bytes(JSON.stringify((await createKeyParams('secret')).params)));
 
 		await expect(remoteFor(asClient(dav))).rejects.toMatchObject({ mode: 'needs-decrypt' });
 	});
@@ -138,11 +109,11 @@ describe('remoteFor', () => {
 describe('folder state', () => {
 	it('tells whether the folder is encrypted and how many sync files it holds', async () => {
 		const dav = new FakeClient();
-		dav.files.set(DELTA, bytes('x'));
-		dav.files.set('settings.json.gz', bytes('y'));
+		dav.seed(DELTA, bytes('x'));
+		dav.seed('settings.json.gz', bytes('y'));
 		expect(await webDavFolderState(asClient(dav))).toEqual({ encrypted: false, objects: 1 });
 
-		dav.files.set(KEY_FILE, bytes(JSON.stringify((await createKeyParams('a')).params)));
+		dav.seed(KEY_FILE, bytes(JSON.stringify((await createKeyParams('a')).params)));
 		expect((await webDavFolderState(asClient(dav))).encrypted).toBe(true);
 	});
 });
@@ -150,9 +121,9 @@ describe('folder state', () => {
 describe('converting the folder', () => {
 	it('encrypts every sync file and sets the key file, leaving the rest alone', async () => {
 		const dav = new FakeClient();
-		dav.files.set(DELTA, bytes('delta'));
-		dav.files.set(LEGACY, bytes('legacy'));
-		dav.files.set('settings.json.gz', bytes('settings'));
+		dav.seed(DELTA, bytes('delta'));
+		dav.seed(LEGACY, bytes('legacy'));
+		dav.seed('settings.json.gz', bytes('settings'));
 		const progress: string[] = [];
 
 		const result = await convertWebDavFolder(asClient(dav), 'encrypt', 'secret', (d, t) =>
@@ -175,11 +146,11 @@ describe('converting the folder', () => {
 
 	it('can be run again after an interruption', async () => {
 		const dav = new FakeClient();
-		dav.files.set(DELTA, bytes('one'));
-		dav.files.set('cashier-xacts-dev1.000002.upd', bytes('two'));
+		dav.seed(DELTA, bytes('one'));
+		dav.seed('crdt/xacts/dev1.000002.upd', bytes('two'));
 		await convertWebDavFolder(asClient(dav), 'encrypt', 'secret');
 		// An interrupted run left the second file plain.
-		dav.files.set('cashier-xacts-dev1.000002.upd', bytes('two'));
+		dav.seed('crdt/xacts/dev1.000002.upd', bytes('two'));
 
 		const result = await convertWebDavFolder(asClient(dav), 'encrypt', 'secret');
 		expect(result.converted).toBe(1);
@@ -191,7 +162,7 @@ describe('converting the folder', () => {
 
 	it('decrypts every sync file and removes the key file', async () => {
 		const dav = new FakeClient();
-		dav.files.set(DELTA, bytes('delta'));
+		dav.seed(DELTA, bytes('delta'));
 		await convertWebDavFolder(asClient(dav), 'encrypt', 'secret');
 
 		const result = await convertWebDavFolder(asClient(dav), 'decrypt', 'secret');
@@ -204,7 +175,7 @@ describe('converting the folder', () => {
 
 	it('does not decrypt with a wrong passphrase, and changes nothing', async () => {
 		const dav = new FakeClient();
-		dav.files.set(DELTA, bytes('delta'));
+		dav.seed(DELTA, bytes('delta'));
 		await convertWebDavFolder(asClient(dav), 'encrypt', 'secret');
 		const sealed = dav.files.get(DELTA)!.slice();
 
@@ -217,7 +188,7 @@ describe('converting the folder', () => {
 
 	it('has nothing to decrypt in a folder that is not encrypted', async () => {
 		const dav = new FakeClient();
-		dav.files.set(DELTA, bytes('delta'));
+		dav.seed(DELTA, bytes('delta'));
 
 		expect(await convertWebDavFolder(asClient(dav), 'decrypt', 'secret')).toEqual({
 			converted: 0,
@@ -269,7 +240,7 @@ describe('EncryptedRemoteStore', () => {
 		const s = new EncryptedRemoteStore(new WebDavRemoteStore(asClient(dav)), key);
 		await s.put('crdt/scx/dev1.000001.upd', bytes('scheduled'));
 
-		expect([...dav.files.keys()]).toEqual(['cashier-scx-dev1.000001.upd']);
+		expect([...dav.files.keys()]).toEqual(['crdt/scx/dev1.000001.upd']);
 		expect(text(await s.get('crdt/scx/dev1.000001.upd'))).toBe('scheduled');
 	});
 });

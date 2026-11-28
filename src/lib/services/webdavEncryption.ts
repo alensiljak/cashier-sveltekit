@@ -1,5 +1,5 @@
 /**
- * Optional encryption of the sync files in the WebDAV folder (the `cashier-<kind>-...` files; the
+ * Optional encryption of the sync files in the WebDAV folder (the `crdt/...` objects; the
  * settings backup is not part of it). The switch and the passphrase are device settings. The key
  * is derived from the passphrase with the parameters in `cashier-key.json` in the folder (the
  * same scheme as the S3 bucket's `key.json`), so every device derives the same key, and the

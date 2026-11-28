@@ -177,7 +177,7 @@ Done. The settings sync like the other two stores, and `settings.json` is no lon
 
 - [x] Set and enter the key, with a minimum of 12 characters; save the key as a credential and a slow, salted hash of it (`services/securityKey.ts`)
 - [x] One dialog that asks for it (`SecurityKeyDialog.svelte`), used from the Settings page to set and to change the key (replacing needs the current one, asked first)
-  - [ ] Not yet used before exporting credentials (`sync/backup-file`) or before changing a connection's address (WebDAV, S3): those pages have their own passphrase fields already, and are due for a larger rewrite in step 13 (one folder library) and step 15 (whole-file encryption, where the security key becomes the file's default passphrase). Wiring the gate in now risks being thrown away there; left for whichever of those steps touches each page, or a follow-up once step 13/15's shape is clearer
+  - [ ] Not yet used before exporting credentials (`sync/backup-file`) or before changing a connection's address (WebDAV, S3): those pages have their own passphrase fields already, and are due for a larger rewrite in step 13 (one folder library) and step 15 (whole-file encryption, where the security key becomes the file's default passphrase). Wiring the gate in now risks being thrown away there; left for whichever of those steps touches each page, or a follow-up once step 13/15's shape is clearer. **Still open**: the part of step 13 done so far (the folder interface and WebDAV's directory layout) did not touch the connection-address or encryption-passphrase pages, so this still waits on step 13's remaining part (the encryption choice per channel, which replaces WebDAV's own passphrase setting and is where the gate belongs)
   - [ ] Sending credentials and removing a device use it in steps 18 and 19, as planned
 - [x] The notice when it is set or changed (Settings page)
 - [x] A forgotten key: erase the device (`EraseDeviceDialog.svelte`, `services/eraseDevice.ts`) — clears every device setting, credentials included; the shared settings and transaction stores are untouched
@@ -186,13 +186,14 @@ Done. The settings sync like the other two stores, and `settings.json` is no lon
 
 ## Step 13: one library for the folders
 
-[Design](../backup.md#channels). A large step; split it if it does not fit one conversation.
+[Design](../backup.md#channels). A large step; split across conversations (decided while building: the folder interface and WebDAV's directory layout first, the rest after).
 
-- [ ] A folder interface (list, get, put, delete) for S3, WebDAV and OPFS, from `RemoteStore`
-- [ ] WebDAV has the layout of S3, in directories, with signed objects. Decide with the user whether existing WebDAV folders need to be read
-- [ ] File sync of Beancount files works on the interface, also over WebDAV
-- [ ] The encryption choice for each channel, on by default, with the security key; the marker in the folder; the header that makes each file tell how it is stored
-- [ ] Storage made earlier with its own passphrase; remove the separate passphrase settings
+- [x] A folder interface (list, get, put, delete) for WebDAV and OPFS (`services/webdavRemoteStore.ts`, `storage/opfsRemoteStore.ts`), matching the `RemoteStore` S3 already implements
+- [x] WebDAV has the layout of S3, in directories: the protocol key is the object's real path (`crdt/<kind>/<name>`, `devices/<id>.json`, `revocations/<id>.json`), with parent directories created on write (MKCOL). **Decided with the user: existing WebDAV folders do not need to keep working** under the old flat `cashier-<kind>-<name>` names; such a folder is re-initialized once every device has moved to this layout. The legacy per-device state file (`crdt/<kind>/<deviceId>.ydoc`) is unaffected, as it was already a logical key, not a file name
+- [x] Tests: `tests/unit/webdavRemoteStore.test.ts` (directory creation, recursive listing, legacy key), `tests/unit/opfsRemoteStore.test.ts`; `tests/unit/webdavEncryption.test.ts` and `tests/unit/webdavAutoBackupService.test.ts` updated for the new layout
+- [ ] File sync of Beancount files works on the interface, also over WebDAV (new: WebDAV has never synced Beancount files)
+- [ ] The encryption choice for each channel, on by default, with the security key; the marker in the folder; the header that makes each file tell how it is stored. This also carries the security-key gate still open from step 12 (see below)
+- [ ] Storage made earlier with its own passphrase; remove the separate passphrase settings (`webdavEncryption.ts`'s own passphrase, and S3's)
 - [ ] Changing the choice or the key converts the files, and goes on after an interruption. Other devices follow the marker, and ask before writing readable data
 - [ ] Lost, replaced or empty storage: pause, ask, and discard the channel's saved progress when initializing it again
 - [ ] Tests: both providers through the same tests; conversion, interrupted and with two keys; a device with an old key or choice; lost storage
