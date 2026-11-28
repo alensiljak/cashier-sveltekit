@@ -1,0 +1,310 @@
+/**
+ * The upload queue of the channels that keep files, S3 and WebDAV (see
+ * doc/backup.md#upload-queue). It covers the shared settings, the working set and the scheduled
+ * transactions, not the Beancount files.
+ *
+ * What waits is what delta sync has saved for each folder (its outbox), so it survives closing
+ * the app. This module decides when it is sent: some time after the last change, when the app is
+ * left, when the connection returns, when the app starts, and again after a failure. Each channel
+ * has its own switch for these automatic uploads; `flush` with `manual` is **Upload now**.
+ *
+ * Everything that opens a store is imported on demand: the store modules import this one.
+ */
+import { get, writable } from 'svelte/store';
+import { DeviceSettingKeys, deviceSettings } from '#lib/settings';
+import Notifier from '#lib/utils/notifier';
+import type { DocKind } from '#lib/sync/ydocDevices';
+// Types only: these modules pull in the store registries, which import this one.
+import type { WaitingStore } from '#lib/services/folder/crdtSync';
+import type { Folder } from '#lib/services/folder/storage';
+
+export type UploadChannel = 's3' | 'webdav';
+
+export const UPLOAD_CHANNELS: readonly UploadChannel[] = ['webdav', 's3'];
+
+const LABELS: Record<UploadChannel, string> = { s3: 'S3', webdav: 'WebDAV' };
+
+const AUTO_KEYS = {
+	s3: DeviceSettingKeys.s3AutoBackup,
+	webdav: DeviceSettingKeys.webdavAutoBackup
+} as const;
+
+/** Minutes between the last change and the automatic upload. */
+export const DEFAULT_UPLOAD_DELAY_MINUTES = 2;
+/** Even "right away" waits for writes that follow each other, such as a sort and a save. */
+const MIN_DELAY_MS = 2000;
+/** How soon after a change the waiting changes are counted again. */
+const REFRESH_DELAY_MS = 500;
+/** After a failed automatic upload. The last one repeats. */
+export const RETRY_DELAYS_MS = [1, 5, 15, 30].map((minutes) => minutes * 60_000);
+/** A failure offers to try again, so it stays longer than other messages. */
+const FAILURE_NOTICE_MS = 10_000;
+
+export interface ChannelQueue {
+	/** What waits to be uploaded, per store; empty when nothing does. */
+	waiting: WaitingStore[];
+	uploading: boolean;
+	/** Why the last upload failed, until one succeeds or nothing waits. */
+	error?: string;
+	/** The last upload from the queue, since the app was started. */
+	lastUpload: Date | null;
+}
+
+const emptyQueue = (): ChannelQueue => ({ waiting: [], uploading: false, lastUpload: null });
+
+const emptyQueues = (): Record<UploadChannel, ChannelQueue> => ({
+	s3: emptyQueue(),
+	webdav: emptyQueue()
+});
+
+export const uploadQueue = writable(emptyQueues());
+
+function patch(channel: UploadChannel, change: Partial<ChannelQueue>): void {
+	uploadQueue.update((all) => ({ ...all, [channel]: { ...all[channel], ...change } }));
+}
+
+/** How many changes wait. A store that has something to send without a record to show counts as one. */
+export const waitingCount = (waiting: WaitingStore[]): number =>
+	waiting.reduce((n, store) => n + Math.max(store.changes.length, 1), 0);
+
+export async function uploadDelayMinutes(): Promise<number> {
+	const minutes = await deviceSettings.get<number>(DeviceSettingKeys.uploadDelayMinutes);
+	return typeof minutes === 'number' && minutes >= 0 ? minutes : DEFAULT_UPLOAD_DELAY_MINUTES;
+}
+
+export const isAutoUpload = async (channel: UploadChannel): Promise<boolean> =>
+	!!(await deviceSettings.get<boolean>(AUTO_KEYS[channel]));
+
+export async function setAutoUpload(channel: UploadChannel, on: boolean): Promise<void> {
+	await deviceSettings.set(AUTO_KEYS[channel], on);
+	clearRetry(channel);
+	// What waits already goes the usual way.
+	if (on) scheduleUpload();
+}
+
+/** The channel's folder, when its sync option is on and it has a connection. */
+async function activeFolder(channel: UploadChannel): Promise<Folder | null> {
+	const { isSyncOptionEnabled } = await import('#lib/services/syncOptions.svelte');
+	if (!(await isSyncOptionEnabled(channel))) return null;
+	const { configuredFolders } = await import('#lib/services/folder/folders');
+	return (await configuredFolders()).find((f) => f.channel === channel) ?? null;
+}
+
+async function countWaiting(folder: Folder): Promise<WaitingStore[]> {
+	const { waitingFor } = await import('#lib/services/folder/crdtSync');
+	return waitingFor(folder.id);
+}
+
+/** Looks again at what waits for a channel. Needs no connection. */
+export async function refreshWaiting(channel: UploadChannel): Promise<void> {
+	try {
+		const folder = await activeFolder(channel);
+		patch(channel, { waiting: folder ? await countWaiting(folder) : [] });
+	} catch (e) {
+		console.warn(`[upload-queue] Could not look at what waits for ${LABELS[channel]}:`, e);
+	}
+}
+
+export const refreshAllWaiting = async (): Promise<void> => {
+	await Promise.all(UPLOAD_CHANNELS.map(refreshWaiting));
+};
+
+// --- retries ---
+
+const retries = new Map<
+	UploadChannel,
+	{ attempt: number; timer?: ReturnType<typeof setTimeout> }
+>();
+
+function clearRetry(channel: UploadChannel): void {
+	clearTimeout(retries.get(channel)?.timer);
+	retries.delete(channel);
+}
+
+function retryLater(channel: UploadChannel): void {
+	const attempt = retries.get(channel)?.attempt ?? 0;
+	clearTimeout(retries.get(channel)?.timer);
+	const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
+	retries.set(channel, {
+		attempt: attempt + 1,
+		timer: setTimeout(() => void flush(channel), delay)
+	});
+}
+
+// --- uploading ---
+
+const KIND_LABELS: Record<DocKind, string> = {
+	settings: 'shared settings',
+	xacts: 'working set',
+	scx: 'scheduled transactions'
+};
+
+/** "Shared settings, working set and scheduled transactions", for those of `kinds`. */
+function kindsLabel(kinds: DocKind[]): string {
+	const names = kinds.map((kind) => KIND_LABELS[kind]);
+	const text =
+		names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '');
+	return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * Records a failed upload. `canRetry` is false when the user has to do something first, which
+ * trying again on a timer would not change.
+ */
+function failed(
+	channel: UploadChannel,
+	messages: string[],
+	{ manual, auto, canRetry }: { manual: boolean; auto: boolean; canRetry: boolean }
+): void {
+	const error = messages.join('; ');
+	console.warn(`[upload-queue] Upload to ${LABELS[channel]} failed:`, messages);
+	// The retries that follow a failure say nothing new.
+	const repeated = !manual && !!retries.get(channel);
+	patch(channel, { error });
+	if (auto && canRetry) retryLater(channel);
+	else clearRetry(channel);
+	if (!repeated) {
+		Notifier.error(
+			`Upload to ${LABELS[channel]} failed: ${error}`,
+			{ label: 'Retry', onclick: () => void flush(channel, { manual: true }) },
+			FAILURE_NOTICE_MS
+		);
+	}
+}
+
+async function run(channel: UploadChannel, manual: boolean): Promise<string[]> {
+	let auto = false;
+	try {
+		const folder = await activeFolder(channel);
+		if (!folder) {
+			clearRetry(channel);
+			patch(channel, { waiting: [], error: undefined });
+			return [];
+		}
+		auto = await isAutoUpload(channel);
+		const waiting = await countWaiting(folder);
+		patch(channel, { waiting });
+		if (!waiting.length) {
+			clearRetry(channel);
+			patch(channel, { error: undefined });
+			return [];
+		}
+		if (!manual && !auto) return [];
+		// The return of the connection starts the next attempt.
+		if (!navigator.onLine) {
+			if (!manual) return [];
+			const offline = ['This device is offline'];
+			failed(channel, offline, { manual, auto, canRetry: true });
+			return offline;
+		}
+
+		patch(channel, { uploading: true });
+		const { openFolder } = await import('#lib/services/folder/storage');
+		// Fails here, as itself, when the user has to decide something about the storage first.
+		await openFolder(folder);
+		const { kindOf, uploadStores } = await import('#lib/services/folder/crdtSync');
+		const kinds = waiting.map((store) => store.kind);
+		const notUploaded = await uploadStores(folder, kinds);
+
+		const stayed = new Set(notUploaded.map((l) => kindOf(l.item as Parameters<typeof kindOf>[0])));
+		const uploaded = kinds.filter((kind) => !stayed.has(kind));
+		if (uploaded.length) {
+			patch(channel, { lastUpload: new Date() });
+			Notifier.success(`${kindsLabel(uploaded)} uploaded to ${LABELS[channel]}`);
+		}
+		if (!notUploaded.length) {
+			clearRetry(channel);
+			patch(channel, { error: undefined });
+			return [];
+		}
+		const messages = [...new Set(notUploaded.map((l) => l.message ?? l.path))];
+		failed(channel, messages, { manual, auto, canRetry: notUploaded.some((l) => !l.held) });
+		return messages;
+	} catch (e) {
+		const message = e instanceof Error ? e.message : String(e);
+		const { StorageError } = await import('#lib/services/folder/storage');
+		failed(channel, [message], { manual, auto, canRetry: !(e instanceof StorageError) });
+		return [message];
+	} finally {
+		patch(channel, { uploading: false });
+		if (get(uploadQueue)[channel].waiting.length) await refreshWaiting(channel);
+	}
+}
+
+const running = new Map<UploadChannel, Promise<string[]>>();
+
+/**
+ * Uploads what waits for a channel, if it is due: always with `manual`, otherwise only when the
+ * channel uploads automatically. One at a time for each channel. Never throws.
+ *
+ * @returns What went wrong, as messages.
+ */
+export function flush(
+	channel: UploadChannel,
+	{ manual = false }: { manual?: boolean } = {}
+): Promise<string[]> {
+	const current = running.get(channel);
+	if (current) return current.then(() => flush(channel, { manual }));
+	const next = run(channel, manual).finally(() => running.delete(channel));
+	running.set(channel, next);
+	return next;
+}
+
+export const flushAll = async (): Promise<void> => {
+	await Promise.all(UPLOAD_CHANNELS.map((channel) => flush(channel)));
+};
+
+// --- when ---
+
+let uploadTimer: ReturnType<typeof setTimeout> | undefined;
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+let changes = 0;
+
+/**
+ * Call after any change to a synced store. The upload follows the last change by the set delay.
+ * Fire-and-forget: never throws, never blocks the caller.
+ */
+export function scheduleUpload(): void {
+	const change = ++changes;
+	clearTimeout(uploadTimer);
+	clearTimeout(refreshTimer);
+	refreshTimer = setTimeout(() => void refreshAllWaiting(), REFRESH_DELAY_MS);
+	void uploadDelayMinutes()
+		.catch(() => DEFAULT_UPLOAD_DELAY_MINUTES)
+		.then((minutes) => {
+			// A later change starts the delay anew.
+			if (change !== changes) return;
+			uploadTimer = setTimeout(() => void flushAll(), Math.max(MIN_DELAY_MS, minutes * 60_000));
+		});
+}
+
+/**
+ * Tries an upload now, and from now on when the app is left and when the connection returns. A
+ * phone may not let the upload on leaving finish; what waits then goes at the next of these.
+ *
+ * @returns Stops listening.
+ */
+export function startUploadQueue(): () => void {
+	const attempt = () => void flushAll();
+	const onVisibility = () => {
+		if (document.visibilityState === 'hidden') attempt();
+	};
+	window.addEventListener('online', attempt);
+	window.addEventListener('pagehide', attempt);
+	document.addEventListener('visibilitychange', onVisibility);
+	attempt();
+	return () => {
+		window.removeEventListener('online', attempt);
+		window.removeEventListener('pagehide', attempt);
+		document.removeEventListener('visibilitychange', onVisibility);
+	};
+}
+
+/** Drops the timers and what is known about the queues; for tests. */
+export function resetUploadQueue(): void {
+	changes++;
+	clearTimeout(uploadTimer);
+	clearTimeout(refreshTimer);
+	for (const channel of UPLOAD_CHANNELS) clearRetry(channel);
+	uploadQueue.set(emptyQueues());
+}

@@ -1,11 +1,10 @@
 /**
- * What the bucket holds and who else uses it, from plain listings. Only device names and
- * fingerprints need the bucket to be opened.
+ * Who else uses the bucket, from plain listings. Only device names and fingerprints need the bucket
+ * to be opened.
  */
 import db from '#lib/data/db';
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import { getDeviceId } from '#lib/sync/ydocDevices';
-import { loadIgnoreReasons } from '#lib/sync/deltaSyncRegistry';
 import {
 	bucketDeviceInfo,
 	readDeviceRecords,
@@ -15,64 +14,11 @@ import {
 import { peerOf } from '#lib/sync/identityMigration';
 import { listObjectInfos } from './s3Client';
 import type { S3Config } from './s3Config';
-import { deviceIdOfKey } from './s3CrdtSync';
-import { dataKey, FILES_PREFIX } from './folder/fileSession';
+import { deviceIdOfKey } from './folder/crdtSync';
 import { openSignedFolder, s3Folder } from './folder/folders';
-export interface RemoteItemStatus {
-	/** Newest server-side modification among the item's objects. */
-	lastModified: Date | null;
-	/** Objects (files, or per-device state files) behind the item. */
-	count: number;
-	/** CRDT items: the newest upload by another device, if any. */
-	otherDeviceModified?: Date | null;
-}
-
-export interface RemoteOverview {
-	settings: RemoteItemStatus;
-	scheduled: RemoteItemStatus;
-	xacts: RemoteItemStatus;
-	beancount: RemoteItemStatus;
-}
 
 const newest = (dates: (Date | null)[]): Date | null =>
 	dates.reduce<Date | null>((a, d) => (d && (!a || d > a) ? d : a), null);
-
-/**
- * What the bucket holds and when it last changed, from a plain listing. Needs no key and
- * decrypts nothing.
- */
-export async function fetchRemoteOverview(cfg: S3Config): Promise<RemoteOverview> {
-	const deviceId = await getDeviceId();
-	const ignoreReason = await loadIgnoreReasons();
-	const [data, settings, xacts, scx] = await Promise.all([
-		listObjectInfos(cfg, 'data/'),
-		listObjectInfos(cfg, 'crdt/settings/'),
-		listObjectInfos(cfg, 'crdt/xacts/'),
-		listObjectInfos(cfg, 'crdt/scx/')
-	]);
-
-	// Only devices whose data would be merged count as "other devices".
-	const crdt = (infos: typeof xacts): RemoteItemStatus => ({
-		lastModified: newest(infos.map((i) => i.lastModified)),
-		count: infos.length,
-		otherDeviceModified: newest(
-			infos
-				.filter((i) => {
-					const writer = deviceIdOfKey(i.key);
-					return writer !== null && writer !== deviceId && !ignoreReason(writer);
-				})
-				.map((i) => i.lastModified)
-		)
-	});
-	const files = data.filter((i) => i.key.startsWith(dataKey(FILES_PREFIX)));
-
-	return {
-		settings: crdt(settings),
-		scheduled: crdt(scx),
-		xacts: crdt(xacts),
-		beancount: { lastModified: newest(files.map((i) => i.lastModified)), count: files.length }
-	};
-}
 
 export interface BucketDevice {
 	deviceId: string;

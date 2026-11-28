@@ -146,21 +146,22 @@ S3, WebDAV and a later channel that keeps files differ only in where the files a
 
 ### Status and Sync now
 
-A channel's status and **Sync now** cover all the data the channel carries. "In sync" means all of it matches. Sync now transfers what changed on one side and lists what the user has to decide.
+A channel's status and **Sync now** cover all the data the channel carries. "In sync" means all of it matches. Sync now transfers what changed on one side and lists what the user has to decide: conflicts and deletions of Beancount files. With Peer Sync, which only pulls files, a file that the other device deleted is such a decision too, and so is one never synced before.
+
+The S3 and WebDAV pages are the same: Sync now, the upload queue, and a row for each kind of data with its status, in the order of [Data](#data). Each page lists its devices its own way until there is [one page for them](#devices).
 
 ### Upload queue
 
-Changes wait in a saved queue for each channel. Several channels can be on.
+Changes wait in a saved queue for each channel. Several channels can be on. The queue holds changes of the shared settings, the working set and the scheduled transactions. **Beancount files are not in it**: Cashier does not edit them. Should it do so later, uploading them is designed separately. The queue is what delta sync saves for each storage, so there is no second record of the changes.
 
 - The app shows that changes are waiting. They can be previewed, and uploaded at once with **Upload now**.
-- Each channel has its own automatic upload setting. The upload starts 2 minutes after the last change, and the time can be set.
+- Each channel has its own automatic upload setting. The upload starts 2 minutes after the last change, and the time can be set, one for all channels.
 - An upload is also tried when the app is left, when the connection returns and when the app starts. A phone may not let the first one finish. The queue survives closing the app.
-- A successful upload is reported by a notice that clears itself. A failed one can be repeated.
-- The queue covers the shared settings too.
+- A successful upload is reported by a notice that clears itself. A failed one can be repeated, and an automatic one is retried after 1, 5, 15 and then every 30 minutes. It is reported once, not with each retry. When the user has to decide something first, no timer retries it.
 
 The automatic upload is the main insurance: a second copy off the device soon after a change. The queue holds only changes, and is not a copy of the data.
 
-A preview that needs no connection cannot show what a deletion removes without extra tracking.
+The preview needs no connection. A deletion shows as **Deleted record**: Yjs keeps the ID of a deleted record and nothing of its content, and saving a copy for the preview would be more state to keep right. For a shared setting the ID is its name, which is shown.
 
 If remote storage is lost, replaced or empty, the app pauses and asks. It can tell by the marker: it is gone, or its ID is another one. Files without a marker are asked about too. The user reconnects or chooses other storage and initializes it from this device. This **discards the saved sync and upload progress** of the channel, or the app would think the data is already there. The user reenters secrets as needed.
 
@@ -451,10 +452,10 @@ These belong in the help pages too.
 | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | whole-file encryption of saved files                                                    |
 | one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | history, the History screen, the browser and partial restore                            |
-| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | the upload queue's indicator, preview, timer and retries                                |
-| the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   | status and Sync now for all data                                                        |
-| destroy, and delta sync after it                                                                                                             | sending connections and the security key at joining, and the QR code                    |
-| backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read                                                    | the Devices page, removal and sign-out as above, with the security key before a removal |
+| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | sending connections and the security key at joining, and the QR code                    |
+| the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   | the Devices page, removal and sign-out as above, with the security key before a removal |
+| destroy, and delta sync after it                                                                                                             |                                                                                         |
+| backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read                                                    |                                                                                         |
 | restore that merges the stores and replaces shared settings                                                                                  |                                                                                         |
 | checks on incoming shared settings; the offer to trust, and the question when settings meet                                                  |                                                                                         |
 | conflict detection for Beancount files                                                                                                       |                                                                                         |
@@ -464,5 +465,7 @@ These belong in the help pages too.
 | keeping sync complete after a removal, without screens                                                                                       |                                                                                         |
 | shared settings without secrets or the settings of one device                                                                                |                                                                                         |
 | shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                                         |
+| status and Sync now for all the data of a channel; the same page for S3 and WebDAV                                                           |                                                                                         |
+| the upload queue: indicator, preview, delay, tries on leaving, reconnect and start, and retries                                              |                                                                                         |
 
 Until the new parts are built, the app behaves as the help pages describe.

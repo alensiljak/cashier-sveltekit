@@ -205,14 +205,16 @@ Done, apart from what steps 18 and 19 use it for.
 
 ## Step 14: status, Sync now and the upload queue
 
-[Design](../backup.md#upload-queue).
+[Design](../backup.md#upload-queue). Done, except for the test by hand.
 
-- [ ] A channel's status and **Sync now** cover all it carries. The three CRDT documents are covered since step 11b
-- [ ] The same options, names and order on the channel pages
-- [ ] Waiting changes are shown and can be previewed and uploaded. Find out what a preview of deletions needs
-- [ ] An automatic upload setting for each channel; the delay of 2 minutes, which can be set; tries when leaving the app, on reconnect and at start; retry
-- [ ] The notice of a successful upload, which clears itself
-- [ ] Tests: status for each kind of data; the queue across a restart and while offline
+- [x] A channel's status and **Sync now** cover all it carries. Sync now transfers Beancount files in both directions on S3 and WebDAV, deciding the direction for each file; with Peer Sync it pulls the newer ones, but no longer mirrors a deletion without asking
+- [x] The same options, names and order on the channel pages. S3 and WebDAV share the page with S3's rows (`FolderSyncPage.svelte`) and the record review, which WebDAV lacked. Peer Sync got **Sync now**. **Decided with the user:** the earlier WebDAV checkbox layout is kept, unused, in `WebDavCheckboxSync.svelte`, in case the rows do not work out when tested
+- [x] Waiting changes are shown and can be previewed and uploaded. A preview of deletions: Yjs keeps only a deleted record's ID. **Decided with the user:** it shows as **Deleted record**, with no extra state
+- [x] An automatic upload setting for each channel; the delay of 2 minutes, which can be set; tries when leaving the app, on reconnect and at start; retry. **Decided with the user:** one delay for all channels, and Beancount files are not in the queue (`services/uploadQueue.ts`)
+- [x] The notice of a successful upload, which clears itself
+- [x] Tests: status for each kind of data (`tests/unit/channelStatus.test.ts`); the queue across a restart and while offline (`tests/unit/uploadQueue.test.ts`, which replaces `webdavAutoBackupService.test.ts`)
+- [x] Fixes: a failed upload could leave every earlier deletion in the saved queue; a change made during an upload could save the queue without what was being sent, which was lost if the app closed then
+- [ ] By hand, with S3 and WebDAV: the WebDAV page's rows (then delete `WebDavCheckboxSync.svelte`, or go back to it); Sync now with changed, conflicting and deleted Beancount files; the preview offline; an upload on leaving the app on a phone, and what is still waiting afterwards; Sync now over Peer Sync with a file deleted on the other device
 
 ## Step 15: saved files
 
@@ -298,8 +300,8 @@ A task of its own. Needs the state of the upload queue (step 14).
 
 From reading the code; not reproduced. The step that deals with each is in brackets.
 
-- S3's check includes Beancount files, which **Sync now** does not transfer (14)
-- The automatic upload skips its run when offline and schedules no retry (14)
+- Fixed in step 14: S3's check included Beancount files, which **Sync now** did not transfer
+- Fixed in step 14: the automatic upload skipped its run when offline and scheduled no retry
 - On Trusted Devices, **Remove** and **Evict** clean up a device's data in S3 only. WebDAV has its own clean-up on its sync page. Removing unseen devices leaves their data in both (18)
 - An eviction is accepted only from a device that the receiver trusts (`sync/revocations.ts`), so a replacement device that the lost one never trusted cannot evict it there. Eviction removes no data or secrets (18)
 - A backup with credentials, under a passphrase chosen at that moment, gives whoever can use the app all its secrets (12)

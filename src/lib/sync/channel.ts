@@ -4,6 +4,9 @@
 	real services are in channels.ts; the cached state is in syncHub.svelte.ts.
 */
 
+import type { FolderSyncRun } from '#lib/services/folder/crdtSync';
+import type { SyncLine } from '#lib/services/folder/fileSession';
+
 export type ChannelId = 'webdav' | 's3' | 'peer';
 
 /** unchecked = not compared yet; differs = there are changes to exchange. */
@@ -15,7 +18,7 @@ export interface Pending {
 	upload: boolean;
 	/** The other side has changes this device lacks. */
 	download: boolean;
-	/** File sync (Beancount files and settings), when the channel syncs files: how many files. */
+	/** Beancount files, when the channel syncs files: how many. */
 	files?: FileCounts;
 }
 
@@ -69,6 +72,10 @@ export interface ChannelSnapshot {
 
 export interface SyncResult {
 	ok: boolean;
+	/** Beancount files that wait for the user: conflicts and deletions. */
+	decisions: number;
+	/** What the files sync did, for settling what it left; only channels with a folder. */
+	run?: FolderSyncRun;
 	/** Working-set records came in, so the ledger needs a reload. */
 	merged: boolean;
 	errors: string[];
@@ -85,8 +92,11 @@ export interface SyncChannel {
 	unavailableReason(): string | null;
 	/** Compares this device with the other side without changing anything. Throws on failure. */
 	check(): Promise<ChannelCheck>;
-	/** Merges and uploads the CRDT stores. Throws on failure; per-item failures go in `errors`. */
-	sync(): Promise<Omit<SyncResult, 'ok'>>;
+	/**
+	 * Sync now: transfers everything the channel carries that changed on one side, and counts what
+	 * the user has to decide. Throws on failure; per-item failures go in `errors`.
+	 */
+	sync(onLine?: (line: SyncLine) => void): Promise<Omit<SyncResult, 'ok'>>;
 	/** The channel's own record of its last sync, when it keeps one. */
 	lastSync?(): Promise<Date | null>;
 }

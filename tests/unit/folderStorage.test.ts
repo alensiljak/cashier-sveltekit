@@ -55,7 +55,7 @@ vi.mock('#lib/utils/opfslib', () => ({
 	},
 	deleteFile: async (path: string) => mocks.local.delete(path)
 }));
-vi.mock('#lib/services/webdavAutoBackupService', () => ({ scheduleBackup: vi.fn() }));
+vi.mock('#lib/services/uploadQueue', () => ({ scheduleUpload: vi.fn() }));
 
 import { get } from 'svelte/store';
 import db from '#lib/data/db';

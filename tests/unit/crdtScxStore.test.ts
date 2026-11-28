@@ -6,9 +6,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/utils/notifier', () => ({ default: { warning: vi.fn() } }));
-vi.mock('#lib/services/webdavAutoBackupService', () => ({ scheduleBackup: vi.fn() }));
+vi.mock('#lib/services/uploadQueue', () => ({ scheduleUpload: vi.fn() }));
 
-import { scheduleBackup } from '#lib/services/webdavAutoBackupService';
+import { scheduleUpload } from '#lib/services/uploadQueue';
 import { CrdtScxStore } from '#lib/storage/crdtScxStore';
 import { SCX_SCHEMA_VERSION, type ScxRecord } from '#lib/storage/crdtScxRecord';
 import { Posting, ScheduledTransaction, Xact } from '#lib/data/model';
@@ -33,7 +33,7 @@ function scx(payee: string, nextDate = '2026-01-01'): ScheduledTransaction {
 	return s;
 }
 
-beforeEach(() => vi.mocked(scheduleBackup).mockClear());
+beforeEach(() => vi.mocked(scheduleUpload).mockClear());
 
 describe('initialisation', () => {
 	it('is not initialised until opened, then is', async () => {
@@ -87,7 +87,7 @@ describe('save / get / list', () => {
 		expect(stored?.transaction).toBeInstanceOf(Xact);
 		expect(stored?.transaction?.postings[0]).toBeInstanceOf(Posting);
 		expect(stored?.transaction?.payee).toBe('Rent');
-		expect(scheduleBackup).toHaveBeenCalled();
+		expect(scheduleUpload).toHaveBeenCalled();
 	});
 
 	it('updates the record when saved again with its id', async () => {

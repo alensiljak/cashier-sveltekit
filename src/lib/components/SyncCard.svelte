@@ -2,6 +2,13 @@
 	import { onMount, untrack, type Component, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
+	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
+	import {
+		refreshAllWaiting,
+		uploadQueue,
+		waitingCount,
+		type UploadChannel
+	} from '#lib/services/uploadQueue';
 	import CloudIcon from '@lucide/svelte/icons/cloud';
 	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
@@ -49,6 +56,7 @@
 	const peerStatusOf = (id: string) => peerSnap.peers?.find((p) => p.id === id)?.status;
 	onMount(() => {
 		if (!syncOptions.loaded) void syncOptions.load();
+		void refreshAllWaiting();
 		return peerConnection.ensureInit();
 	});
 
@@ -100,6 +108,23 @@
 		/>
 	{/if}
 {/snippet}
+
+{#snippet waitingBadge(id: UploadChannel)}
+	{@const count = waitingCount($uploadQueue[id].waiting)}
+	{#if count}
+		<a
+			href="/sync/{id}"
+			class="badge badge-warning badge-sm gap-0.5"
+			title="Changes waiting to be uploaded"
+			aria-label="{count} waiting to be uploaded"
+		>
+			<ArrowUpIcon size={12} />{count}
+		</a>
+	{/if}
+{/snippet}
+
+{#snippet webdavWaiting()}{@render waitingBadge('webdav')}{/snippet}
+{#snippet s3Waiting()}{@render waitingBadge('s3')}{/snippet}
 
 {#snippet targetRow(
 	Icon: Component<{ size?: number }>,
@@ -183,7 +208,9 @@
 						webdavSnap.status,
 						webdavSnap.busy,
 						() => checkWithNotice('webdav', 'WebDAV'),
-						() => syncWithNotice('webdav', 'WebDAV')
+						() => syncWithNotice('webdav', 'WebDAV'),
+						true,
+						webdavWaiting
 					)}
 				{/if}
 				{#if syncOptions.s3}
@@ -194,7 +221,9 @@
 						s3Snap.status,
 						s3Snap.busy,
 						() => checkWithNotice('s3', 'S3'),
-						() => syncWithNotice('s3', 'S3')
+						() => syncWithNotice('s3', 'S3'),
+						true,
+						s3Waiting
 					)}
 				{/if}
 				{#if syncOptions.peer}

@@ -38,7 +38,7 @@ export function setXactStore(store: CrdtXactStore): void {
 }
 
 async function resolveStore(): Promise<CrdtXactStore> {
-	// Imported on demand: crdtXactStore imports webdavAutoBackupService, which
+	// Imported on demand: crdtXactStore imports uploadQueue, which
 	// imports this module, so a static import would be circular.
 	const { CrdtXactStore } = await import('./crdtXactStore');
 	const store = new CrdtXactStore();

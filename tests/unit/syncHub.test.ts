@@ -83,7 +83,7 @@ interface FakeOpts {
 	enabled?: boolean;
 	unavailable?: string | null;
 	check?: () => Promise<'same' | 'differs' | ChannelCheck>;
-	sync?: () => Promise<{ errors: string[]; merged: boolean }>;
+	sync?: () => Promise<{ errors: string[]; merged: boolean; decisions?: number }>;
 	lastSync?: () => Promise<Date | null>;
 }
 
@@ -103,7 +103,8 @@ function fake(id: SyncChannel['id'], o: FakeOpts = {}): SyncChannel & { calls: s
 		},
 		sync: async () => {
 			calls.push('sync');
-			return (o.sync ?? (async () => ({ errors: [], merged: false })))();
+			const r = await (o.sync ?? (async () => ({ errors: [], merged: false })))();
+			return { decisions: 0, ...r };
 		},
 		lastSync: o.lastSync
 	};
@@ -246,13 +247,24 @@ describe('SyncHub', () => {
 	test('a successful sync marks the channel in sync and stores the time', async () => {
 		const { h, saved, merged } = hub([fake('webdav')]);
 		const r = await h.sync('webdav');
-		assert.deepEqual(r, { ok: true, merged: false, errors: [] });
+		assert.deepEqual(r, { ok: true, merged: false, decisions: 0, errors: [] });
 		const s = h.snapshotOf('webdav');
 		assert.equal(s.status, 'same');
 		assert.equal(s.lastSync?.getTime(), NOW.getTime());
 		assert.isFalse(s.busy);
 		assert.deepEqual(saved, [{ webdav: NOW.toISOString() }]);
 		assert.equal(merged(), 0);
+	});
+
+	test('files that wait for the user leave the channel not in sync, with the time stored', async () => {
+		const { h, saved } = hub([
+			fake('s3', { sync: async () => ({ errors: [], merged: false, decisions: 2 }) })
+		]);
+		const r = await h.sync('s3');
+		assert.isTrue(r.ok);
+		assert.equal(h.snapshotOf('s3').status, 'differs');
+		assert.equal(h.snapshotOf('s3').pending?.files?.conflict, 2);
+		assert.deepEqual(saved, [{ s3: NOW.toISOString() }]);
 	});
 
 	test('a sync that merged records reloads the ledger', async () => {
@@ -284,7 +296,7 @@ describe('SyncHub', () => {
 			})
 		]);
 		const r = await h.sync('webdav');
-		assert.deepEqual(r, { ok: false, merged: false, errors: ['offline'] });
+		assert.deepEqual(r, { ok: false, merged: false, decisions: 0, errors: ['offline'] });
 		assert.isFalse(h.snapshotOf('webdav').busy);
 	});
 

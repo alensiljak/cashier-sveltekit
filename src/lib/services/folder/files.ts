@@ -131,9 +131,20 @@ function sameTextBytes(a: Uint8Array, b: Uint8Array): boolean {
 	return text(a) === text(b);
 }
 
+/**
+ * Which way a file that changed on one side goes. An upload is judged first: a download would
+ * bring back a file that was deleted here, instead of asking to delete it in the folder too.
+ */
+function directionFor(local: string | null, remote: string | null, base: string | null) {
+	const { action } = decide('upload', local, remote, base);
+	return action === 'upload' || action === 'delete-remote' || action === 'conflict'
+		? 'upload'
+		: 'download';
+}
+
 async function syncShared(
 	s: FileSession,
-	direction: SyncDirection,
+	wanted: SyncDirection | 'both',
 	file: SharedFile
 ): Promise<SyncLine> {
 	const item = 'beancount';
@@ -144,7 +155,9 @@ async function syncShared(
 		const entry = latestRemote(s.manifests).get(path);
 		const local = canonical(s, path, rawLocal);
 		const remote = canonical(s, path, entry?.hash ?? null);
-		let d = decide(direction, local, remote, s.bases[path] ?? null);
+		const base = s.bases[path] ?? null;
+		const direction = wanted === 'both' ? directionFor(local, remote, base) : wanted;
+		let d = decide(direction, local, remote, base);
 
 		// About to overwrite the stored file, or to call a conflict: check the file itself, not what
 		// the manifest says about it. The manifest is only an index and may be out of date.
@@ -211,12 +224,13 @@ async function syncShared(
 // --- entry points ---
 
 /**
- * Uploads or downloads the Beancount files. Files that changed on both sides are left alone and
- * returned as `conflict` lines; resolve them with `resolveConflict`.
+ * Uploads or downloads the Beancount files, or with `both` transfers what changed on one side, in
+ * whichever direction. Files that changed on both sides are left alone and returned as `conflict`
+ * lines; resolve them with `resolveConflict`.
  */
 export async function syncFiles(
 	s: FileSession,
-	direction: SyncDirection,
+	direction: SyncDirection | 'both',
 	/** Called with each line as soon as it is known, so callers can show progress live. */
 	onLine?: (line: SyncLine) => void
 ): Promise<SyncLine[]> {

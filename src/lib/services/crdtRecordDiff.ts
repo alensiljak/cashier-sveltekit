@@ -2,7 +2,7 @@
  * Display helpers for the records of the CRDT stores (shared settings, transactions, scheduled
  * transactions), used to show what a sync would change.
  */
-import type { CrdtRecord } from './s3CrdtSync';
+import type { CrdtRecord } from './folder/crdtSync';
 
 export interface FieldDiff {
 	field: string;

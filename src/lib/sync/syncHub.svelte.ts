@@ -139,35 +139,49 @@ export class SyncHub {
 	}
 
 	/** Syncs one channel. Reports the outcome instead of notifying: the caller decides how to show it. */
-	async sync(id: ChannelId): Promise<SyncResult> {
+	async sync(id: ChannelId, onLine?: Parameters<SyncChannel['sync']>[0]): Promise<SyncResult> {
 		const channel = this.channel(id);
-		if (this.snapshotOf(id).busy) return { ok: false, merged: false, errors: ['Already syncing'] };
+		const refused = (error: string) => ({
+			ok: false,
+			merged: false,
+			decisions: 0,
+			errors: [error]
+		});
+		if (this.snapshotOf(id).busy) return refused('Already syncing');
 		const reason = channel.unavailableReason();
 		if (reason) {
 			this.patch(id, { status: 'error', error: reason });
-			return { ok: false, merged: false, errors: [reason] };
+			return refused(reason);
 		}
 		this.patch(id, { busy: true, error: undefined });
 		try {
-			const { errors, merged } = await channel.sync();
+			const result = await channel.sync(onLine);
+			const { errors, merged, decisions } = result;
 			if (merged) await this.deps.onMerged();
 			if (errors.length) {
 				this.patch(id, { status: 'error', error: errors.join('; '), checkedAt: this.deps.now() });
-				return { ok: false, merged, errors };
+				return { ...result, ok: false };
 			}
+			// What waits for the user is not in sync, but everything else was transferred.
 			const at = this.deps.now();
 			this.patch(id, {
-				status: 'same',
+				status: decisions ? 'differs' : 'same',
 				checkedAt: at,
 				lastSync: at,
-				pending: undefined,
+				pending: decisions
+					? {
+							upload: false,
+							download: false,
+							files: { upload: 0, download: 0, conflict: decisions }
+						}
+					: undefined,
 				peers: undefined
 			});
 			await this.remember(id, at);
-			return { ok: true, merged, errors: [] };
+			return { ...result, ok: true };
 		} catch (e) {
 			this.patch(id, { status: 'error', error: message(e), checkedAt: this.deps.now() });
-			return { ok: false, merged: false, errors: [message(e)] };
+			return refused(message(e));
 		} finally {
 			this.patch(id, { busy: false });
 		}

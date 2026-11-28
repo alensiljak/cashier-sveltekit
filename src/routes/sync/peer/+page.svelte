@@ -29,6 +29,8 @@
 	import { encodeInvite, parseInvite } from '#lib/sync/invite';
 	import { goto } from '$app/navigation';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
+	import { syncPeerNow } from '#lib/sync/channels';
+	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
 
 	// ─── Presence (identity, room, peers, trust) ───────────────────────────────
 	// Shared singleton (see peerConnection.svelte.ts) — the room stays joined
@@ -319,6 +321,31 @@
 		if (syncTargetId) {
 			checkHashes(syncTargetId);
 			void checkFiles(syncTargetId);
+		}
+	}
+
+	// ─── Sync now ────────────────────────────────────────────────────────────────
+	// Everything Peer Sync carries, from the selected device.
+	let syncingAll = $state(false);
+
+	async function syncNow() {
+		if (!syncTarget || syncingAll) return;
+		syncingAll = true;
+		try {
+			const { errors, merged, decisions } = await syncPeerNow(syncTarget);
+			if (merged) await reloadLedgerFromOpfs();
+			if (errors.length) Notifier.error('Sync failed: ' + errors.join('; '));
+			else {
+				const files = decisions === 1 ? 'file waits' : 'files wait';
+				Notifier.success(
+					decisions ? `Synced. ${decisions} ${files} for your decision.` : 'Synced'
+				);
+			}
+		} catch (e) {
+			Notifier.error('Sync failed: ' + (e as Error).message);
+		} finally {
+			syncingAll = false;
+			refreshHashesIfSelected();
 		}
 	}
 
@@ -698,6 +725,11 @@
 							/>
 						</button>
 					</div>
+
+					<button class="btn btn-primary my-2" disabled={syncingAll} onclick={syncNow}>
+						<ArrowLeftRightIcon size={16} class={syncingAll ? 'animate-pulse' : ''} />
+						Sync now
+					</button>
 
 					<div class="flex flex-col gap-1">
 						<div class="flex items-center gap-2 py-1">

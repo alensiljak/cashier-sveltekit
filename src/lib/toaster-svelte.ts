@@ -72,8 +72,8 @@ class DaisyUIToaster {
 		this.show({ message, type: 'success', action, duration });
 	}
 
-	error(message: string) {
-		this.show({ message, type: 'error' });
+	error(message: string, action?: ToastOptions['action'], duration?: number) {
+		this.show({ message, type: 'error', action, duration });
 	}
 
 	warning(message: string) {

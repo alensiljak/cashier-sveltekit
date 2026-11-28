@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { get } from 'svelte/store';
 
-vi.mock('#lib/services/webdavAutoBackupService', () => ({ scheduleBackup: vi.fn() }));
+vi.mock('#lib/services/uploadQueue', () => ({ scheduleUpload: vi.fn() }));
 vi.mock('#lib/sync/ydocDevices', async (orig) => ({
 	...(await orig<typeof import('#lib/sync/ydocDevices')>()),
 	getDeviceId: vi.fn(async () => 'this-device')

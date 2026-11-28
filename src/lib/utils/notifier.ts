@@ -29,8 +29,8 @@ const Notifier = {
 	success(message: string, action?: { label: string; onclick: () => void }, duration?: number) {
 		toaster.success(message, action, duration);
 	},
-	error(message: string) {
-		toaster.error(message);
+	error(message: string, action?: { label: string; onclick: () => void }, duration?: number) {
+		toaster.error(message, action, duration);
 	},
 	info(message: string) {
 		toaster.info(message);

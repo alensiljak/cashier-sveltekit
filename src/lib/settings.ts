@@ -248,6 +248,9 @@ export const DeviceSettingKeys = {
 	syncChannelLastSync: 'sync.channel.last-sync',
 	// Days without a completed sync before the Sync page warns. Number; default 7.
 	syncStaleDays: 'sync.stale-days',
+	// Minutes between the last change and the automatic upload, for all channels (see
+	// services/uploadQueue.ts). Number; default 2.
+	uploadDelayMinutes: 'sync.upload-delay-minutes',
 	// The CORS proxy (worker/proxy.ts), one connection so that its key stays with its URL.
 	// Shape: { url, key }. url: e.g. 'https://your-worker.workers.dev/api/proxy'; empty: the
 	// app's own same-origin '/api/proxy'. key: a credential.

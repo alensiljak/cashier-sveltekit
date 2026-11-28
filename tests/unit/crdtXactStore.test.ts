@@ -7,9 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Reading a newer-schema record raises a toast; the real toaster needs a live document.
 vi.mock('#lib/utils/notifier', () => ({ default: { warning: vi.fn() } }));
-vi.mock('#lib/services/webdavAutoBackupService', () => ({ scheduleBackup: vi.fn() }));
+vi.mock('#lib/services/uploadQueue', () => ({ scheduleUpload: vi.fn() }));
 
-import { scheduleBackup } from '#lib/services/webdavAutoBackupService';
+import { scheduleUpload } from '#lib/services/uploadQueue';
 import { CrdtXactStore } from '#lib/storage/crdtXactStore';
 import { XACT_SCHEMA_VERSION } from '#lib/storage/crdtXactRecord';
 
@@ -27,7 +27,7 @@ const groceries = (
   Assets:Bank:Checking
 `;
 
-beforeEach(() => vi.mocked(scheduleBackup).mockClear());
+beforeEach(() => vi.mocked(scheduleUpload).mockClear());
 
 describe('initialisation', () => {
 	it('is not initialised until opened, then is', async () => {
@@ -66,7 +66,7 @@ describe('append / list', () => {
 			'Expenses:Groceries',
 			'Assets:Bank:Checking'
 		]);
-		expect(scheduleBackup).toHaveBeenCalled();
+		expect(scheduleUpload).toHaveBeenCalled();
 	});
 
 	it('lists in date order regardless of insertion order', async () => {
@@ -233,12 +233,12 @@ describe('multi-device merge', () => {
 		await b.append(groceries('2025-08-02'));
 		const state = await b.exportState();
 		await a.importState(state);
-		vi.mocked(scheduleBackup).mockClear();
+		vi.mocked(scheduleUpload).mockClear();
 
 		await a.importState(state);
 
 		expect(await a.list()).toHaveLength(1);
-		expect(scheduleBackup).not.toHaveBeenCalled();
+		expect(scheduleUpload).not.toHaveBeenCalled();
 	});
 
 	it('propagates deletions', async () => {

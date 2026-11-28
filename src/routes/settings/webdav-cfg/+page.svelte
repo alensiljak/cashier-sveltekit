@@ -3,9 +3,8 @@
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import Notifier from '#lib/utils/notifier';
 	import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
-	import { lastBackupTime } from '#lib/services/webdavAutoBackupService';
+	import AutoUploadSetting from '#lib/components/AutoUploadSetting.svelte';
 	import { clearRestoreMissing, getRestoreMissing } from '#lib/services/restoreMissing';
-	import CloudIcon from '@lucide/svelte/icons/cloud';
 	import { WebDavClient, type WebDavEntry } from '#lib/utils/webdav';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
@@ -28,7 +27,6 @@
 	let isTesting = false;
 	let remoteFiles: WebDavEntry[] = [];
 	let testDone = false;
-	let autoBackupEnabled = false;
 
 	// The connection as saved: its address changes only after the security key was entered.
 	let savedUrl = '';
@@ -46,8 +44,6 @@
 
 	onMount(async () => {
 		missing = await getRestoreMissing();
-		autoBackupEnabled =
-			(await deviceSettings.get<boolean>(DeviceSettingKeys.webdavAutoBackup)) ?? false;
 		const saved = await loadWebDavSettings();
 		if (saved) {
 			url = savedUrl = saved.url ?? '';
@@ -91,11 +87,6 @@
 		} finally {
 			isTesting = false;
 		}
-	}
-
-	async function toggleAutoBackup() {
-		autoBackupEnabled = !autoBackupEnabled;
-		await deviceSettings.set(DeviceSettingKeys.webdavAutoBackup, autoBackupEnabled);
 	}
 
 	async function write() {
@@ -237,33 +228,7 @@
 				</div>
 			</div>
 
-			<!-- Auto-backup -->
-			<div class="card bg-base-200 shadow-xl">
-				<div class="card-body p-4">
-					<label class="flex items-center gap-3 cursor-pointer">
-						<span class="flex-1">
-							<span class="font-medium">Upload changes automatically</span>
-							<span class="block text-xs text-base-content/50">
-								Send changes to the working set and the scheduled transactions to WebDAV as you make
-								them
-							</span>
-						</span>
-						<input
-							type="checkbox"
-							class="toggle toggle-primary bg-transparent bg-none"
-							checked={autoBackupEnabled}
-							disabled={!url}
-							onclick={toggleAutoBackup}
-						/>
-					</label>
-					{#if $lastBackupTime}
-						<p class="text-xs text-base-content/50 flex items-center gap-1">
-							<CloudIcon size={12} />
-							Last automatic upload:{$lastBackupTime.toLocaleString()}
-						</p>
-					{/if}
-				</div>
-			</div>
+			<AutoUploadSetting channel="webdav" disabled={!url} />
 
 			<StorageEncryption
 				folder={savedFolder}

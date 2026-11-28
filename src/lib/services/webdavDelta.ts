@@ -1,11 +1,9 @@
 /**
- * The shared settings, the working set and the scheduled transactions on WebDAV, as delta sync (see
- * sync/deltaSync.ts): upload, check, merge, compact, and the devices found in the folder. The
- * folder holds the same objects as the S3 bucket, in the same directories (see webdavRemoteStore.ts).
+ * What the WebDAV pages do with the CRDT stores besides what is the same for every folder (see
+ * folder/crdtSync.ts): merging, compacting, and the devices found in the folder. The folder holds
+ * the same objects as the S3 bucket, in the same directories (see webdavRemoteStore.ts).
  *
- * A background action must not create the scheduled-transactions store, which would pre-empt its
- * first-launch migration prompt (see webdavAutoBackupService), so it is skipped while it does not
- * exist here.
+ * The scheduled-transactions store is skipped while it does not exist here.
  */
 import db from '#lib/data/db';
 import { getXactStore } from '#lib/storage/xactStoreRegistry';
@@ -65,20 +63,6 @@ async function syncFor(client: WebDavClient, kind: DocKind): Promise<DeltaSync> 
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** What went wrong in a download, as messages. */
-function problemsOf(kind: DocKind, r: DownloadResult): string[] {
-	return [
-		...r.errors.map((e) => `${e.key}: ${e.message}`),
-		...r.invalid
-			.slice(0, 5)
-			.map((bad) => `${kind}: record ${bad.id} that came in is not valid (${bad.reason})`),
-		...r.gaps.map(
-			(g) =>
-				`${kind}: delta ${g.expected} of ${g.deviceId} is missing; later changes are not merged yet`
-		)
-	];
-}
-
 /**
  * Uploads what changed since the last upload, then tells the others what this device has applied
  * and compacts when it is time. Resolves to the error messages (empty on success).
@@ -102,26 +86,6 @@ export async function uploadCrdtState(
 	return errors;
 }
 
-/** True when the folder and this device differ: changes to merge here, or changes it lacks. Lists only. */
-export async function checkWebDav(client: WebDavClient): Promise<boolean> {
-	const { upload, download } = await pendingWebDav(client);
-	return upload || download;
-}
-
-/** Which way changes are waiting, across the stores in use: this device has some, or the folder has. */
-export async function pendingWebDav(
-	client: WebDavClient
-): Promise<{ upload: boolean; download: boolean }> {
-	let upload = false;
-	let download = false;
-	for (const kind of ALL_KINDS) {
-		if (!(await usable(kind))) continue;
-		const s = await (await syncFor(client, kind)).status();
-		upload ||= s.upload;
-		download ||= s.download;
-	}
-	return { upload, download };
-}
 /** Merges what the trusted devices uploaded, for the given kinds. `records` are the store's reports of what changed. */
 export async function mergeWebDav(
 	client: WebDavClient,
@@ -135,35 +99,6 @@ export async function mergeWebDav(
 		await afterSync(sync, { compact: false });
 	}
 	return results;
-}
-
-/**
- * Merges the other devices' changes, then uploads this device's. Returns the error messages and
- * whether working-set records were merged in (the ledger then needs a reload).
- */
-export async function syncWebDav(
-	client: WebDavClient
-): Promise<{ errors: string[]; merged: boolean }> {
-	const errors: string[] = [];
-	let merged = false;
-	for (const kind of ALL_KINDS) {
-		try {
-			if (!(await usable(kind))) continue;
-			const sync = await syncFor(client, kind);
-			const r = await sync.download();
-			errors.push(...problemsOf(kind, r));
-			if (r.held) {
-				errors.push(heldMessage(r.held.reason));
-				continue;
-			}
-			if (kind === 'xacts' && r.changes > 0) merged = true;
-			await sync.upload();
-			await afterSync(sync, { compact: true });
-		} catch (e) {
-			errors.push(errorText(e));
-		}
-	}
-	return { errors, merged };
 }
 
 /** Compacts now, whether or not it is time. Resolves to what each store did. */

@@ -45,7 +45,8 @@ The same list is used by WebDAV and S3 sync: they merge data only from trusted d
 
 1. Tap **Sync from** on a trusted peer to open the sync panel.
 2. As soon as the peer is selected, the page exchanges content hashes for **Shared settings**, the **Working set** and the **Scheduled transactions** and marks each one **Same** or **Different** — a quick way to see what's actually changed before merging anything. A spinner shows while a check is in progress; a **?** means the comparison couldn't complete (peer offline or the request timed out). Tap the refresh icon in the panel header to re-check at any time; it also re-checks automatically after a merge.
-3. Tap **Pull & merge** next to the **Shared settings**, the **Working set** or the **Scheduled transactions** to merge them.
+3. Tap **Sync now** to get everything at once: the three below are merged, and the Beancount files that are newer on the other device are pulled. Conflicts, files never synced before and files deleted on the other device are left for you, in [Beancount Sync](/help/beancount-sync). It syncs with the selected device; **Sync now** on the Sync page and the home screen goes through every trusted device that is online.
+4. Or tap **Pull & merge** next to the **Shared settings**, the **Working set** or the **Scheduled transactions** to merge them.
 
 **Pull & merge** combines both devices' data, so nothing entered on either side is lost: both devices end up with the same. Changes to different settings are all kept. If both devices changed the same setting, one value wins without a question, not necessarily the newer one. While both devices are connected, changes are also sent to trusted peers as you make them.
 

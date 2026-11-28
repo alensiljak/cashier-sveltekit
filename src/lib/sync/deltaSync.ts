@@ -17,7 +17,8 @@ import {
 	AdoptDeclinedError,
 	BUCKET_ORIGIN,
 	REMOTE_ORIGIN,
-	type ReplaceReason
+	type ReplaceReason,
+	type UnsentChange
 } from '#lib/storage/crdtDocStore';
 import type { SettingsMeeting } from '#lib/storage/crdtSettingsStore';
 import type { DocKind } from '#lib/sync/ydocDevices';
@@ -138,6 +139,11 @@ export interface DeltaDoc {
 	 * Needed by `DeltaSync.review`.
 	 */
 	previewImport?(updates: Uint8Array[]): Promise<readonly (readonly unknown[])[]>;
+	/** The record changes an upload would carry (see `CrdtDocStore`). Needed by `DeltaSync.waiting`. */
+	unsentChanges?(
+		sent: Map<number, number>,
+		captured: Uint8Array[]
+	): Promise<UnsentChange<unknown>[]>;
 	/**
 	 * For a document whose values must not be merged without a question when it was made
 	 * separately from the remote's: what the user has to decide before `updates`, everything the
@@ -358,6 +364,16 @@ export interface DeltaReview {
 	held?: Hold;
 }
 
+/** What waits to be uploaded, as far as this device can tell on its own. */
+export interface Waiting {
+	/** Whether the next upload would send something. */
+	waiting: boolean;
+	/** The records it concerns. Can be empty although something waits. */
+	changes: UnsentChange<unknown>[];
+	/** Everything is sent, not just changes: after a removal of a device, or a reset. */
+	wholeState: boolean;
+}
+
 export interface UploadResult {
 	/** The number of the delta written, or null when none was. */
 	seq: number | null;
@@ -427,6 +443,8 @@ export class DeltaSync {
 	private state: DeltaState = emptyState();
 	/** Changes captured since the last upload, oldest first. */
 	private pending: Uint8Array[] = [];
+	/** Captured changes that an upload under way is sending. They stay saved until it is done. */
+	private sending: Uint8Array[] = [];
 	private loaded?: Promise<void>;
 	private detach?: () => void;
 	private detachReplaced?: () => void;
@@ -535,7 +553,8 @@ export class DeltaSync {
 
 	private async persist(): Promise<void> {
 		if (this.closed) return;
-		this.state.outbox = this.pending.length ? toBase64(Y.mergeUpdates(this.pending)) : null;
+		const unsent = [...this.sending, ...this.pending];
+		this.state.outbox = unsent.length ? toBase64(Y.mergeUpdates(unsent)) : null;
 		await this.o.storage.save(this.state);
 	}
 
@@ -710,13 +729,16 @@ export class DeltaSync {
 	 * changes made before `attach`, or an outbox that was lost (IndexedDB cleared, a crash). It
 	 * sends more than the changes themselves would (the whole delete set), but it is correct.
 	 */
-	private async healOutbox(): Promise<void> {
+	private async healOutbox(): Promise<Uint8Array | undefined> {
 		const covered = toMap(this.state.bucketSV);
 		// The outbox may hold later changes and not earlier ones, made before `attach`.
 		if (this.pending.length) extend(covered, Y.mergeUpdates(this.pending));
 		const own = Y.decodeStateVector(await this.o.doc.stateVector());
 		const ahead = [...own].some(([client, clock]) => clock > (covered.get(client) ?? 0));
-		if (ahead) this.pending.push(await this.o.doc.exportDelta(covered));
+		if (!ahead) return undefined;
+		const added = await this.o.doc.exportDelta(covered);
+		this.pending.push(added);
+		return added;
 	}
 
 	/**
@@ -865,6 +887,19 @@ export class DeltaSync {
 		return this.serial(async () => (await this.hasUnsent()) || (await this.owesState()));
 	}
 
+	/** What the next upload would send, for showing it. Local only: nothing is read from the bucket. */
+	async waiting(): Promise<Waiting> {
+		await this.load();
+		return this.serial(async () => {
+			const unsent = await this.hasUnsent();
+			const owed = await this.owesState();
+			if (!unsent && !owed) return { waiting: false, changes: [], wholeState: false };
+			const changes =
+				(await this.o.doc.unsentChanges?.(toMap(this.state.bucketSV), this.pending)) ?? [];
+			return { waiting: true, changes, wholeState: owed || !!this.state.pendingSnapshot };
+		});
+	}
+
 	/**
 	 * Whether the document has changes the bucket lacks. Does not wait in the queue, for use from
 	 * inside a task that already holds it.
@@ -896,7 +931,7 @@ export class DeltaSync {
 		// Publishing a reset removes objects, which waits for a rebuild to finish.
 		if (this.state.pendingSnapshot && !this.state.rebuilding) await this.publishReset();
 		await this.learnBucket().catch(() => undefined);
-		await this.healOutbox();
+		const healed = await this.healOutbox();
 		// Read before the state is exported: a removal learned later is not covered by that export.
 		const removals = await this.removalsDue();
 		const changes = this.outgoing();
@@ -910,7 +945,9 @@ export class DeltaSync {
 			}
 			return { seq: null, bytes: 0 };
 		}
-		const unsent = this.pending;
+		// What healing added is not kept: it is found again when needed, and it carries every
+		// deletion there ever was, which would then be shown as waiting.
+		this.sending = this.pending.filter((update) => update !== healed);
 		this.pending = [];
 		try {
 			const { kind, deviceId, doc, remote } = this.o;
@@ -938,11 +975,13 @@ export class DeltaSync {
 			raise(this.state.bucketSV, vectorOf(sent));
 			this.noteRepublished(removals);
 			if (doc.meeting) this.state.met = true;
+			this.sending = [];
 			await this.persist();
 			return { seq, bytes: sent.length };
 		} catch (e) {
 			// Nothing was stored, or we cannot tell: keep the changes for the next try.
-			this.pending = [...unsent, ...this.pending];
+			this.pending = [...this.sending, ...this.pending];
+			this.sending = [];
 			await this.persist();
 			throw e;
 		}

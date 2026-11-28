@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulid';
 
 vi.mock('#lib/utils/notifier', () => ({ default: { warning: vi.fn() } }));
-vi.mock('#lib/services/webdavAutoBackupService', () => ({ scheduleBackup: vi.fn() }));
+vi.mock('#lib/services/uploadQueue', () => ({ scheduleUpload: vi.fn() }));
 vi.mock('#lib/services/syncOptions.svelte', () => ({ isSyncOptionEnabled: async () => false }));
 
 import db from '#lib/data/db';

@@ -9,7 +9,7 @@ vi.mock('#lib/utils/opfslib', () => ({
 	deleteDirectory: vi.fn(async () => {})
 }));
 vi.mock('#lib/services/ledgerReload', () => ({ reloadLedgerFromOpfs: vi.fn(async () => {}) }));
-vi.mock('#lib/services/webdavAutoBackupService', () => ({ scheduleBackup: vi.fn() }));
+vi.mock('#lib/services/uploadQueue', () => ({ scheduleUpload: vi.fn() }));
 
 import demoDataService from '#lib/services/demoDataService';
 import {

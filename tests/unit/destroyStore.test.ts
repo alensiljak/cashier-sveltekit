@@ -7,7 +7,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/utils/notifier', () => ({ default: { warning: vi.fn() } }));
-vi.mock('#lib/services/webdavAutoBackupService', () => ({ scheduleBackup: vi.fn() }));
+vi.mock('#lib/services/uploadQueue', () => ({ scheduleUpload: vi.fn() }));
 // Nothing is configured, so no sync is attached on its own: the tests set up the ones they use.
 vi.mock('#lib/services/syncOptions.svelte', () => ({ isSyncOptionEnabled: async () => false }));
 
@@ -16,7 +16,7 @@ import { TrustedPeer, type ScheduledTransaction } from '#lib/data/model';
 import { createBackup, restoreBackup } from '#lib/services/backup';
 import { CrdtScxStore } from '#lib/storage/crdtScxStore';
 import { setScxStore } from '#lib/storage/scxStoreRegistry';
-import { scheduleBackup } from '#lib/services/webdavAutoBackupService';
+import { scheduleUpload } from '#lib/services/uploadQueue';
 import { setAdoptConfirm } from '#lib/storage/crdtDocStore';
 import { CrdtXactStore } from '#lib/storage/crdtXactStore';
 import { deltaKey, parseKey, type DeltaSync } from '#lib/sync/deltaSync';
@@ -78,7 +78,7 @@ const newBucket = () => `bucket-${++bucket}`;
 beforeEach(async () => {
 	resetDeltaSyncRegistry();
 	setAdoptConfirm(undefined);
-	vi.mocked(scheduleBackup).mockClear();
+	vi.mocked(scheduleUpload).mockClear();
 	await db.deviceSettings.clear();
 	await db.peers.clear();
 	for (const id of ['A', 'B']) {
@@ -138,12 +138,12 @@ describe('destroy', () => {
 		await a.store.append(xact('One'));
 		await (await syncOf(a, remote, id)).upload();
 		const before = keys(remote);
-		vi.mocked(scheduleBackup).mockClear();
+		vi.mocked(scheduleUpload).mockClear();
 
 		await destroyLocalStore('xacts', a.store);
 
 		expect(keys(remote)).toEqual(before);
-		expect(scheduleBackup).not.toHaveBeenCalled();
+		expect(scheduleUpload).not.toHaveBeenCalled();
 		const b = await device('B');
 		await (await syncOf(b, remote, id)).download();
 		expect(await payees(b)).toEqual(['One']);

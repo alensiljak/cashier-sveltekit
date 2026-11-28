@@ -13,7 +13,7 @@
  */
 import db from '#lib/data/db';
 import { Revocation, type RevocationRecord, type TrustedPeer } from '#lib/data/model';
-import { scheduleBackup } from '#lib/services/webdavAutoBackupService';
+import { scheduleUpload } from '#lib/services/uploadQueue';
 import { fingerprintOfKey, signMessage, verifyMessage, type DeviceKey } from '#lib/sync/deviceKey';
 import { peerOf } from '#lib/sync/identityMigration';
 import type { RemoteStore } from '#lib/sync/remoteStore';
@@ -184,8 +184,7 @@ export async function applyRevocation(
 	// The removed device's data may leave the remote storage: each store is uploaded whole once
 	// (see `DeltaSyncOptions.removals`), automatically where that is on.
 	if (!accepted.self) {
-		scheduleBackup('xacts');
-		scheduleBackup('scx');
+		scheduleUpload();
 	}
 	return rows;
 }

@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/utils/notifier', () => ({ default: { warning: vi.fn() } }));
-vi.mock('#lib/services/webdavAutoBackupService', () => ({ scheduleBackup: vi.fn() }));
+vi.mock('#lib/services/uploadQueue', () => ({ scheduleUpload: vi.fn() }));
 
 import { CrdtXactStore } from '#lib/storage/crdtXactStore';
 import { DeltaSync, deltaKey, type DeltaState } from '#lib/sync/deltaSync';

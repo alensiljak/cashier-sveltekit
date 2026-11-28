@@ -50,6 +50,7 @@ const DEVICE_KEYS = [
 	'sync.s3.enabled',
 	'sync.peer.enabled',
 	'sync.stale-days',
+	'sync.upload-delay-minutes',
 	'proxy',
 	'speech.engine',
 	'speech.language',

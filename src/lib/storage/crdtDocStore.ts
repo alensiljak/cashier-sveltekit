@@ -2,7 +2,7 @@ import * as Y from 'yjs';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import { ulid } from 'ulid';
 import notifier from '#lib/utils/notifier';
-import { scheduleBackup } from '#lib/services/webdavAutoBackupService';
+import { scheduleUpload } from '#lib/services/uploadQueue';
 import type { DocKind } from '#lib/sync/ydocDevices';
 
 /** Transaction origin of updates merged in from another device, so live sync doesn't echo them back. */
@@ -117,6 +117,21 @@ export interface RecordChange<R> {
 	after?: R;
 }
 
+/** A record's change that is waiting to be uploaded. */
+export interface UnsentChange<R> {
+	id: string;
+	action: 'add' | 'update' | 'delete';
+	/** The record as it is now. Absent for a deletion: Yjs keeps nothing of a deleted record. */
+	record?: R;
+}
+
+/** Whether the delete sets of `updates` include the operation at `client`, `clock`. */
+function deletionsIn(updates: Uint8Array[]): (client: number, clock: number) => boolean {
+	const sets = updates.map((u) => Y.decodeUpdate(u).ds.clients);
+	return (client, clock) =>
+		sets.some((set) => set.get(client)?.some((d) => clock >= d.clock && clock < d.clock + d.len));
+}
+
 /** Applies `update` to `doc` and reports the changes to its records. Identical rewrites are left out. */
 function applyObserved<R>(doc: Y.Doc, recordsKey: string, update: Uint8Array): RecordChange<R>[] {
 	const records = doc.getMap<R>(recordsKey);
@@ -182,7 +197,7 @@ export abstract class CrdtDocStore<R> {
 	private readonly replaceListeners = new Set<(reason: ReplaceReason) => void>();
 	private readonly adoptChecks = new Set<() => Promise<boolean>>();
 
-	/** Which document this is; scopes the automatic backup to this store's own file. */
+	/** Which document this is. */
 	protected abstract readonly kind: DocKind;
 	protected readonly dbName: string;
 	private readonly recordsKey: string;
@@ -393,6 +408,35 @@ export abstract class CrdtDocStore<R> {
 		}
 	}
 
+	/**
+	 * The record changes that an upload would carry, from what is on this device alone: records
+	 * written beyond `sent`, the state vector of what the storage holds, and records deleted by
+	 * `captured`, the changes waiting to be uploaded. A record that the storage never had and that
+	 * is gone again is left out.
+	 */
+	async unsentChanges(
+		sent: Map<number, number>,
+		captured: Uint8Array[]
+	): Promise<UnsentChange<R>[]> {
+		await this.ready();
+		const isSent = (id: { client: number; clock: number }) => id.clock < (sent.get(id.client) ?? 0);
+		const isWaitingDeletion = deletionsIn(captured);
+		const changes: UnsentChange<R>[] = [];
+		for (const [id, item] of this._records._map) {
+			// To the left of a key's current value are its earlier ones; the first created the record.
+			let first = item;
+			while (first.left) first = first.left;
+			if (!item.deleted) {
+				if (isSent(item.id)) continue;
+				const action = isSent(first.id) ? 'update' : 'add';
+				changes.push({ id, action, record: this._records.get(id) });
+			} else if (isSent(first.id) && isWaitingDeletion(item.lastId.client, item.lastId.clock)) {
+				changes.push({ id, action: 'delete' });
+			}
+		}
+		return changes;
+	}
+
 	/** What this document holds beyond the state vector `since` (client -> clock), as a Yjs update. */
 	async exportDelta(since: Map<number, number>): Promise<Uint8Array> {
 		await this.ready();
@@ -508,7 +552,7 @@ export abstract class CrdtDocStore<R> {
 
 	/** Sends this device's changes on, if the automatic upload is on. */
 	protected uploadChanges(): void {
-		scheduleBackup(this.kind);
+		scheduleUpload();
 	}
 
 	/** Runs `task` after every earlier one has finished, so documents are never swapped under a merge. */

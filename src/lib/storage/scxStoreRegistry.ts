@@ -36,7 +36,7 @@ export function setScxStore(store: CrdtScxStore): void {
 }
 
 async function resolveStore(): Promise<CrdtScxStore> {
-	// Imported on demand: the store imports webdavAutoBackupService, which may import this module.
+	// Imported on demand: the store imports uploadQueue, which may import this module.
 	const { CrdtScxStore } = await import('./crdtScxStore');
 	const store = new CrdtScxStore();
 	// Start capturing changes for the remote storage right away; see attachConfiguredRemotes.

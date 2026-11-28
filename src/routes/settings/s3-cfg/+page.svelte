@@ -12,10 +12,8 @@
 		type S3Config
 	} from '#lib/services/s3Config';
 	import { testConnection, type S3TestStep } from '#lib/services/s3Client';
-	import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
-	import { lastBackupTime } from '#lib/services/webdavAutoBackupService';
+	import AutoUploadSetting from '#lib/components/AutoUploadSetting.svelte';
 	import { clearRestoreMissing, getRestoreMissing } from '#lib/services/restoreMissing';
-	import CloudIcon from '@lucide/svelte/icons/cloud';
 	import SecurityKeyDialog from '#lib/components/SecurityKeyDialog.svelte';
 	import StorageEncryption from '#lib/components/StorageEncryption.svelte';
 	import { s3Folder } from '#lib/services/folder/folders';
@@ -59,8 +57,6 @@
 		}
 	}
 
-	let autoBackupEnabled = $state(false);
-
 	// Secrets a backup restore left empty; marked as required until entered.
 	let missing = $state<string[]>([]);
 	const keyIdRequired = $derived(missing.includes('s3.accessKeyId') && !cfg.accessKeyId);
@@ -68,19 +64,12 @@
 
 	onMount(async () => {
 		missing = await getRestoreMissing();
-		autoBackupEnabled =
-			(await deviceSettings.get<boolean>(DeviceSettingKeys.s3AutoBackup)) ?? false;
 		const saved = await loadS3Config();
 		if (saved) {
 			cfg = saved;
 			savedCfg = { ...saved };
 		}
 	});
-
-	async function toggleAutoBackup() {
-		autoBackupEnabled = !autoBackupEnabled;
-		await deviceSettings.set(DeviceSettingKeys.s3AutoBackup, autoBackupEnabled);
-	}
 
 	async function save() {
 		if (!isS3Configured(cfg)) {
@@ -237,33 +226,7 @@
 				</form>
 			</div>
 
-			<!-- Auto-backup -->
-			<div class="card bg-base-200 shadow-xl">
-				<div class="card-body p-4">
-					<label class="flex items-center gap-3 cursor-pointer">
-						<span class="flex-1">
-							<span class="font-medium">Upload changes automatically</span>
-							<span class="block text-xs text-base-content/50">
-								Send changes to the working set and the scheduled transactions to the S3 bucket as
-								you make them
-							</span>
-						</span>
-						<input
-							type="checkbox"
-							class="toggle toggle-primary bg-transparent bg-none"
-							checked={autoBackupEnabled}
-							disabled={!isS3Configured(cfg)}
-							onclick={toggleAutoBackup}
-						/>
-					</label>
-					{#if $lastBackupTime}
-						<p class="text-xs text-base-content/50 flex items-center gap-1">
-							<CloudIcon size={12} />
-							Last automatic upload:{$lastBackupTime.toLocaleString()}
-						</p>
-					{/if}
-				</div>
-			</div>
+			<AutoUploadSetting channel="s3" disabled={!isS3Configured(cfg)} />
 
 			<StorageEncryption
 				folder={savedFolder}

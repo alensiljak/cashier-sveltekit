@@ -57,7 +57,14 @@
 		} catch (err) {
 			console.error('App initialization failed:', err);
 		}
+		// Whether or not the engine started: what waits to be uploaded does not need it.
+		const startUploads = () =>
+			import('#lib/services/uploadQueue')
+				.then(({ startUploadQueue }) => startUploadQueue())
+				.catch((err) => console.error('Upload queue failed to start:', err));
+
 		if (!initialized) {
+			void startUploads();
 			Notifier.error('Failed to initialize the engine.');
 			return;
 		}
@@ -74,9 +81,10 @@
 					console.info('[device-id] Not switching yet: changes are waiting to be uploaded');
 				}
 			})
-			.catch((err) => console.error('Device ID switch failed:', err));
+			.catch((err) => console.error('Device ID switch failed:', err))
+			// After the switch, so that nothing is uploaded under an ID that is being replaced.
+			.then(startUploads);
 	});
-
 	async function initializeApp(): Promise<boolean> {
 		const { needsOnboarding } = await ensureInitialized();
 		if (needsOnboarding) {

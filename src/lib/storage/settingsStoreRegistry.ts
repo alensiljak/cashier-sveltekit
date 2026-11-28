@@ -24,7 +24,7 @@ export function setSettingsStore(store: CrdtSettingsStore): void {
 }
 
 async function resolveStore(): Promise<CrdtSettingsStore> {
-	// Imported on demand: the store imports webdavAutoBackupService, which imports the settings.
+	// Imported on demand: the store imports uploadQueue, which imports the settings.
 	const { CrdtSettingsStore } = await import('./crdtSettingsStore');
 	const store = new CrdtSettingsStore();
 	await store.initialize();

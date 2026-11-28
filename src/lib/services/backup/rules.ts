@@ -142,6 +142,7 @@ export const DEVICE_RULES: Record<ValueOf<typeof DeviceSettingKeys>, BackupRule>
 	[DeviceSettingKeys.syncPeerEnabled]: 'plain',
 	[DeviceSettingKeys.syncChannelLastSync]: 'excluded',
 	[DeviceSettingKeys.syncStaleDays]: 'plain',
+	[DeviceSettingKeys.uploadDelayMinutes]: 'plain',
 	[DeviceSettingKeys.proxy]: {
 		secretFields: ['key'],
 		identity: ['url'],

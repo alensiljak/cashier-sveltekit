@@ -1,12 +1,12 @@
 /**
- * What the S3 sync page shows for each item, derived from the comparison with the bucket:
+ * What the S3 and WebDAV sync pages show for each item, derived from the comparison with the storage:
  * which actions are possible, the badge, the description. Pure, so it can be tested without
- * a bucket. The comparison itself comes from folder/fileCompare.ts and s3CrdtSync.ts.
+ * a bucket. The comparison itself comes from folder/fileCompare.ts and folder/crdtSync.ts.
  */
 import { heldMessage } from '#lib/sync/deltaSync';
-import type { CrdtItem, CrdtSyncStatus } from './s3CrdtSync';
+import type { CrdtItem, CrdtSyncStatus } from './folder/crdtSync';
 import type { FileSyncOverview } from './folder/fileCompare';
-import type { RemoteItemStatus, RemoteOverview } from './s3Status';
+import type { RemoteItemStatus, RemoteOverview } from './folder/overview';
 import type { SyncLine } from './folder/fileSession';
 
 /** The result of comparing this device with the bucket; null while unknown (or the bucket cannot be opened). */
@@ -109,9 +109,9 @@ export function badgeFor(status: CompareStatus, key: ItemKey): Badge | null {
 	return { text: 'In sync', cls: 'badge-success', kinds: ['ok'] };
 }
 
-/** One line on what the bucket holds for the item. */
-export function describeItem(item: RemoteItemStatus, key: ItemKey): string {
-	if (!item.count) return 'Nothing in the bucket';
+/** One line on what the storage holds for the item; `where` is "bucket" or "folder". */
+export function describeItem(item: RemoteItemStatus, key: ItemKey, where = 'bucket'): string {
+	if (!item.count) return `Nothing in the ${where}`;
 	const parts = [item.lastModified ? item.lastModified.toLocaleString() : 'unknown time'];
 	if (key === 'beancount') parts.push(`${item.count} ${item.count === 1 ? 'file' : 'files'}`);
 	if (item.otherDeviceModified) {

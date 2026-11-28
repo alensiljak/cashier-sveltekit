@@ -1,5 +1,5 @@
 import { monotonicFactory } from 'ulid';
-import { scheduleBackup } from '#lib/services/webdavAutoBackupService';
+import { scheduleUpload } from '#lib/services/uploadQueue';
 import type { DirectiveJson } from '@rustledger/wasm';
 import { createParsedLedger, ensureInitialized } from '#lib/services/rustledger';
 import { directiveToXact } from '#lib/utils/transactionParser';
@@ -81,7 +81,7 @@ export class CrdtXactStore extends CrdtDocStore<XactRecord> {
 	/** Writes the record and resolves once it is committed to IndexedDB. */
 	private async put(id: XactId, record: XactRecord): Promise<StoredXact> {
 		this.records.set(id, record);
-		scheduleBackup(this.kind);
+		scheduleUpload();
 		await this.flush();
 		return { xact: fromRecord(record), id, origin: record.origin };
 	}
@@ -119,7 +119,7 @@ export class CrdtXactStore extends CrdtDocStore<XactRecord> {
 				ids.push(id);
 			}
 		});
-		if (ids.length > 0) scheduleBackup(this.kind);
+		if (ids.length > 0) scheduleUpload();
 		await this.flush();
 		return ids;
 	}
@@ -158,7 +158,7 @@ export class CrdtXactStore extends CrdtDocStore<XactRecord> {
 	async remove(id: XactId): Promise<void> {
 		await this.ready();
 		this.records.delete(id);
-		scheduleBackup(this.kind);
+		scheduleUpload();
 		await this.flush();
 	}
 

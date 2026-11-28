@@ -1,5 +1,5 @@
 import { monotonicFactory } from 'ulid';
-import { scheduleBackup } from '#lib/services/webdavAutoBackupService';
+import { scheduleUpload } from '#lib/services/uploadQueue';
 import type { ScheduledTransaction } from '#lib/data/model';
 import { CrdtDocStore } from './crdtDocStore';
 import {
@@ -104,7 +104,7 @@ export class CrdtScxStore extends CrdtDocStore<ScxRecord> {
 	async save(scx: Omit<ScheduledTransaction, 'id'> & { id?: unknown }): Promise<CrdtScxId> {
 		await this.ready();
 		const id = this.put(scx, this.idFor(scx));
-		scheduleBackup(this.kind);
+		scheduleUpload();
 		await this.flush();
 		return id;
 	}
@@ -121,7 +121,7 @@ export class CrdtScxStore extends CrdtDocStore<ScxRecord> {
 		this.doc.transact(() => {
 			for (const scx of list) ids.push(this.put(scx, this.idFor(scx)));
 		});
-		if (ids.length > 0) scheduleBackup(this.kind);
+		if (ids.length > 0) scheduleUpload();
 		await this.flush();
 		return ids;
 	}
@@ -159,7 +159,7 @@ export class CrdtScxStore extends CrdtDocStore<ScxRecord> {
 		this.doc.transact(() => {
 			for (const id of ids) this.records.delete(id);
 		});
-		if (ids.length > 0) scheduleBackup(this.kind);
+		if (ids.length > 0) scheduleUpload();
 		await this.flush();
 	}
 }

@@ -185,6 +185,24 @@ export async function getDeltaSync(target: DeltaSyncTarget): Promise<DeltaSync> 
 }
 
 /**
+ * The delta sync of a store for a remote, for looking at what waits to be uploaded. One that is
+ * in use is left as it is, so that a sync under way keeps its transport.
+ */
+export async function localDeltaSync(target: Omit<DeltaSyncTarget, 'remote'>): Promise<DeltaSync> {
+	const entry = registry.get(`${target.kind}|${target.remoteId}`);
+	if (
+		entry &&
+		entry.store === target.store &&
+		entry.deviceId === target.deviceId &&
+		!destroying.has(target.kind)
+	) {
+		await entry.sync.attach();
+		return entry.sync;
+	}
+	return getDeltaSync({ ...target, remote: notConnected });
+}
+
+/**
  * Destroys this device's copy of a CRDT store: records and history (see
  * `CrdtDocStore.destroy()`). It affects this device only; nothing is sent or removed anywhere.
  * What was not synced and is not in a backup is lost.

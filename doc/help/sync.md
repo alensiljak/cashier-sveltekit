@@ -3,10 +3,28 @@
 Sync keeps your devices up to date with each other by exchanging changes, again and again. The Sync page shows the channels you use and whether they have changes to exchange. Choose the channels in [Settings](/help/settings), under **Sync**.
 
 - [WebDAV Sync](/help/webdav-sync) — through a folder on a WebDAV server.
-- **S3** — through a bucket in S3-compatible storage.
+- **S3** — through a bucket in S3-compatible storage. Its page works like the [WebDAV one](/help/webdav-sync).
 - [Peer Sync](/help/peer-sync) — directly between two devices that are online at the same time.
 
 What S3 and WebDAV keep can be [encrypted](/help/storage-encryption), and is by default.
+
+## Status and Sync now
+
+**Check** compares everything a channel carries with this device: the shared settings, the working set, the scheduled transactions and the Beancount files. **In sync** means all of it matches.
+
+**Sync now** transfers what changed on one side. On S3 and WebDAV that includes new and changed Beancount files, in both directions. With Peer Sync, this device pulls the files that are newer on the other one; it sends none.
+
+Some things wait for you, and Cashier says how many: a file changed on both sides, and a file deleted on one side. Nothing is overwritten or deleted without being asked. After **Sync now** on the S3 or WebDAV page, you can settle them right there, or open **Review files**.
+
+## Uploading changes
+
+Changes to the shared settings, the working set and the scheduled transactions wait on the device until they are uploaded to S3 or WebDAV, each of which has its own list. They are kept when you close the app. Beancount files are not part of it: they are transferred by **Sync now**, or from the channel's page.
+
+The Sync page and the home screen show how many changes wait. On the channel's page, **Preview** lists them, also without a connection, and **Upload now** sends them. A deleted record shows only as **Deleted record**, as nothing of its content is kept; a deleted shared setting also shows its name.
+
+**Upload changes automatically**, on the S3 and WebDAV configuration pages, sends them 2 minutes after your last change. You can set another time, which applies to both. An upload is also tried when you leave the app, when the connection returns and when the app starts. A phone may not let the one on leaving finish; the changes then go at the next chance. A failed upload is tried again after 1, 5, 15 and then every 30 minutes, and **Retry** or **Upload now** tries at once. When Cashier needs an answer from you first, for example for the security key, it does not retry on a timer. Automatic upload does not download.
+
+It is worth turning on: it gets a second copy off the device soon after a change.
 
 ## Sync is not a backup
 

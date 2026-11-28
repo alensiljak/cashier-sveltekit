@@ -9,9 +9,16 @@
 	import FolderOpenIcon from '@lucide/svelte/icons/folder-open';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
+	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import Settings2Icon from '@lucide/svelte/icons/settings-2';
 	import { syncOptions } from '#lib/services/syncOptions.svelte';
+	import {
+		flush,
+		refreshAllWaiting,
+		uploadQueue,
+		waitingCount
+	} from '#lib/services/uploadQueue';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
 	import { syncHub } from '#lib/sync/hub';
 	import { checkWithNotice, syncWithNotice } from '#lib/sync/hubActions';
@@ -38,6 +45,7 @@
 	onMount(() => {
 		if (!syncOptions.loaded) void syncOptions.load();
 		void syncHub.load();
+		void refreshAllWaiting();
 		if (syncOptions.peer) void peerConnection.ensureInit();
 		const timer = setInterval(() => (now = new Date()), 30_000);
 		return () => clearInterval(timer);
@@ -122,6 +130,7 @@
 					{@const snap = syncHub.snapshotOf(channel.id)}
 					{@const reason = channel.unavailableReason()}
 					{@const Icon = icons[channel.id]}
+					{@const queue = channel.id === 'peer' ? null : $uploadQueue[channel.id]}
 					<li class="rounded-box bg-base-200 space-y-2 p-3" data-testid="channel-{channel.id}">
 						<div class="flex items-center gap-2">
 							<Icon size={20} />
@@ -145,6 +154,24 @@
 							{/if}
 						</div>
 
+						{#if queue?.waiting.length && channel.id !== 'peer'}
+							{@const id = channel.id}
+							{@const count = waitingCount(queue.waiting)}
+							<p class="flex flex-wrap items-center gap-2 text-sm" data-testid="waiting-{id}">
+								<ArrowUpIcon size={14} />
+								{count} {count === 1 ? 'change waits' : 'changes wait'} to be uploaded.
+								<a class="link" href={channel.href}>Preview</a>
+								<button
+									type="button"
+									class="link"
+									disabled={queue.uploading}
+									onclick={() => flush(id, { manual: true })}
+								>
+									{queue.uploading ? 'Uploading…' : 'Upload now'}
+								</button>
+							</p>
+						{/if}
+
 						{#if snap.status === 'differs' && snap.pending}
 							<p class="text-sm" data-testid="pending-{channel.id}">
 								{#if snap.pending.upload && snap.pending.download}
@@ -160,7 +187,7 @@
 						{#if snap.pending?.files && hasFileChanges(snap.pending.files)}
 							{@const f = snap.pending.files}
 							<p class="text-sm" data-testid="files-{channel.id}">
-								Beancount files and settings:
+								Beancount files:
 								{[
 									f.upload ? `${f.upload} to upload` : '',
 									f.download ? `${f.download} to download` : '',

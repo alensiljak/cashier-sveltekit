@@ -105,7 +105,7 @@ returns the same instance afterwards. `subscribeXactStore(callback)` fires on
 every change, whatever the cause: local edit, merge from another device, or
 clear. `setXactStore()` replaces the instance in tests. The store is imported on
 demand, which also avoids an import cycle (`crdtXactStore` →
-`webdavAutoBackupService` → registry).
+`uploadQueue` → registry).
 
 - Each transaction is one record with a stable, monotonic ULID (`XactId`),
   stored as a plain JSON value in a `Y.Map`. IDs stay valid across edits.
@@ -141,8 +141,11 @@ safely. Transaction origins keep updates from echoing: `remote` (from a peer,
   and every trusted device has applied the deletions, the document is reset to
   drop its history. Only trusted devices are merged. Design:
   `doc/completed-projects/2026-10-16_delta-sync.md`.
-- **WebDAV sync** (`services/webdavAutoBackupService.ts`, which is the automatic upload, and `webdavDelta.ts`)
-  uploads after each write, debounced, using delta sync.
+- **Upload queue** (`services/uploadQueue.ts`): what delta sync has saved as
+  not yet uploaded to S3 or WebDAV. It decides when that is sent (after a delay,
+  on leaving the app, on reconnect, at start, with retries).
+  `services/folder/crdtSync.ts` does the syncing, status and previews of both
+  folder channels.
 - **Shared settings in sync** (`storage/crdtSettingsStore.ts`): a CRDT document
   like the transaction stores, synced by delta sync and Peer Sync. It takes no
   device setting, so no secret gets into it, and refuses incoming changes that

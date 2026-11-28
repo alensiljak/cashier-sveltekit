@@ -12,7 +12,7 @@ import { get } from 'svelte/store';
 import * as Y from 'yjs';
 
 vi.mock('#lib/utils/notifier', () => ({ default: { warning: vi.fn() } }));
-vi.mock('#lib/services/webdavAutoBackupService', () => ({ scheduleBackup: vi.fn() }));
+vi.mock('#lib/services/uploadQueue', () => ({ scheduleUpload: vi.fn() }));
 // Nothing is configured, so no sync is attached on its own: the tests set up the ones they use.
 vi.mock('#lib/services/syncOptions.svelte', () => ({ isSyncOptionEnabled: async () => false }));
 
