@@ -49,9 +49,13 @@ const s3: SyncChannel = {
 	unavailableReason: () => null,
 	async check() {
 		const { pendingCrdtStores } = await import('#lib/services/s3CrdtSync');
-		const { fetchFileSyncStatus } = await import('#lib/services/s3FileCompare');
+		const { fetchFileSyncStatus } = await import('#lib/services/folder/fileCompare');
+		const { s3Folder } = await import('#lib/services/folder/folders');
 		const cfg = await loadS3();
-		const [crdt, overview] = await Promise.all([pendingCrdtStores(cfg), fetchFileSyncStatus(cfg)]);
+		const [crdt, overview] = await Promise.all([
+			pendingCrdtStores(cfg),
+			fetchFileSyncStatus(s3Folder(cfg))
+		]);
 		const files: FileCounts = { ...overview.beancount };
 		const pending: Pending = {
 			upload: crdt.upload || files.upload > 0,
@@ -67,7 +71,7 @@ const s3: SyncChannel = {
 		return { errors: errors.map((l) => l.message ?? `${l.item} ${l.path}`), merged };
 	},
 	async lastSync() {
-		const { getLastSync } = await import('#lib/services/s3Session');
+		const { getLastSync } = await import('#lib/services/folder/fileSession');
 		return getLastSync();
 	}
 };

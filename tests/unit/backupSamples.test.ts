@@ -121,7 +121,6 @@ describe('version 2 sample', () => {
 			secretAccessKey: secret('sample-secret-key'),
 			passphrase: secret('sample-s3-passphrase')
 		},
-		'webdav-encryption': { enabled: true, passphrase: secret('sample-dav-passphrase') },
 		'webdav-settings': webdav(secret('sample-dav-password'))
 	});
 	const bookkeeping = ['previousDeviceId', 'previousDeviceHeld', 'restoreMissing'];
@@ -171,13 +170,7 @@ describe('version 2 sample', () => {
 		const result = await restoreBackup(sample('v2'));
 
 		expect(result.secrets).toBe('skipped');
-		expect(result.missing).toEqual([
-			'webdav.password',
-			's3.accessKeyId',
-			's3.secretAccessKey',
-			's3.passphrase',
-			'webdavEncryption.passphrase'
-		]);
+		expect(result.missing).toEqual(['webdav.password', 's3.accessKeyId', 's3.secretAccessKey']);
 		expect(await storedShared()).toEqual(shared);
 		expect(await storedDevice()).toEqual(device(() => ''));
 		await expectOtherData();
@@ -247,7 +240,7 @@ describe('version 3 sample', () => {
 		const result = await restoreBackup((await read()).content);
 
 		expect(result.secrets).toBe('skipped');
-		expect(result.missing).toHaveLength(5);
+		expect(result.missing).toHaveLength(3);
 		const device = await stored(db.deviceSettings);
 		expect(device.proxy).toEqual({ url: 'https://proxy.example.com/api/proxy', key: '' });
 		expect(device).not.toHaveProperty(['speech.mistral.api-key']);

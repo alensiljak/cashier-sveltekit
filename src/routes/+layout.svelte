@@ -15,6 +15,7 @@
 	import { announceTab } from '#lib/utils/appTabs';
 	import { settingsQuestion } from '#lib/sync/settingsQuestion';
 	import { trustRequest } from '#lib/sync/trustRequest';
+	import { storageQuestion } from '#lib/services/folder/storageQuestion';
 
 	let { children } = $props();
 
@@ -152,6 +153,12 @@
 </div>
 
 <!-- A sync from any page can run into these. -->
+{#if $storageQuestion}
+	{#await import('#lib/components/StorageDialog.svelte') then { default: Dialog }}
+		<Dialog />
+	{/await}
+{/if}
+
 {#if $trustRequest}
 	{#await import('#lib/components/TrustDevicesDialog.svelte') then { default: Dialog }}
 		<Dialog />

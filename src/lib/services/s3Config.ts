@@ -9,8 +9,8 @@ export interface S3Config {
 	prefix: string;
 	accessKeyId: string;
 	secretAccessKey: string;
-	/** Encryption passphrase. Kept on this device with the credentials; must match on all devices. */
-	passphrase: string;
+	/** Whether storage this device initializes there is encrypted. */
+	encrypt: boolean;
 }
 
 export const emptyS3Config = (): S3Config => ({
@@ -20,7 +20,7 @@ export const emptyS3Config = (): S3Config => ({
 	prefix: '',
 	accessKeyId: '',
 	secretAccessKey: '',
-	passphrase: ''
+	encrypt: true
 });
 
 export function isS3Configured(cfg: S3Config | null): cfg is S3Config {
@@ -28,8 +28,18 @@ export function isS3Configured(cfg: S3Config | null): cfg is S3Config {
 }
 
 export async function loadS3Config(): Promise<S3Config | null> {
-	const saved = await deviceSettings.get<Partial<S3Config>>(DeviceSettingKeys.s3Settings);
-	return saved ? { ...emptyS3Config(), ...saved } : null;
+	const saved = await deviceSettings.get<Partial<S3Config> & { passphrase?: string }>(
+		DeviceSettingKeys.s3Settings
+	);
+	if (!saved) return null;
+	const { passphrase, ...rest } = saved;
+	if (passphrase !== undefined) {
+		// An earlier version, or a backup made by one: the bucket had a passphrase of its own. It is
+		// kept aside until the bucket has been opened with it (see folder/storage.ts).
+		if (passphrase) await deviceSettings.set(DeviceSettingKeys.s3EarlierPassphrase, passphrase);
+		await deviceSettings.set(DeviceSettingKeys.s3Settings, rest);
+	}
+	return { ...emptyS3Config(), ...rest };
 }
 
 export async function saveS3Config(cfg: S3Config): Promise<void> {

@@ -13,7 +13,7 @@ import {
 	touchesLedger,
 	type CompareStatus
 } from '#lib/services/s3StatusView';
-import type { SyncLine } from '#lib/services/s3Session';
+import type { SyncLine } from '#lib/services/folder/fileSession';
 import { assert, describe, test } from 'vitest';
 
 const files = (

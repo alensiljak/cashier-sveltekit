@@ -1,6 +1,6 @@
 /**
- * What the bucket holds and who else uses it, from plain listings. Needs no passphrase except
- * for device names and fingerprints.
+ * What the bucket holds and who else uses it, from plain listings. Only device names and
+ * fingerprints need the bucket to be opened.
  */
 import db from '#lib/data/db';
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
@@ -8,7 +8,6 @@ import { getDeviceId } from '#lib/sync/ydocDevices';
 import { loadIgnoreReasons } from '#lib/sync/deltaSyncRegistry';
 import {
 	bucketDeviceInfo,
-	loadBucketSigning,
 	readDeviceRecords,
 	type BucketDeviceInfo,
 	type DeviceRecord
@@ -16,9 +15,9 @@ import {
 import { peerOf } from '#lib/sync/identityMigration';
 import { listObjectInfos } from './s3Client';
 import type { S3Config } from './s3Config';
-import { S3RemoteStore } from './s3RemoteStore';
 import { deviceIdOfKey } from './s3CrdtSync';
-import { dataKey, FILES_PREFIX, getSyncKey } from './s3Session';
+import { dataKey, FILES_PREFIX } from './folder/fileSession';
+import { openSignedFolder, s3Folder } from './folder/folders';
 export interface RemoteItemStatus {
 	/** Newest server-side modification among the item's objects. */
 	lastModified: Date | null;
@@ -39,7 +38,7 @@ const newest = (dates: (Date | null)[]): Date | null =>
 	dates.reduce<Date | null>((a, d) => (d && (!a || d > a) ? d : a), null);
 
 /**
- * What the bucket holds and when it last changed, from a plain listing. Needs no passphrase and
+ * What the bucket holds and when it last changed, from a plain listing. Needs no key and
  * decrypts nothing.
  */
 export async function fetchRemoteOverview(cfg: S3Config): Promise<RemoteOverview> {
@@ -91,14 +90,10 @@ export interface BucketDevice {
 	replaces?: BucketDeviceInfo['replaces'];
 }
 
-/** The verified device records in the bucket; none without the passphrase or when it cannot be read. */
+/** The verified device records in the bucket; none when it cannot be opened or read. */
 async function bucketRecords(cfg: S3Config): Promise<Map<string, DeviceRecord>> {
-	if (!cfg.passphrase) return new Map();
 	try {
-		const key = await getSyncKey(cfg);
-		const { ctx, directory } = await loadBucketSigning();
-		const remote = new S3RemoteStore(cfg, key, ctx);
-		directory.bind(remote);
+		const { remote } = await openSignedFolder(s3Folder(cfg), { passive: true });
 		return await readDeviceRecords(remote);
 	} catch {
 		return new Map();
@@ -107,7 +102,7 @@ async function bucketRecords(cfg: S3Config): Promise<Map<string, DeviceRecord>> 
 
 /**
  * Other devices that have uploaded CRDT state to the bucket. The objects are found by a plain
- * listing; a device's name and fingerprint come from its device record, which needs the passphrase.
+ * listing; a device's name and fingerprint come from its device record, which needs the key.
  */
 export async function listBucketDevices(cfg: S3Config): Promise<BucketDevice[]> {
 	const [selfId, previousId, peers, settings, xacts, scx, records] = await Promise.all([

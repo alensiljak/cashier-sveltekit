@@ -31,7 +31,7 @@ These apply only to this device and aren't included in exports or in the setting
 
 ## Security Key
 
-One key for sensitive operations on this device, and later for encrypted storage and saved files. **Set key** asks for it twice, at least 12 characters; **Change** asks for the current key first, then the new one. It belongs in a password manager: it is never shown again, and a forgotten key cannot be recovered.
+One key, the same on all your devices, for sensitive operations and for [encryption in remote storage](/help/storage-encryption), later also for saved files. Cashier asks for it before it saves credentials to a file and before the address of an S3 or WebDAV connection is changed. Changing it converts your encrypted storage. **Set key** asks for it twice, at least 12 characters; **Change** asks for the current key first, then the new one. It belongs in a password manager: it is never shown again, and a forgotten key cannot be recovered.
 
 **Forgotten it?** Erase this device: it deletes the security key and this device's connections (WebDAV, S3, the proxy, and the other settings specific to it), so it can be set up again from sync or a backup. It does not touch the shared settings or the transaction stores, on this device or any other.
 
@@ -66,7 +66,7 @@ A mistake that was already synced comes back with the next sync, because it is p
 - **OPFS Storage** — opens [File Storage](/help/opfs-file-storage) to browse the app's private storage directly.
 - **JSON Editor** — edits the raw shared settings as JSON, for advanced or bulk changes. They hold no passwords or keys; device settings are not shown. It does not save a setting the app does not know, unless it was already stored, so that a mistyped name is noticed.
 - **Speech Settings** — opens the [speech configuration](/help/voice-entry) used by Quick Entry's Voice mode: the transcription engine (built-in browser recognition or Mistral Voxtral), the language, and the Mistral API key.
-- **WebDAV Config** — sets the WebDAV folder URL and credentials used by [WebDAV Sync](/help/webdav-sync). They are device settings.
+- **WebDAV Config** — sets the WebDAV folder URL and credentials used by [WebDAV Sync](/help/webdav-sync), and whether its files are encrypted. They are device settings.
 
 Tap the checkmark button to save your changes.
 

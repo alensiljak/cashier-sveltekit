@@ -510,10 +510,6 @@ const s3 = {
 
 async function seedCredentials() {
 	await deviceSettings.set(DeviceSettingKeys.s3Settings, s3);
-	await deviceSettings.set(DeviceSettingKeys.webdavEncryption, {
-		enabled: true,
-		passphrase: 'dav-passphrase'
-	});
 	await deviceSettings.set(DeviceSettingKeys.peerName, 'Phone');
 	await deviceSettings.set(DeviceSettingKeys.webdavSettings, {
 		url: 'https://dav.example.com',
@@ -541,13 +537,7 @@ describe('credentials', () => {
 	it('are left out of the file unless a passphrase is given', async () => {
 		const text = await createBackup({ sections: [...sync] });
 
-		for (const secret of [
-			'AKIAEXAMPLE',
-			'sekrit-key',
-			'bucket-passphrase',
-			'dav-passphrase',
-			'dav-pass'
-		]) {
+		for (const secret of ['AKIAEXAMPLE', 'sekrit-key', 'bucket-passphrase', 'dav-pass']) {
 			expect(text).not.toContain(secret);
 		}
 		const backup = JSON.parse(text);
@@ -558,13 +548,7 @@ describe('credentials', () => {
 		);
 		expect(stored).toEqual({ ...s3, accessKeyId: '', secretAccessKey: '', passphrase: '' });
 		expect(backup.withheld.sort()).toEqual(
-			[
-				's3.accessKeyId',
-				's3.secretAccessKey',
-				's3.passphrase',
-				'webdav.password',
-				'webdavEncryption.passphrase'
-			].sort()
+			['s3.accessKeyId', 's3.secretAccessKey', 's3.passphrase', 'webdav.password'].sort()
 		);
 	});
 
@@ -586,10 +570,6 @@ describe('credentials', () => {
 		expect(result.secrets).toBe('restored');
 		expect(result.missing).toEqual([]);
 		expect(await s3Stored()).toEqual(s3);
-		expect(await deviceSettings.get(DeviceSettingKeys.webdavEncryption)).toEqual({
-			enabled: true,
-			passphrase: 'dav-passphrase'
-		});
 		expect(await deviceSettings.get(DeviceSettingKeys.webdavSettings)).toMatchObject({
 			password: 'dav-pass'
 		});
@@ -609,7 +589,7 @@ describe('credentials', () => {
 			passphrase: ''
 		});
 		expect(await deviceSettings.get(DeviceSettingKeys.peerName)).toBe('Phone');
-		expect(result.missing).toHaveLength(5);
+		expect(result.missing).toHaveLength(3);
 	});
 
 	it('are reported as missing when the file has none, for the pages to ask for', async () => {
@@ -619,14 +599,9 @@ describe('credentials', () => {
 		const result = await restoreBackup(text);
 
 		expect(result.secrets).toBe('none');
+		// No page asks for a passphrase of the channel any more.
 		expect([...result.missing].sort()).toEqual(
-			[
-				's3.accessKeyId',
-				's3.secretAccessKey',
-				's3.passphrase',
-				'webdav.password',
-				'webdavEncryption.passphrase'
-			].sort()
+			['s3.accessKeyId', 's3.secretAccessKey', 'webdav.password'].sort()
 		);
 		expect((await getRestoreMissing()).sort()).toEqual([...result.missing].sort());
 	});
@@ -923,7 +898,6 @@ describe('every credential', () => {
 			credentials: [
 				'webdav',
 				's3',
-				'webdavEncryption',
 				'proxy',
 				'mistral',
 				'aware',
@@ -1015,7 +989,7 @@ describe('every credential', () => {
 		const text = await credentialsOnly();
 		await wipe();
 		await restoreBackup(plain);
-		expect(await getRestoreMissing()).toContain('s3.passphrase');
+		expect(await getRestoreMissing()).toContain('s3.secretAccessKey');
 
 		await restoreCredentials(text);
 

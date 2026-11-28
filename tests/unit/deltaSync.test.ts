@@ -24,7 +24,7 @@ import {
 	type DeltaStateStorage
 } from '#lib/sync/deltaSync';
 import { MemoryRemoteStore, type RemoteStore } from '#lib/sync/remoteStore';
-import { aadFor } from '#lib/services/s3RemoteStore';
+import { earlierAad } from '#lib/services/folder/sealing';
 
 let counter = 0;
 
@@ -1200,11 +1200,11 @@ describe('automatic reset', () => {
 	});
 });
 
-describe('S3 object binding', () => {
-	it('binds deltas and snapshots to their key, but not the legacy state files', () => {
-		expect(aadFor(deltaKey('xacts', 'A', 1))).toBeDefined();
-		expect(aadFor(snapshotKey('xacts', '01ABC'))).toBeDefined();
-		expect(aadFor('crdt/xacts/A.ydoc')).toBeUndefined();
+describe('objects of storage made earlier', () => {
+	it('had deltas and snapshots bound to their key, but not the legacy state files', () => {
+		expect(earlierAad(deltaKey('xacts', 'A', 1))).toBeDefined();
+		expect(earlierAad(snapshotKey('xacts', '01ABC'))).toBeDefined();
+		expect(earlierAad('crdt/xacts/A.ydoc')).toBeUndefined();
 	});
 });
 

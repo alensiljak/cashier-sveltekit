@@ -208,19 +208,26 @@ export const DeviceSettingKeys = {
 	// Per-file remote timestamps at last successful WebDAV upload or download
 	// Shape: { settings: ISO | null, scheduled: ISO | null }
 	webdavLastSyncTs: 'webdav-last-sync-ts',
-	// Encryption of the sync files in the WebDAV folder. Device-only: holds the passphrase.
-	// Shape: { enabled: boolean, passphrase: string }
-	webdavEncryption: 'webdav-encryption',
+	// What this device remembers about the storage of a channel, key `<this>:<folder id>`: which
+	// storage and key it used, and a conversion under way, with its passphrases (see
+	// services/folder/storageState.ts). Device-only.
+	storageState: 'storage-state',
 	// S3 sync bucket connection. Device-only: holds credentials.
-	// Shape: { endpoint, region, bucket, prefix, accessKeyId, secretAccessKey }
+	// Shape: { endpoint, region, bucket, prefix, accessKeyId, secretAccessKey, encrypt }
 	s3Settings: 's3-settings',
-	// Content hash of each shared S3 object (settings, Beancount files) at the last sync, as the
-	// common ancestor for conflict detection. Shape: Record<path, hash>
+	// The passphrase of its own that an earlier version gave the S3 bucket, until the bucket has
+	// been opened with it. A credential.
+	s3EarlierPassphrase: 's3-earlier-passphrase',
+	// Content hash of each Beancount file at the last sync with the S3 bucket, as the common
+	// ancestor for conflict detection. Shape: Record<path, hash>
 	s3SyncBase: 's3-sync-base',
 	// Hashes verified (by comparing the text) to be the same content as the base hash, e.g. a copy
 	// that differs only in line endings. Counted as the base when classifying, so they are not
 	// conflicts. Shape: Record<path, { base: hash, hashes: hash[] }>; void once the base changes.
 	s3SyncEquiv: 's3-sync-equiv',
+	// The same two for the WebDAV folder.
+	webdavSyncBase: 'webdav-sync-base',
+	webdavSyncEquiv: 'webdav-sync-equiv',
 	// Delta sync progress per store and bucket, key prefix: `<this>:<kind>:<bucket id>`.
 	// Shape: DeltaState (see sync/deltaSync.ts). Device-only: it says what this device has applied.
 	deltaSyncState: 'delta-sync-state',
@@ -304,7 +311,8 @@ export const isSharedSettingKey = (key: string): key is SettingKey =>
 /** The keys a device setting can be written under. Some have one entry per store or bucket. */
 export type DeviceSettingKey =
 	| (typeof DeviceSettingKeys)[keyof typeof DeviceSettingKeys]
-	| `${typeof DeviceSettingKeys.deltaSyncState | typeof DeviceSettingKeys.deltaSyncEpoch}:${string}`;
+	| `${typeof DeviceSettingKeys.deltaSyncState | typeof DeviceSettingKeys.deltaSyncEpoch}:${string}`
+	| `${typeof DeviceSettingKeys.storageState}:${string}`;
 
 /** Imported on demand: the store's modules import this one. */
 const settingsStore = async () =>

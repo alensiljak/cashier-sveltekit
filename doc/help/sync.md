@@ -6,6 +6,8 @@ Sync keeps your devices up to date with each other by exchanging changes, again 
 - **S3** — through a bucket in S3-compatible storage.
 - [Peer Sync](/help/peer-sync) — directly between two devices that are online at the same time.
 
+What S3 and WebDAV keep can be [encrypted](/help/storage-encryption), and is by default.
+
 ## Sync is not a backup
 
 |                       | Sync                           | [Backup](/help/backup)                       |

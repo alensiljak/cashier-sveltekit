@@ -14,10 +14,22 @@
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import YdocDevices from '#lib/components/YdocDevices.svelte';
 	import { reloadLedgerFromOpfs } from '#lib/services/ledgerReload';
+	import SyncResults from '#lib/components/SyncResults.svelte';
+	import { syncFiles } from '#lib/services/folder/files';
+	import { openSession, type FileSession, type SyncLine } from '#lib/services/folder/fileSession';
+	import { webDavFolder } from '#lib/services/folder/folders';
+	import type { SyncDirection } from '#lib/services/folder/syncPlan';
+	import { isCleanRun, touchesLedger } from '#lib/services/s3StatusView';
 
 	let includeSettings = $state(false);
 	let includeXacts = $state(false);
 	let includeScheduled = $state(false);
+	let includeFiles = $state(false);
+	// The Beancount files report line by line, and leave conflicts and deletions to the user.
+	let lines = $state<SyncLine[]>([]);
+	let session = $state.raw<FileSession | null>(null);
+	let filesBusy = $state(false);
+	let overwrite = $state<SyncDirection | null>(null);
 	let webdavUrl = $state('');
 	let webdavUsername = $state('');
 	let webdavPassword = $state('');
@@ -30,9 +42,10 @@
 	let devicesOpen = $state(false);
 	let ydocDevices: YdocDevices | undefined = $state();
 
-	const noneSelected = $derived(!includeSettings && !includeXacts && !includeScheduled);
-	const allSelected = $derived(includeSettings && includeXacts && includeScheduled);
-	const someSelected = $derived(includeSettings || includeXacts || includeScheduled);
+	const selection = $derived([includeSettings, includeXacts, includeScheduled, includeFiles]);
+	const noneSelected = $derived(!selection.some(Boolean));
+	const allSelected = $derived(selection.every(Boolean));
+	const someSelected = $derived(selection.some(Boolean));
 	let indeterminate = $derived(someSelected && !allSelected);
 
 	function toggleSelectAll() {
@@ -40,6 +53,27 @@
 		includeSettings = next;
 		includeXacts = next;
 		includeScheduled = next;
+		includeFiles = next;
+	}
+
+	async function syncBeancount(direction: SyncDirection) {
+		filesBusy = true;
+		lines = [];
+		try {
+			session = await openSession(await webDavFolder(client()));
+			await syncFiles(session, direction, (line) => {
+				lines = [...lines, line];
+			});
+			if (touchesLedger(lines)) needsReload = true;
+			if (lines.some((l) => l.outcome === 'conflict')) overwrite = direction;
+			if (isCleanRun(lines)) {
+				Notifier.success(`Beancount files ${direction === 'upload' ? 'uploaded' : 'downloaded'}`);
+			}
+		} catch (err) {
+			Notifier.error(`Beancount files: ${(err as Error).message}`);
+		} finally {
+			filesBusy = false;
+		}
 	}
 
 	onMount(async () => {
@@ -103,6 +137,7 @@
 					Notifier.error(`Upload failed for scheduled transactions: ${errors.join('; ')}`);
 				} else Notifier.success('Scheduled transactions uploaded');
 			}
+			if (includeFiles) await syncBeancount('upload');
 		} catch (err) {
 			Notifier.error('Upload error: ' + (err as Error).message);
 		} finally {
@@ -142,6 +177,7 @@
 				needsReload = true;
 			}
 			if (includeScheduled) await ydocDevices?.mergeTrusted(['scx']);
+			if (includeFiles) await syncBeancount('download');
 		} catch (err) {
 			Notifier.error('Download error: ' + (err as Error).message);
 		} finally {
@@ -253,20 +289,38 @@
 					/>
 				</div>
 			{/if}
+			<div class="flex items-center gap-3">
+				<label class="flex flex-1 items-center gap-3 cursor-pointer">
+					<input type="checkbox" class="checkbox checkbox-primary" bind:checked={includeFiles} />
+					<span class="flex-1">Beancount files</span>
+				</label>
+				{#if webdavUrl}
+					<a href="/sync/webdav/files" class="link text-xs">Review files</a>
+				{/if}
+			</div>
 		</div>
 	</section>
 
 	<!-- Primary actions -->
 	<section class="flex gap-3 justify-center">
-		<button class="btn btn-primary" disabled={noneSelected || isUploading} onclick={upload}>
+		<button class="btn btn-primary" disabled={noneSelected || isUploading || filesBusy} onclick={upload}>
 			{#if isUploading}<span class="loading loading-spinner loading-sm"></span>{/if}
 			Upload
 		</button>
-		<button class="btn btn-outline" disabled={noneSelected || isDownloading} onclick={download}>
+		<button class="btn btn-outline" disabled={noneSelected || isDownloading || filesBusy} onclick={download}>
 			{#if isDownloading}<span class="loading loading-spinner loading-sm"></span>{/if}
 			Download
 		</button>
 	</section>
+
+	<SyncResults
+		bind:lines
+		bind:busy={filesBusy}
+		bind:overwrite
+		{session}
+		where="folder"
+		filesHref="/sync/webdav/files"
+	/>
 
 	{#if needsReload}
 		<section class="flex justify-center">

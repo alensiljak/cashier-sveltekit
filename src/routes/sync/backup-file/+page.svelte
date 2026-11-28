@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Toolbar from '#lib/components/Toolbar.svelte';
+	import SecurityKeyDialog from '#lib/components/SecurityKeyDialog.svelte';
 	import DestroyStoreDialog from '#lib/components/DestroyStoreDialog.svelte';
 	import { getReadyScxStore } from '#lib/services/scxService';
 	import { getXactStore } from '#lib/storage/xactStoreRegistry';
@@ -48,6 +49,22 @@
 	let passphraseAgain = $state('');
 	let showPassphrase = $state(false);
 	let busy = $state(false);
+	/** What waits for the security key: credentials are exported only once it was entered. */
+	let awaitingKey = $state<(() => void) | null>(null);
+
+	/** Runs `task`, after asking for the security key when the file holds credentials. */
+	function guarded(task: (options: BackupService.BackupOptions) => Promise<void>) {
+		const options = backupOptions();
+		if (!options) return;
+		if (!options.secretsPassphrase) void task(options);
+		else awaitingKey = () => void task(options);
+	}
+
+	function onKeyEntered(key: string | undefined) {
+		const task = awaitingKey;
+		awaitingKey = null;
+		if (key) task?.();
+	}
 
 	// Restore state
 	let fileInput = $state<HTMLInputElement>();
@@ -165,9 +182,7 @@
 		return { sections, secretsPassphrase: passphrase };
 	}
 
-	async function onBackupClick() {
-		const options = backupOptions();
-		if (!options) return;
+	async function backUp(options: BackupService.BackupOptions) {
 		busy = true;
 		try {
 			await BackupService.createBackupFile(_filename as string, options);
@@ -178,9 +193,7 @@
 		}
 	}
 
-	async function onShareClick() {
-		const options = backupOptions();
-		if (!options) return;
+	async function share(options: BackupService.BackupOptions) {
 		if (!navigator.share) {
 			Notifier.error('Web Share API not supported.');
 			return;
@@ -283,9 +296,7 @@
 	const FIELD_NAMES: Record<string, string> = {
 		'webdav.password': 'WebDAV password',
 		's3.accessKeyId': 'S3 access key ID',
-		's3.secretAccessKey': 'S3 secret access key',
-		's3.passphrase': 'S3 encryption passphrase',
-		'webdavEncryption.passphrase': 'WebDAV encryption passphrase'
+		's3.secretAccessKey': 'S3 secret access key'
 	};
 
 	function describeOutcome(outcome: BackupService.StoreOutcome): string {
@@ -441,7 +452,7 @@
 					type="button"
 					class="btn btn-primary rounded"
 					disabled={busy || nothingToBackUp}
-					onclick={onBackupClick}
+					onclick={() => guarded(backUp)}
 				>
 					<FileDownIcon />
 					<span>Backup</span>
@@ -450,7 +461,7 @@
 					type="button"
 					class="btn btn-primary rounded"
 					disabled={busy || nothingToBackUp}
-					onclick={onShareClick}
+					onclick={() => guarded(share)}
 				>
 					<Share2Icon />
 					<span>Share</span>
@@ -643,4 +654,8 @@
 
 {#if destroyTarget}
 	<DestroyStoreDialog target={destroyTarget} onclose={onDestroyClosed} />
+{/if}
+
+{#if awaitingKey}
+	<SecurityKeyDialog purpose="export your credentials" onclose={onKeyEntered} />
 {/if}

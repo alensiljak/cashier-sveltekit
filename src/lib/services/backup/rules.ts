@@ -119,20 +119,20 @@ export const DEVICE_RULES: Record<ValueOf<typeof DeviceSettingKeys>, BackupRule>
 	[DeviceSettingKeys.notificationLastShown]: 'excluded',
 	[DeviceSettingKeys.webdavAutoBackup]: 'plain',
 	[DeviceSettingKeys.webdavLastSyncTs]: 'excluded',
-	[DeviceSettingKeys.webdavEncryption]: {
-		secretFields: ['passphrase'],
-		identity: [],
-		label: 'webdavEncryption',
-		track: true
-	},
 	[DeviceSettingKeys.s3Settings]: {
+		// `passphrase` is no field of today's connection, but one saved by an earlier version may
+		// still hold it, and it must not be written readable.
 		secretFields: ['accessKeyId', 'secretAccessKey', 'passphrase'],
 		identity: ['endpoint', 'bucket', 'prefix'],
 		label: 's3',
 		track: true
 	},
+	[DeviceSettingKeys.s3EarlierPassphrase]: 'excluded',
+	[DeviceSettingKeys.storageState]: 'excluded',
 	[DeviceSettingKeys.s3SyncBase]: 'excluded',
 	[DeviceSettingKeys.s3SyncEquiv]: 'excluded',
+	[DeviceSettingKeys.webdavSyncBase]: 'excluded',
+	[DeviceSettingKeys.webdavSyncEquiv]: 'excluded',
 	[DeviceSettingKeys.deltaSyncState]: 'excluded',
 	[DeviceSettingKeys.deltaSyncEpoch]: 'excluded',
 	[DeviceSettingKeys.s3LastSync]: 'excluded',

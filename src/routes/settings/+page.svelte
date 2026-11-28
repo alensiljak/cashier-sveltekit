@@ -60,6 +60,8 @@
 	import { requestNotificationPermission } from '#lib/utils/webNotification';
 	import { loadProxySettings, saveProxySettings } from '#lib/services/prices/proxyFetch';
 	import { hasSecurityKey } from '#lib/services/securityKey';
+	import { configuredFolders } from '#lib/services/folder/folders';
+	import { convertToNewKey } from '#lib/services/folder/storage';
 
 	Notifier.init();
 
@@ -344,6 +346,17 @@
 		} else if (step === 'new') {
 			verifiedCurrentKey = undefined;
 			Notifier.success('Security key changed.');
+			void convertStorage();
+		}
+	}
+
+	/** Remote storage is converted by the device that changes the key. */
+	async function convertStorage() {
+		const problems = await convertToNewKey(await configuredFolders());
+		if (problems.length) {
+			Notifier.error(
+				`Not converted to the new key yet, which the next sync tries again. ${problems.join('; ')}`
+			);
 		}
 	}
 
@@ -700,7 +713,7 @@
 	<!-- ── Security key ─────────────────────────────────────── -->
 	<CashierCardTemplate heading="Security Key" Icon={KeyRound} bodyClass="space-y-3 px-3">
 		{#snippet description()}
-			One key for sensitive operations and, later, encrypted storage and saved files. It belongs
+			One key for sensitive operations and encrypted remote storage, later also for saved files. It belongs
 			in a password manager: a forgotten key cannot be recovered.
 		{/snippet}
 

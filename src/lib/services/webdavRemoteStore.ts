@@ -3,7 +3,8 @@
  * (`crdt/<kind>/<name>`, `devices/<id>.json`, `revocations/<id>.json`), in directories — the same
  * layout the S3 bucket uses (see doc/backup.md#channels). Parent directories are created on write
  * (MKCOL) and cached per instance; a directory nobody has written to yet lists as empty rather
- * than failing, so a sync against a fresh folder starts from nothing.
+ * than failing, so a sync against a fresh folder starts from nothing. These are the files as they
+ * are stored: encryption and signatures sit above it (see folder/folders.ts).
  *
  * A folder written under the previous flat-file scheme (`cashier-<kind>-<name>`) is not read by
  * this store. Re-initialize such a folder once every device has moved to this layout.

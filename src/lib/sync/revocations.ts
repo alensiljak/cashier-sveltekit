@@ -251,6 +251,9 @@ const lastRun = new Map<string, number>();
 /** A sync lists the store twice per store kind; once a half minute is enough. */
 const MIN_INTERVAL_MS = 30_000;
 
+/** The store was initialized anew: it is looked at again at the next sync. */
+export const forgetRevocationRun = (storeId: string): void => void lastRun.delete(storeId);
+
 /**
  * Reads the evictions in the store and applies those that hold, then publishes the ones this
  * device knows that the store lacks. Failures are only logged: syncing does not depend on it.

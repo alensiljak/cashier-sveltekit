@@ -125,16 +125,21 @@ safely. Transaction origins keep updates from echoing: `remote` (from a peer,
 
 - **Peer sync** (`sync/peerConnection.svelte.ts`) exchanges Yjs updates directly
   between trusted devices and pushes local edits live while connected.
-- **Delta sync through remote storage** (`sync/deltaSync.ts`) is shared by S3 and
-  WebDAV, which supply only a small object-store adapter
-  (`services/s3RemoteStore.ts`, `services/webdavRemoteStore.ts`). A device
+- **Folders** (`services/folder/`) is what S3 and WebDAV share. Each supplies
+  only a `RemoteStore` (list, get, put, delete; `services/s3RemoteStore.ts`,
+  `services/webdavRemoteStore.ts`). `storage.ts` opens a folder as its marker
+  `cashier-storage.json` says (`marker.ts`), encrypts below the signatures
+  (`sealing.ts`), initializes and converts it, and throws a `StorageError`
+  for what the user has to decide (asked by `StorageDialog.svelte`).
+  `files.ts`, `fileCompare.ts` and `syncPlan.ts` sync the Beancount files.
+- **Delta sync through remote storage** (`sync/deltaSync.ts`) runs on a folder.
+  A device
   uploads just the changes since its last upload as numbered delta files of its
   own; others apply the deltas they lack, in order. A snapshot of the whole
   document plus per-device acknowledgements let any device compact: fold deltas
   into a snapshot and delete those everybody has. When the working set is emptied
   and every trusted device has applied the deletions, the document is reset to
-  drop its history. S3 is always encrypted; WebDAV optionally
-  (`services/webdavEncryption.ts`). Only trusted devices are merged. Design:
+  drop its history. Only trusted devices are merged. Design:
   `doc/completed-projects/2026-10-16_delta-sync.md`.
 - **WebDAV sync** (`services/webdavAutoBackupService.ts`, which is the automatic upload, and `webdavDelta.ts`)
   uploads after each write, debounced, using delta sync.

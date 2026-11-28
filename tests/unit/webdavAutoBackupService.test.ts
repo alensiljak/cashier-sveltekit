@@ -94,7 +94,8 @@ import { lastBackupTime, scheduleBackup } from '#lib/services/webdavAutoBackupSe
 import { CrdtXactStore } from '#lib/storage/crdtXactStore';
 import { getDeviceId } from '#lib/sync/ydocDevices';
 
-const CFG = { url: 'https://dav.example.com/', username: 'alice', password: 'pw' };
+// Unencrypted, so that no security key is needed (see folderStorage.test.ts for encryption).
+const CFG = { url: 'https://dav.example.com/', username: 'alice', password: 'pw', encrypt: false };
 
 const xact = `2025-01-01 * "Shop" "Food"
   Expenses:Groceries   10.00 EUR

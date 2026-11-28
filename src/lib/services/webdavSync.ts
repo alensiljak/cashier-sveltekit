@@ -5,7 +5,7 @@
  */
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import { WebDavClient } from '#lib/utils/webdav';
-import type { WebDavSettings } from './webdavAutoBackupService';
+import type { WebDavSettings } from './folder/folders';
 
 export { checkWebDav, pendingWebDav, syncWebDav } from './webdavDelta';
 

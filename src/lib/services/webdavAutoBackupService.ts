@@ -12,15 +12,10 @@
 import { WebDavClient } from '#lib/utils/webdav';
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import type { DocKind } from '#lib/sync/ydocDevices';
+// A type only: the module pulls in the store registries, which import this one.
+import type { WebDavSettings } from '#lib/services/folder/folders';
 import { writable } from 'svelte/store';
 import Notifier from '#lib/utils/notifier';
-
-/** Shape of the webdavSettings device setting. */
-export interface WebDavSettings {
-	url: string;
-	username: string;
-	password: string;
-}
 
 /** Reactive timestamp of the most recent successful auto-backup (null = never). */
 export const lastBackupTime = writable<Date | null>(null);
@@ -51,7 +46,7 @@ async function doS3Backup(kinds: DocKind[]): Promise<void> {
 
 		const { loadS3Config, isS3Configured } = await import('#lib/services/s3Config');
 		const cfg = await loadS3Config();
-		if (!isS3Configured(cfg) || !cfg.passphrase) return;
+		if (!isS3Configured(cfg)) return;
 
 		if (!navigator.onLine) return;
 

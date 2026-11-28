@@ -22,7 +22,7 @@ Without **Credentials**, the file contains none: no passwords, keys or tokens. T
 
 With **Credentials** switched on, the file also holds all of these, whatever else you ticked:
 
-- the WebDAV and S3 connections, with the S3 and WebDAV encryption passphrases
+- the WebDAV and S3 connections
 - the TURN servers and the HTTP proxy
 - the Mistral and Aware Super API keys
 - the Scalable Capital tokens
@@ -33,7 +33,9 @@ Each connection is stored whole, so its secret stays with its address. They are 
 
 An old token or an expired bank session can still require you to sign in again.
 
-Credentials are never synced between devices. This group is the only way they leave the device.
+Credentials are never synced between devices. This group is the only way they leave the device, so **Backup** and **Share** ask for your [security key](/help/settings) each time it is included. If you have none yet, you set it then. It does not take the place of the file's passphrase.
+
+Older backups can hold a separate passphrase for S3 or WebDAV. Restoring them no longer sets one: [storage that has its own passphrase](/help/storage-encryption) asks for it.
 
 ## Restore Backup
 

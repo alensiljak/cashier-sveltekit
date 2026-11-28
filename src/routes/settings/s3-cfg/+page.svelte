@@ -16,8 +16,32 @@
 	import { lastBackupTime } from '#lib/services/webdavAutoBackupService';
 	import { clearRestoreMissing, getRestoreMissing } from '#lib/services/restoreMissing';
 	import CloudIcon from '@lucide/svelte/icons/cloud';
+	import SecurityKeyDialog from '#lib/components/SecurityKeyDialog.svelte';
+	import StorageEncryption from '#lib/components/StorageEncryption.svelte';
+	import { s3Folder } from '#lib/services/folder/folders';
 
 	let cfg = $state<S3Config>(emptyS3Config());
+	/** The connection as saved. */
+	let savedCfg = $state<S3Config | null>(null);
+	/** Set while the security key is asked for, before the address is changed. */
+	let confirmingAddress = $state(false);
+
+	const addressOf = (c: S3Config) =>
+		JSON.stringify([c.endpoint, c.bucket, c.prefix.replace(/^\/+|\/+$/g, '')]);
+
+	async function savedFolder() {
+		const saved = await loadS3Config();
+		return isS3Configured(saved) ? s3Folder(saved) : null;
+	}
+
+	async function saveChoice(encrypt: boolean) {
+		cfg.encrypt = encrypt;
+		// Only the choice: the other fields wait for Save.
+		if (savedCfg) {
+			savedCfg = { ...savedCfg, encrypt };
+			await saveS3Config(savedCfg);
+		}
+	}
 	let testing = $state(false);
 	let testSteps = $state<S3TestStep[]>([]);
 
@@ -41,14 +65,16 @@
 	let missing = $state<string[]>([]);
 	const keyIdRequired = $derived(missing.includes('s3.accessKeyId') && !cfg.accessKeyId);
 	const secretRequired = $derived(missing.includes('s3.secretAccessKey') && !cfg.secretAccessKey);
-	const passphraseRequired = $derived(missing.includes('s3.passphrase') && !cfg.passphrase);
 
 	onMount(async () => {
 		missing = await getRestoreMissing();
 		autoBackupEnabled =
 			(await deviceSettings.get<boolean>(DeviceSettingKeys.s3AutoBackup)) ?? false;
 		const saved = await loadS3Config();
-		if (saved) cfg = saved;
+		if (saved) {
+			cfg = saved;
+			savedCfg = { ...saved };
+		}
 	});
 
 	async function toggleAutoBackup() {
@@ -61,11 +87,24 @@
 			Notifier.error('Endpoint, bucket, access key ID and secret access key are required');
 			return;
 		}
+		// Changing where the credentials are sent asks for the security key.
+		if (savedCfg?.endpoint && addressOf(savedCfg) !== addressOf(cfg)) {
+			confirmingAddress = true;
+			return;
+		}
+		await write();
+	}
+
+	async function onAddressConfirmed(key: string | undefined) {
+		confirmingAddress = false;
+		if (key) await write();
+	}
+
+	async function write() {
 		await saveS3Config({ ...cfg, prefix: cfg.prefix.replace(/^\/+|\/+$/g, '') });
 		const entered = [
 			cfg.accessKeyId && 's3.accessKeyId',
-			cfg.secretAccessKey && 's3.secretAccessKey',
-			cfg.passphrase && 's3.passphrase'
+			cfg.secretAccessKey && 's3.secretAccessKey'
 		].filter(Boolean) as string[];
 		await clearRestoreMissing(...entered);
 		Notifier.success('S3 configuration saved');
@@ -178,27 +217,6 @@
 						/>
 					</div>
 
-					<h2 class="card-title mt-4 text-lg">Encryption</h2>
-
-					<div class="form-control md:flex-row md:items-center md:gap-3">
-						<label class="label md:w-40 md:flex-shrink-0" for="s3-passphrase">
-							<span class="label-text"
-								>Passphrase{#if passphraseRequired}<span class="text-error">
-										(required)</span
-									>{/if}</span
-							>
-						</label>
-						<input
-							id="s3-passphrase"
-							type="password"
-							autocomplete="off"
-							bind:value={cfg.passphrase}
-							class="input input-bordered md:flex-1"
-							class:input-error={passphraseRequired}
-							aria-required={passphraseRequired}
-						/>
-					</div>
-
 					{#if testSteps.length}
 						<ul class="mt-2 space-y-1 text-sm">
 							{#each testSteps as step (step.name)}
@@ -234,7 +252,7 @@
 							type="checkbox"
 							class="toggle toggle-primary bg-transparent bg-none"
 							checked={autoBackupEnabled}
-							disabled={!isS3Configured(cfg) || !cfg.passphrase}
+							disabled={!isS3Configured(cfg)}
 							onclick={toggleAutoBackup}
 						/>
 					</label>
@@ -246,6 +264,13 @@
 					{/if}
 				</div>
 			</div>
+
+			<StorageEncryption
+				folder={savedFolder}
+				choice={cfg.encrypt}
+				onchoice={saveChoice}
+				connection={savedCfg ? addressOf(savedCfg) : ''}
+			/>
 
 			<div class="card bg-base-200 shadow-xl">
 				<div class="card-body p-4">
@@ -266,8 +291,8 @@
 							should allow this app's origin, and headers.
 						</li>
 						<li>
-							Everything uploaded is encrypted on this device with the passphrase. Use the same
-							passphrase on every device. If it is lost, the data in the bucket cannot be recovered.
+							With encryption on, everything is encrypted on this device with your security key
+							before it is uploaded. If the key is lost, the data in the bucket cannot be recovered.
 						</li>
 					</ul>
 				</div>
@@ -276,3 +301,10 @@
 	</section>
 	<Fab Icon={CheckIcon} onclick={save} />
 </main>
+
+{#if confirmingAddress}
+	<SecurityKeyDialog
+		purpose="change the address of the S3 connection"
+		onclose={onAddressConfirmed}
+	/>
+{/if}

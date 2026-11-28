@@ -8,10 +8,14 @@ import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import { BUCKET_ORIGIN, setAdoptConfirm } from '#lib/storage/crdtDocStore';
 import { validateRecord as validateXact } from '#lib/storage/crdtXactRecord';
 import { validateRecord as validateScx } from '#lib/storage/crdtScxRecord';
-import { DeltaSync, type DeltaDoc, type Hold } from './deltaSync';
+import { DeltaSync, DOC_KINDS, type DeltaDoc, type Hold } from './deltaSync';
 import { askAboutSettings } from './settingsQuestion';
 import { askToTrust } from './trustRequest';
-import { deviceSettingsStateStorage, markStoreDestroyed } from './deltaStateStorage';
+import {
+	deviceSettingsStateStorage,
+	markStoreDestroyed,
+	resetRemoteProgress
+} from './deltaStateStorage';
 import { noteBucketActivity } from './lastSeen';
 import type { RemoteObjectInfo, RemoteStore } from './remoteStore';
 import { getDeviceId, type DocKind } from './ydocDevices';
@@ -214,6 +218,17 @@ export async function destroyLocalStore(
 		destroying.delete(kind);
 	}
 	await attachConfiguredRemotes(kind, store);
+}
+
+/** Closes the syncs with one remote and discards their saved progress (see `resetRemoteProgress`). */
+export async function discardRemoteProgress(remoteId: string): Promise<void> {
+	for (const kind of DOC_KINDS) {
+		const id = `${kind}|${remoteId}`;
+		const entry = registry.get(id);
+		registry.delete(id);
+		await entry?.sync.close();
+		await resetRemoteProgress(kind, remoteId);
+	}
 }
 
 /** Forgets every delta sync, so the next `getDeltaSync` is built with the device's current ID (after it switched). */

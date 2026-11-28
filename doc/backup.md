@@ -162,7 +162,7 @@ The automatic upload is the main insurance: a second copy off the device soon af
 
 A preview that needs no connection cannot show what a deletion removes without extra tracking.
 
-If remote storage is lost, replaced or empty, the app pauses and asks. The user reconnects or chooses other storage and initializes it from this device. This **discards the saved sync and upload progress** of the channel, or the app would think the data is already there. The user reenters secrets as needed.
+If remote storage is lost, replaced or empty, the app pauses and asks. It can tell by the marker: it is gone, or its ID is another one. Files without a marker are asked about too. The user reconnects or chooses other storage and initializes it from this device. This **discards the saved sync and upload progress** of the channel, or the app would think the data is already there. The user reenters secrets as needed.
 
 ### Encryption in remote storage
 
@@ -170,12 +170,17 @@ Cashier encrypts its files before uploading them, so that whoever can read the s
 
 It is a choice for each channel, **on by default**, and covers all the app's files there. It uses the [security key](#security-key). The encryption key is derived from it with PBKDF2, and every object is encrypted with AES-GCM and a fresh IV. More files do not make the security key noticeably easier to guess: its strength is what matters.
 
-**The storage tells the devices.** Whether a file is encrypted, and compressed, can be told from the file itself. A marker in the folder records the choice, and checks a key. Every device reads it before it uploads:
+**The storage tells the devices.** Whether a file is encrypted can be told from the file itself: an encrypted one has a header that names its key, and a readable one is stored as it is. Files are not compressed in remote storage; if that comes, it needs a header too. The header and the file's name are authenticated with the content, so a file cannot be copied over another. In encrypted storage a readable file is refused.
 
-- If encryption has been turned on, or the key changed, the device asks for the key.
-- If encryption appears to have been turned off, the device asks before it uploads readable data, as anyone who can write to the storage could remove the marker.
+A marker in the folder, `cashier-storage.json`, records the choice, checks a key, and has an ID that is new each time the storage is initialized. A marker that names a key is authenticated with it. One that says the files are readable cannot be. Every device reads it before it uploads or downloads:
 
-**Changing it.** The device that makes the change converts the files in the storage, those of other devices included, without changing their content. Their signatures stay valid. A conversion that is interrupted goes on later, as each file says how it is encrypted. Until it is done, the converting device keeps the previous key.
+- If encryption has been turned on, or the key changed, the device asks for the key. It does not ask when the key it has saved opens the storage.
+- If encryption appears to have been turned off, the device asks before it uploads readable data, as anyone who can write to the storage could remove the marker. A device that has not used the storage asks too, as it cannot know.
+- While the files are being converted, other devices wait. One of them can finish the conversion, with both keys, if the converting device cannot.
+
+A new device that enters a new key for one storage replaces its security key, so its other storage with the previous key is converted too: there is one key.
+
+**Changing it.** The device that makes the change converts the files in the storage, those of other devices included, without changing their content. Their signatures stay valid. A conversion that is interrupted goes on later, as each file says how it is encrypted. Until it is done, the converting device keeps the previous key. A device that writes with the old marker at the moment the conversion starts can leave a file behind that the others then refuse; the converting device looks for such files once more before it finishes, which does not close the gap entirely.
 
 ## History
 
@@ -251,7 +256,7 @@ It is asked **each time**, before:
 
 It protects against someone using the app on an unlocked device. It does not protect against someone who reads or changes the browser's storage: the data and credentials there are not encrypted. Whoever learns the key can decrypt everything it locked, if they get the files.
 
-**Storage made earlier** has a passphrase of its own. The user sets the security key to it, if it is long enough, or the storage is converted.
+**Storage made earlier** has a passphrase of its own. The user sets the security key to it, if it is long enough, or the storage is converted. It gets a marker either way. Where it is not converted, its files keep their earlier form, and the marker says that its key may have such files. WebDAV folders with the earlier flat file names are not read.
 
 ### Changing the key
 
@@ -442,21 +447,22 @@ These belong in the help pages too.
 
 ## What is built
 
-| Built                                                                                        | Not built                                                                                                                                             |
-| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV        | one shared folder library with Beancount file sync over it; the encryption choice per channel                                                         |
-| WebDAV's CRDT, device and revocation objects in real directories, S3's own layout            |                                                                                                                                                       |
-| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history |                                                                                                                                                       |
-| destroy, and delta sync after it                                                             | whole-file encryption, and the choice of encryption for a channel                                                                                     |
-| backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read    | history, the History screen, the browser and partial restore                                                                                          |
-| restore that merges the stores and replaces shared settings                                  | the upload queue's indicator, preview, timer and retries                                                                                              |
-| checks on incoming shared settings; the offer to trust, and the question when settings meet  | status and Sync now for all data                                                                                                                      |
-| S3 conflict detection for Beancount files                                                    | sending connections at joining, and the QR code                                                                                                       |
-| pairing by invitation with approval; introductions; remove and evict                         | the Devices page, removal and sign-out as above                                                                                                       |
-| the script that reads files of the built formats                                             |                                                                                                                                                       |
-| the security key: set, enter, replace, forgotten (erase this device)                         | the gate before exporting credentials and before changing a connection's address; sending it when joining and before removing a device (steps 18, 19) |
-| keeping sync complete after a removal, without screens                                       |                                                                                                                                                       |
-| shared settings without secrets or the settings of one device                                |                                                                                                                                                       |
-| shared settings as a CRDT document on the device, and destroying it                          |                                                                                                                                                       |
+| Built                                                                                                                                        | Not built                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | whole-file encryption of saved files                                                    |
+| one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | history, the History screen, the browser and partial restore                            |
+| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | the upload queue's indicator, preview, timer and retries                                |
+| the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   | status and Sync now for all data                                                        |
+| destroy, and delta sync after it                                                                                                             | sending connections and the security key at joining, and the QR code                    |
+| backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read                                                    | the Devices page, removal and sign-out as above, with the security key before a removal |
+| restore that merges the stores and replaces shared settings                                                                                  |                                                                                         |
+| checks on incoming shared settings; the offer to trust, and the question when settings meet                                                  |                                                                                         |
+| conflict detection for Beancount files                                                                                                       |                                                                                         |
+| pairing by invitation with approval; introductions; remove and evict                                                                         |                                                                                         |
+| the script that reads files of the built formats                                                                                             |                                                                                         |
+| the security key: set, enter, replace, forgotten (erase this device); asked before exporting credentials and changing a connection's address |                                                                                         |
+| keeping sync complete after a removal, without screens                                                                                       |                                                                                         |
+| shared settings without secrets or the settings of one device                                                                                |                                                                                         |
+| shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                                         |
 
 Until the new parts are built, the app behaves as the help pages describe.

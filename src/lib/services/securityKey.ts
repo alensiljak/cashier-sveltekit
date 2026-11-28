@@ -96,15 +96,35 @@ export async function verifySecurityKey(key: string): Promise<boolean> {
  * Sets the security key for the first time, or replaces it with `newKey`. Replacing it needs the
  * current key too: throws `WrongSecurityKeyError` when `currentKey` does not match what is
  * stored, and a plain `Error` when one is required but missing. Throws on a `newKey` shorter than
- * `MIN_SECURITY_KEY_LENGTH`. Changing it does not relock files saved with a previous key.
+ * `MIN_SECURITY_KEY_LENGTH`. Changing it does not relock files saved with a previous key. Remote
+ * storage that has the previous key is converted the next time it is opened.
  */
 export async function setSecurityKey(newKey: string, currentKey?: string): Promise<void> {
 	checkSecurityKeyLength(newKey);
-	if (await hasSecurityKey()) {
+	const replacing = await hasSecurityKey();
+	if (replacing) {
 		if (!currentKey) throw new Error('The current security key is required to replace it');
 		if (!(await verifySecurityKey(currentKey))) throw new WrongSecurityKeyError();
 	}
 	const hash = await hashSecurityKey(newKey);
+	if (replacing && currentKey !== newKey) {
+		// Noted first: without the previous key, the storage could not be converted.
+		const { configuredFolders } = await import('#lib/services/folder/folders');
+		const { noteKeyReplaced } = await import('#lib/services/folder/storage');
+		await noteKeyReplaced(await configuredFolders(), currentKey!);
+	}
 	await deviceSettings.set(DeviceSettingKeys.securityKey, newKey);
 	await deviceSettings.set(DeviceSettingKeys.securityKeyHash, hash);
+}
+
+/**
+ * Saves a key the user entered: as it is when it is the one this device knows (its credential may
+ * be gone, as after a restore without credentials), else as `setSecurityKey` does.
+ */
+export async function saveSecurityKey(key: string, currentKey?: string): Promise<void> {
+	if (await verifySecurityKey(key)) {
+		await deviceSettings.set(DeviceSettingKeys.securityKey, key);
+		return;
+	}
+	await setSecurityKey(key, currentKey);
 }

@@ -33,21 +33,22 @@ import type { StoredSetting } from '#lib/services/backup/model';
 import { hasRetiredOps, readUpdateMeta, type RecordChange } from '#lib/storage/crdtDocStore';
 import type { XactRecord } from '#lib/storage/crdtXactRecord';
 import type { ScxRecord } from '#lib/storage/crdtScxRecord';
-import { announceDevice, loadBucketSigning } from '#lib/sync/deviceRecords';
+import { announceDevice } from '#lib/sync/deviceRecords';
 import { syncBucketRevocations } from '#lib/sync/revocations';
 import { peerOf } from '#lib/sync/identityMigration';
 import type { S3Config } from './s3Config';
 import { deleteObject } from './s3Client';
-import { S3RemoteStore } from './s3RemoteStore';
+import { openSignedFolder, s3Folder } from './folder/folders';
+import { syncFiles } from './folder/files';
 import {
 	errorText,
-	getSyncKey,
 	manifestKey,
 	recordLastSync,
-	type S3Session,
+	type FileSession,
+	type SyncItem,
 	type SyncLine
-} from './s3Session';
-import type { SyncDirection } from './s3SyncPlan';
+} from './folder/fileSession';
+import type { SyncDirection } from './folder/syncPlan';
 // --- CRDT stores (shared settings, transactions, scheduled transactions) ---
 
 /** The CRDT stores, as the S3 pages name them, in the order they are synced. */
@@ -67,7 +68,10 @@ export const deviceIdOfKey = (objectKey: string): string | null => {
 
 const kindOf = (item: CrdtItem): DocKind => (item === 'scheduled' ? 'scx' : item);
 
-type CrdtSession = Pick<S3Session, 'cfg' | 'key' | 'deviceId'>;
+interface CrdtSession {
+	cfg: S3Config;
+	deviceId: string;
+}
 
 const storeOf = (item: CrdtItem) =>
 	item === 'settings' ? getSettingsStore() : item === 'xacts' ? getXactStore() : getScxStore();
@@ -77,9 +81,8 @@ const storeOf = (item: CrdtItem) =>
  * edited meanwhile is captured for upload.
  */
 async function deltaSyncFor(s: CrdtSession, item: CrdtItem): Promise<DeltaSync> {
-	const { ctx, directory } = await loadBucketSigning();
-	const remote = new S3RemoteStore(s.cfg, s.key, ctx);
-	directory.bind(remote);
+	// Encrypted as the bucket's marker says; throws StorageError when the user has to decide first.
+	const { remote } = await openSignedFolder(s3Folder(s.cfg));
 	await announceDevice(s3RemoteId(s.cfg), remote);
 	await syncBucketRevocations(s3RemoteId(s.cfg), remote, s.deviceId);
 	return getDeltaSync({
@@ -236,7 +239,7 @@ export interface CrdtSyncStatus {
 	held?: Hold['reason'];
 }
 
-/** Compares the CRDT stores with the bucket, per item. Needs the passphrase: it reads the new objects. */
+/** Compares the CRDT stores with the bucket, per item. It reads the new objects. */
 export async function fetchCrdtSyncStatus(
 	cfg: S3Config
 ): Promise<Record<CrdtItem, CrdtSyncStatus>> {
@@ -271,7 +274,6 @@ export interface CrdtChangePreview {
 /**
  * Dry run of a CRDT store sync, down to the single records, so the user can see what a merge
  * would do before accepting either direction. Reads the bucket, writes nothing anywhere.
- * Needs the passphrase.
  */
 export async function previewCrdtChanges(
 	cfg: S3Config,
@@ -396,7 +398,34 @@ export async function diagnoseCrdt(cfg: S3Config, item: CrdtItem): Promise<CrdtD
 }
 
 async function crdtSession(cfg: S3Config): Promise<CrdtSession> {
-	return { cfg, key: await getSyncKey(cfg), deviceId: await getDeviceId() };
+	return { cfg, deviceId: await getDeviceId() };
+}
+
+/**
+ * Uploads or downloads the selected items: the CRDT stores and the Beancount files. Files that
+ * changed on both sides are left alone and returned as `conflict` lines.
+ */
+export async function runSync(
+	cfg: S3Config,
+	session: FileSession,
+	direction: SyncDirection,
+	items: SyncItem[],
+	/** Called with each line as soon as it is known, so callers can show progress live. */
+	onLine?: (line: SyncLine) => void
+): Promise<SyncLine[]> {
+	const lines: SyncLine[] = [];
+	for (const item of items) {
+		if (!isCrdtItem(item)) continue;
+		for (const line of await syncCrdt(await crdtSession(cfg), direction, item)) {
+			lines.push(line);
+			onLine?.(line);
+		}
+	}
+	if (items.includes('beancount')) {
+		lines.push(...(await syncFiles(session, direction, onLine)));
+	}
+	if (!lines.some((l) => l.outcome === 'error' || l.held)) await recordLastSync();
+	return lines;
 }
 
 /** Compares the CRDT stores with the bucket without changing anything. True = they differ. */

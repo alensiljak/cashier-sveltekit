@@ -53,7 +53,7 @@
 	async function startEvict(tp: Trusted) {
 		const { loadS3Config, isS3Configured } = await import('#lib/services/s3Config');
 		const cfg = await loadS3Config();
-		evictHasBucket = isS3Configured(cfg) && !!cfg.passphrase && navigator.onLine;
+		evictHasBucket = isS3Configured(cfg) && navigator.onLine;
 		evictCleanUp = true;
 		evicting = tp;
 		evictError = '';
@@ -101,7 +101,7 @@
 	async function startRemove(tp: Trusted) {
 		const { loadS3Config, isS3Configured } = await import('#lib/services/s3Config');
 		const cfg = await loadS3Config();
-		if (!isS3Configured(cfg) || !cfg.passphrase || !navigator.onLine) {
+		if (!isS3Configured(cfg) || !navigator.onLine) {
 			await removeTrust(tp.id);
 			return;
 		}
@@ -288,7 +288,7 @@
 				device that is offline learns of it when it next connects.
 			</p>
 			<p class="pb-3 text-sm opacity-70">
-				It keeps the data it already has. Change the S3/WebDAV credentials and passphrase as well if
+				It keeps the data it already has. Change the S3/WebDAV credentials, and your security key, as well if
 				it holds them. To bring it back, pair with it again on each device.
 			</p>
 			{#if evictHasBucket}

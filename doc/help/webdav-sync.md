@@ -6,15 +6,18 @@ Before using it, open **WebDAV Config** from the toolbar menu (also under Settin
 
 ## Files
 
-Three items can be synced independently:
+Four items can be synced independently:
 
 - **Shared settings**
 - **Scheduled transactions**
 - **Working set** — the new transactions you entered.
+- **Beancount files** — your ledger files.
 
 Check the ones you want, or use **Select all**. Each item shows the last-modified time on the remote, refreshed automatically or via the refresh icon.
 
-All three are merged: only the changes since the last upload are sent, as small numbered files of this device, so devices never overwrite each other and little data is transferred. A `settings.json` file left in the folder by an older version is not used.
+The first three are merged: only the changes since the last upload are sent, as small numbered files of this device, so devices never overwrite each other and little data is transferred. A `settings.json` file left in the folder by an older version is not used.
+
+**Beancount files** are compared as whole files. A file changed on one side is uploaded or downloaded. A file changed on both sides is a conflict, and is not overwritten unless you choose **Keep this device** or **Keep folder**. A deletion waits until you confirm it. **Review files** compares the versions line by line, lets you merge them, and marks files that differ only in line endings as in sync.
 
 If other devices have uploaded shared settings to the folder, you have to trust at least one of them before yours sync. The first time shared settings that were set up separately meet, Cashier asks about those that differ. See [Sync](/help/sync).
 
@@ -28,9 +31,9 @@ The uploaded changes pile up in the folder. **Compact now** (next to the refresh
 
 **Settings and credentials:** the shared settings hold no passwords or keys. The WebDAV connection is not part of them, so taking settings from elsewhere never changes it.
 
-In **WebDAV Config** you can switch on **Encrypt synced transactions**. The files of the shared settings, the working set and the scheduled transactions are then encrypted with a passphrase before they leave the device. Use the same passphrase on every device; it is kept on the device only.
+The files in the folder are encrypted with your security key, unless you switch **Encrypt the files** off in **WebDAV Config**. See [Encryption in remote storage](/help/storage-encryption). Changing the folder URL asks for the security key, as your password is sent to that address.
 
-If the folder already holds files when you switch encryption on, or is encrypted when you switch it off, Cashier offers to convert every file in the folder. Do this on one device while the others are not syncing; afterwards set the same on the others. A device whose setting does not match the folder refuses to sync and says so. Starting a conversion again after an interruption is safe.
+A folder written by an earlier version, with files named `cashier-...` directly in it, is not read. Once every device is up to date, upload from one of them to start it anew.
 
 ## Actions
 

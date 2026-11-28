@@ -217,17 +217,22 @@ async function missingSecrets(
 	const missing: string[] = [];
 	if (!restored.includes('device')) return missing;
 	for (const { id, key } of withheld) {
-		if (stillMissing(id, await deviceSettings.get<unknown>(key))) missing.push(id);
+		if (isAsked(id) && stillMissing(id, await deviceSettings.get<unknown>(key))) missing.push(id);
 	}
 	return missing;
 }
+
+/** Older files hold passphrases of the channels, which no page asks for any more. */
+const isAsked = (id: string) => id !== 's3.passphrase' && !id.startsWith('webdavEncryption.');
 
 /** Takes the fields that now have a value off the list of the ones to fill in. */
 async function dropFilledFields(): Promise<void> {
 	const missing: string[] = [];
 	for (const id of await getRestoreMissing()) {
 		const spec = SECRET_SPECS.find((s) => id.startsWith(`${s.label}.`));
-		if (spec && stillMissing(id, await deviceSettings.get<unknown>(spec.key))) missing.push(id);
+		if (spec && isAsked(id) && stillMissing(id, await deviceSettings.get<unknown>(spec.key))) {
+			missing.push(id);
+		}
 	}
 	await setRestoreMissing(missing);
 }

@@ -1,15 +1,15 @@
 /**
  * What the S3 sync page shows for each item, derived from the comparison with the bucket:
  * which actions are possible, the badge, the description. Pure, so it can be tested without
- * a bucket. The comparison itself comes from s3FileCompare.ts and s3CrdtSync.ts.
+ * a bucket. The comparison itself comes from folder/fileCompare.ts and s3CrdtSync.ts.
  */
 import { heldMessage } from '#lib/sync/deltaSync';
 import type { CrdtItem, CrdtSyncStatus } from './s3CrdtSync';
-import type { FileSyncOverview } from './s3FileCompare';
+import type { FileSyncOverview } from './folder/fileCompare';
 import type { RemoteItemStatus, RemoteOverview } from './s3Status';
-import type { SyncLine } from './s3Session';
+import type { SyncLine } from './folder/fileSession';
 
-/** The result of comparing this device with the bucket; null while unknown (or no passphrase). */
+/** The result of comparing this device with the bucket; null while unknown (or the bucket cannot be opened). */
 export interface CompareStatus {
 	fileStatus: FileSyncOverview | null;
 	crdtStatus: Record<CrdtItem, CrdtSyncStatus> | null;

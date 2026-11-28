@@ -241,6 +241,9 @@ export async function adoptSwitchedDevices(remote: RemoteStore): Promise<number>
 
 const announced = new Set<string>();
 
+/** The store was initialized anew: this device's record has to be published there again. */
+export const forgetAnnouncement = (storeId: string): void => void announced.delete(storeId);
+
 /**
  * Once per session and store: publishes this device's record (not while it has a legacy ID) and
  * adopts the devices that switched to a key-derived ID since (`adoptSwitchedDevices`), so that

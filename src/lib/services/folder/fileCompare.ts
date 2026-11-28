@@ -1,27 +1,25 @@
 /**
- * Per-file status and comparison of Beancount files against the bucket, in the
- * terms of `decide` (s3SyncPlan.ts). Read-only apart from `markSameContent`.
+ * Per-file status and comparison of Beancount files against a channel's folder, in the
+ * terms of `decide` (syncPlan.ts). Read-only apart from `markSameContent`.
  */
 import { normalizeEol } from '#lib/sync/SyncSource';
-import { getObject } from './s3Client';
-import type { S3Config } from './s3Config';
-import { decrypt } from './s3Crypto';
-import { beancountFile, listLocalFiles, repairManifest } from './s3Files';
+import { beancountFile, listLocalFiles, readRemoteFile, repairManifest } from './files';
 import {
 	canonical,
-	dataKey,
 	FILES_PREFIX,
 	hashOf,
 	openSession,
 	persist,
-	type S3Session
-} from './s3Session';
-import { decide, isSafePath, latestRemote, TOMBSTONE } from './s3SyncPlan';
-/** Whether a file-based item differs between this device and the bucket, and which way. */
+	type FileSession
+} from './fileSession';
+import type { Folder } from './storage';
+import { decide, isSafePath, latestRemote, TOMBSTONE } from './syncPlan';
+
+/** Whether a file-based item differs between this device and the storage, and which way. */
 export interface FileSyncStatus {
-	/** Files that exist or changed here and would be uploaded (or deleted from the bucket). */
+	/** Files that exist or changed here and would be uploaded (or deleted from the storage). */
 	upload: number;
-	/** Files that are newer in the bucket and would be downloaded (or deleted here). */
+	/** Files that are newer in the storage and would be downloaded (or deleted here). */
 	download: number;
 	conflict: number;
 }
@@ -63,15 +61,15 @@ export interface FileStatusEntry {
 	unrelated?: boolean;
 	/** Present on this device. */
 	local: boolean;
-	/** In the bucket, and not deleted there. */
+	/** In the storage, and not deleted there. */
 	remote: boolean;
 }
 
 /**
- * Status of every Beancount file, local or in the bucket, in the terms of `decide`. Unlike
+ * Status of every Beancount file, local or in the storage, in the terms of `decide`. Unlike
  * `fetchFileSyncStatus` it lists the unchanged files too.
  */
-export async function listFileStatuses(s: S3Session): Promise<FileStatusEntry[]> {
+export async function listFileStatuses(s: FileSession): Promise<FileStatusEntry[]> {
 	const remote = latestRemote(s.manifests);
 	const local = await listLocalFiles();
 	const paths = new Set([...local.keys()].map((p) => FILES_PREFIX + p));
@@ -88,16 +86,16 @@ export async function listFileStatuses(s: S3Session): Promise<FileStatusEntry[]>
 			canonical(s, path, remoteHash),
 			s.bases[path] ?? null
 		);
-		const inBucket = remoteHash !== null && remoteHash !== TOMBSTONE;
+		const stored = remoteHash !== null && remoteHash !== TOMBSTONE;
 		// Gone from both sides: nothing to show.
-		if (!bytes && !inBucket) continue;
+		if (!bytes && !stored) continue;
 		entries.push({
 			path: opfsPath,
 			state: verdict?.kind ?? 'unchanged',
 			reason: verdict?.reason,
 			unrelated: verdict?.unrelated,
 			local: !!bytes,
-			remote: inBucket
+			remote: stored
 		});
 	}
 	return entries;
@@ -107,11 +105,11 @@ export interface FileComparison {
 	path: string;
 	/** Null when the file does not exist on this device. */
 	localText: string | null;
-	/** Null when the file is absent from the bucket or deleted there. */
+	/** Null when the file is absent from the storage or deleted there. */
 	remoteText: string | null;
 	localHash: string | null;
 	remoteHash: string | null;
-	/** The newest manifest entry records another hash than the object in the bucket holds. */
+	/** The newest manifest entry records another hash than the stored file has. */
 	manifestStale: boolean;
 	/** Byte for byte the same. */
 	identical: boolean;
@@ -120,7 +118,7 @@ export interface FileComparison {
 }
 
 /** Reads both versions of a Beancount file, to see whether they really differ. */
-export async function compareFile(s: S3Session, path: string): Promise<FileComparison> {
+export async function compareFile(s: FileSession, path: string): Promise<FileComparison> {
 	const full = FILES_PREFIX + path;
 	if (!isSafePath(path)) throw new Error('Unsafe file path');
 	const localBytes = await beancountFile(full, await listLocalFiles()).read();
@@ -128,9 +126,8 @@ export async function compareFile(s: S3Session, path: string): Promise<FileCompa
 	const entry = latestRemote(s.manifests).get(full);
 	let remoteBytes: Uint8Array<ArrayBuffer> | null = null;
 	if (entry && entry.hash !== TOMBSTONE) {
-		const raw = await getObject(s.cfg, dataKey(full));
-		if (!raw) throw new Error('Listed in a manifest but missing from the bucket');
-		remoteBytes = await decrypt(s.key, raw);
+		remoteBytes = await readRemoteFile(s, full);
+		if (!remoteBytes) throw new Error('Listed in a manifest but missing from the storage');
 	}
 
 	const text = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : null);
@@ -154,18 +151,17 @@ export async function compareFile(s: S3Session, path: string): Promise<FileCompa
 }
 
 /**
- * Records that this device's copy and the bucket's hold the same text, so the file stops showing
- * as a conflict. Changes no file and no bucket object. A later change on either side is detected
- * as usual.
+ * Records that this device's copy and the stored one hold the same text, so the file stops showing
+ * as a conflict. Changes no file. A later change on either side is detected as usual.
  *
- * The comparison read the object that a download would fetch, so its hash is the truth about the
- * bucket. If the newest manifest entry says otherwise (an interrupted upload, or a device whose
+ * The comparison read the file that a download would fetch, so its hash is the truth about the
+ * storage. If the newest manifest entry says otherwise (an interrupted upload, or a device whose
  * manifest was written for other content), the manifest is what is wrong, and no refresh can fix
- * it. This device then publishes a newer entry with the object's real hash, which every device
+ * it. This device then publishes a newer entry with the file's real hash, which every device
  * picks up as the newest.
  */
 export async function markSameContent(
-	s: S3Session,
+	s: FileSession,
 	cmp: FileComparison,
 	opts: { persist?: boolean } = {}
 ): Promise<void> {
@@ -182,11 +178,10 @@ export async function markSameContent(
 
 /**
  * Dry run for Beancount files: compares local hashes with the newest manifest
- * entries and the last-synced hashes, without writing anything. Decrypts the manifests, so it
- * needs the passphrase.
+ * entries and the last-synced hashes, without writing any file.
  */
-export async function fetchFileSyncStatus(cfg: S3Config): Promise<FileSyncOverview> {
-	const s = await openSession(cfg);
+export async function fetchFileSyncStatus(folder: Folder): Promise<FileSyncOverview> {
+	const s = await openSession(folder);
 	const result: FileSyncOverview = { beancount: { upload: 0, download: 0, conflict: 0 } };
 
 	for (const f of await listFileStatuses(s)) {

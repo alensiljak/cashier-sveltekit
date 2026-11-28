@@ -4,19 +4,20 @@
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import { isS3Configured, loadS3Config, type S3Config } from '#lib/services/s3Config';
 	import { describeS3Error } from '#lib/services/s3Client';
-	import type { SyncDirection } from '#lib/services/s3SyncPlan';
+	import type { SyncDirection } from '#lib/services/folder/syncPlan';
 	import * as view from '#lib/services/s3StatusView';
 	import type { CompareStatus, ItemKey } from '#lib/services/s3StatusView';
-	import { fetchCrdtSyncStatus } from '#lib/services/s3CrdtSync';
-	import { fetchFileSyncStatus, type FileSyncOverview } from '#lib/services/s3FileCompare';
-	import { applyDeletion, resolveConflict, runSync } from '#lib/services/s3Files';
+	import { fetchCrdtSyncStatus, runSync } from '#lib/services/s3CrdtSync';
+	import { fetchFileSyncStatus, type FileSyncOverview } from '#lib/services/folder/fileCompare';
+	import { s3Folder } from '#lib/services/folder/folders';
+	import SyncResults from '#lib/components/SyncResults.svelte';
 	import {
 		getLastSync,
 		openSession,
-		type S3Session,
+		type FileSession,
 		type SyncItem,
 		type SyncLine
-	} from '#lib/services/s3Session';
+	} from '#lib/services/folder/fileSession';
 	import {
 		fetchRemoteOverview,
 		listBucketDevices,
@@ -46,6 +47,8 @@
 	let fileStatus = $state<FileSyncOverview | null>(null);
 	let crdtStatus = $state<Awaited<ReturnType<typeof fetchCrdtSyncStatus>> | null>(null);
 	let devices = $state<BucketDevice[]>([]);
+	/** Why this device and the bucket could not be compared. */
+	let compareError = $state('');
 
 	let trusting = $state<BucketDevice | null>(null);
 	let trustName = $state('');
@@ -76,28 +79,28 @@
 		{ label: 'Beancount files', key: 'beancount' }
 	];
 
-	/** Reads the server-side modification times. A listing only, so it works without a passphrase. */
+	/** Reads the server-side modification times. A listing only, so it works without a key. */
 	async function refreshStatus() {
 		if (!cfg) return;
 		checkingRemote = true;
+		compareError = '';
 		try {
 			[overview, lastSync, devices] = await Promise.all([
 				fetchRemoteOverview(cfg),
 				getLastSync(),
 				listBucketDevices(cfg)
 			]);
-			// The comparison decrypts the bucket's data, so it needs the passphrase.
+			// The comparison decrypts the bucket's data, so the bucket has to open.
 			fileStatus = null;
 			crdtStatus = null;
-			if (cfg.passphrase) {
-				try {
-					[fileStatus, crdtStatus] = await Promise.all([
-						fetchFileSyncStatus(cfg),
-						fetchCrdtSyncStatus(cfg)
-					]);
-				} catch (e) {
-					console.warn('[s3-sync] Could not compare with the bucket', e);
-				}
+			try {
+				[fileStatus, crdtStatus] = await Promise.all([
+					fetchFileSyncStatus(s3Folder(cfg)),
+					fetchCrdtSyncStatus(cfg)
+				]);
+			} catch (e) {
+				console.warn('[s3-sync] Could not compare with the bucket', e);
+				compareError = e instanceof Error ? e.message : describeS3Error(e);
 			}
 		} catch (e) {
 			Notifier.error(
@@ -131,46 +134,20 @@
 
 	let busy = $state(false);
 	let lines = $state<SyncLine[]>([]);
-	let session: S3Session | null = null;
-
-	const conflicts = $derived(lines.filter((l) => l.outcome === 'conflict'));
-	const problems = $derived(lines.filter((l) => l.outcome === 'error'));
-	const pendingDeletes = $derived(lines.filter((l) => l.outcome === 'pending-delete'));
-	const changed = $derived(
-		lines.filter(
-			(l) => l.outcome === 'uploaded' || l.outcome === 'downloaded' || l.outcome === 'deleted'
-		)
-	);
-
-	function reloadIfNeeded(done: SyncLine[]) {
-		if (view.touchesLedger(done)) void reloadLedgerFromOpfs();
-	}
-
-	/** Applies the deletions the user confirmed: one line, or all pending ones. */
-	async function applyDeletions(targets: SyncLine[]) {
-		if (!session) return;
-		busy = true;
-		try {
-			const results: SyncLine[] = [];
-			for (const line of targets) results.push(await applyDeletion(session, line));
-			lines = lines.map((l) => results[targets.indexOf(l)] ?? l);
-			reloadIfNeeded(results);
-		} finally {
-			busy = false;
-		}
-	}
+	let session = $state.raw<FileSession | null>(null);
+	/** Set while asking whether to overwrite the conflicted files; the direction of the run. */
+	let overwriteDirection = $state<SyncDirection | null>(null);
 
 	async function run(direction: SyncDirection, item: SyncItem) {
 		if (!cfg) return;
 		busy = true;
 		lines = [];
 		try {
-			session = await openSession(cfg);
-			lines = [];
-			await runSync(session, direction, [item], (line) => {
+			session = await openSession(s3Folder(cfg));
+			await runSync(cfg, session, direction, [item], (line) => {
 				lines = [...lines, line];
 			});
-			reloadIfNeeded(lines);
+			if (view.touchesLedger(lines)) void reloadLedgerFromOpfs();
 			void refreshStatus();
 			// Conflicts ask before the losing side is overwritten: the bucket on upload, this device on download.
 			if (lines.some((l) => l.outcome === 'conflict')) overwriteDirection = direction;
@@ -182,29 +159,6 @@
 		} finally {
 			busy = false;
 		}
-	}
-
-	async function resolve(line: SyncLine, keep: 'local' | 'remote') {
-		if (!session) return;
-		busy = true;
-		try {
-			const result = await resolveConflict(session, line, keep);
-			lines = lines.map((l) => (l === line ? result : l));
-			reloadIfNeeded([result]);
-		} finally {
-			busy = false;
-		}
-	}
-
-	/** Set while asking whether to overwrite the conflicted files; the direction of the run. */
-	let overwriteDirection = $state<SyncDirection | null>(null);
-
-	/** Overwrites the bucket's versions (upload) or this device's (download) with the winning side. */
-	async function confirmOverwrite() {
-		const keep = overwriteDirection === 'upload' ? 'local' : 'remote';
-		overwriteDirection = null;
-		for (const line of conflicts) await resolve(line, keep);
-		void refreshStatus();
 	}
 
 	onMount(async () => {
@@ -380,143 +334,23 @@
 								</div>
 							</div>
 						{/each}
-						{#if !cfg.passphrase}
-							<p class="text-center text-sm text-warning">
-								Set an encryption passphrase in the
-								<a href="/settings/s3-cfg" class="link">configuration</a> first.
-							</p>
+						{#if compareError}
+							<p class="text-center text-sm text-warning">{compareError}</p>
 						{/if}
 					</div>
 				</div>
 
-				{#if lines.length || busy}
-					<div class="card bg-base-200 shadow-sm">
-						<div class="card-body gap-2 p-4">
-							<h2 class="card-title text-sm">
-								Progress
-								{#if busy}<span class="loading loading-spinner loading-xs"></span>{/if}
-							</h2>
-							<p class="text-sm text-base-content/70">
-								{busy ? 'Working… ' : ''}{changed.length} transferred, {conflicts.length} conflicts, {problems.length}
-								errors.
-							</p>
-
-							{#if pendingDeletes.length}
-								<div class="card border border-error/40 bg-base-200 p-3">
-									<h3 class="font-semibold">Deletions to confirm</h3>
-									<p class="text-xs text-base-content/70">
-										Nothing has been deleted yet. Deleting a file removes it from the bucket or from
-										this device, and the other devices follow on their next sync.
-									</p>
-									<ul class="my-2 space-y-1 text-sm">
-										{#each pendingDeletes as line (line.path)}
-											<li>
-												<span class="font-mono text-xs break-all">{line.path}</span>
-												<span class="text-xs text-error">
-													{line.deletes === 'bucket'
-														? 'will be deleted from the bucket'
-														: 'will be deleted from this device'}
-												</span>
-											</li>
-										{/each}
-									</ul>
-									<div class="flex gap-2">
-										<button
-											class="btn btn-sm btn-error"
-											disabled={busy}
-											onclick={() => applyDeletions(pendingDeletes)}
-										>
-											Delete {pendingDeletes.length}
-											{pendingDeletes.length === 1 ? 'file' : 'files'}
-										</button>
-										<button
-											class="btn btn-sm btn-ghost"
-											disabled={busy}
-											onclick={() =>
-												(lines = lines.map((l) =>
-													l.outcome === 'pending-delete' ? { ...l, outcome: 'skipped' } : l
-												))}
-										>
-											Keep them
-										</button>
-									</div>
-								</div>
-							{/if}
-
-							{#each conflicts as line (line.path)}
-								<div class="card bg-base-200 p-3">
-									<div class="font-mono text-sm break-all">{line.path}</div>
-									<div class="text-xs text-warning">{line.message}</div>
-									<div class="mt-2 flex gap-2">
-										<button
-											class="btn btn-sm btn-outline"
-											disabled={busy}
-											onclick={() => resolve(line, 'local')}
-										>
-											Keep this device
-										</button>
-										<button
-											class="btn btn-sm btn-outline"
-											disabled={busy}
-											onclick={() => resolve(line, 'remote')}
-										>
-											Keep bucket
-										</button>
-									</div>
-								</div>
-							{/each}
-
-							<ul class="space-y-1 text-sm">
-								{#each lines.filter((l) => l.outcome !== 'conflict' && l.outcome !== 'unchanged' && l.outcome !== 'pending-delete') as line (line.path)}
-									<li class={line.outcome === 'error' ? 'text-error' : ''}>
-										<span class="font-mono text-xs break-all">{line.path}</span>:
-										{line.outcome}{line.message ? ` (${line.message})` : ''}
-									</li>
-								{/each}
-							</ul>
-						</div>
-					</div>
-				{/if}
+				<SyncResults
+					bind:lines
+					bind:busy
+					bind:overwrite={overwriteDirection}
+					{session}
+					where="bucket"
+					filesHref="/sync/s3/files"
+					onsettled={refreshStatus}
+				/>
 			</div>
 		</section>
-	{/if}
-
-	{#if overwriteDirection && conflicts.length}
-		{@const toBucket = overwriteDirection === 'upload'}
-		{@const many = conflicts.length > 1}
-		<div class="modal modal-open">
-			<div class="modal-box">
-				<h3 class="text-lg font-bold">
-					{toBucket ? 'Overwrite the bucket?' : 'Overwrite this device?'}
-				</h3>
-				<p class="py-2 text-sm">
-					{many ? 'These files were' : 'This file was'} changed on this device and in the bucket.
-					{#if toBucket}
-						Continuing replaces the bucket's {many ? 'versions' : 'version'} with this device's. Other
-						devices will take {many ? 'them' : 'it'} on their next sync.
-					{:else}
-						Continuing replaces this device's {many ? 'versions' : 'version'} with the bucket's. The local
-						changes are lost.
-					{/if}
-				</p>
-				<ul class="space-y-1 text-sm">
-					{#each conflicts as line (line.path)}
-						<li class="font-mono text-xs break-all">{line.path}</li>
-					{/each}
-				</ul>
-				<p class="text-base-content/70 py-2 text-xs">
-					To see the differences first, cancel and open the diff view of the
-					<a class="link" href="/sync/s3/files">Beancount files</a>. The conflict can be resolved
-					there too.
-				</p>
-				<div class="modal-action">
-					<button class="btn btn-ghost" onclick={() => (overwriteDirection = null)}>Cancel</button>
-					<button class="btn btn-warning" disabled={busy} onclick={confirmOverwrite}>
-						{toBucket ? 'Overwrite bucket' : 'Overwrite this device'}
-					</button>
-				</div>
-			</div>
-		</div>
 	{/if}
 
 	{#if trusting}

@@ -15,7 +15,6 @@
 	} from '#lib/services/s3Client';
 	import { compactBucketNow } from '#lib/services/s3CrdtSync';
 	import { previewObject } from '#lib/services/s3Preview';
-	import { getSyncKey } from '#lib/services/s3Session';
 	import PackageIcon from '@lucide/svelte/icons/package';
 	import EyeIcon from '@lucide/svelte/icons/eye';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
@@ -47,7 +46,6 @@
 	const PREVIEW_LIMIT = 200_000;
 	let preview = $state<{ name: string; text: string; truncated: boolean } | null>(null);
 	let previewing = $state(false);
-	let syncKey: CryptoKey | null = null;
 
 	const currentPath = $derived(segments.join('/'));
 	// Folders first, then by name.
@@ -122,13 +120,12 @@
 		}
 	}
 
-	/** Shows the object's content, decrypted on the fly with the configured passphrase. */
+	/** Shows the object's content, decrypted on the fly. */
 	async function showPreview(row: Row) {
 		if (!cfg) return;
 		previewing = true;
 		try {
-			syncKey ??= await getSyncKey(cfg);
-			const full = await previewObject(cfg, syncKey, pathOf(row.name));
+			const full = await previewObject(cfg, pathOf(row.name));
 			preview = {
 				name: row.name,
 				text: full.slice(0, PREVIEW_LIMIT),

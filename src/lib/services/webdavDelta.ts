@@ -34,7 +34,7 @@ import {
 } from '#lib/sync/deltaSync';
 import { afterSync, getDeltaSync, loadTrusted, webDavRemoteId } from '#lib/sync/deltaSyncRegistry';
 import type { WebDavClient } from '#lib/utils/webdav';
-import { remoteFor } from './webdavEncryption';
+import { openSignedFolder, webDavFolder } from './folder/folders';
 import { WebDavRemoteStore } from './webdavRemoteStore';
 
 const ALL_KINDS: DocKind[] = [...DOC_KINDS];
@@ -48,8 +48,8 @@ async function usable(kind: DocKind): Promise<boolean> {
 }
 
 async function syncFor(client: WebDavClient, kind: DocKind): Promise<DeltaSync> {
-	// Encrypted as configured; refuses (EncryptionMismatchError) when the folder disagrees.
-	const remote = await remoteFor(client);
+	// Encrypted as the folder's marker says; throws StorageError when the user has to decide first.
+	const { remote } = await openSignedFolder(await webDavFolder(client));
 	const remoteId = webDavRemoteId(client.fileUrl(''));
 	await announceDevice(remoteId, remote);
 	const deviceId = await getDeviceId();
@@ -201,10 +201,12 @@ export interface WebDavDevice {
 	originIds: string[];
 }
 
-/** The verified device records in the folder; none when it cannot be read (not encrypted as configured, offline). */
+/** The verified device records in the folder; none when it cannot be read (no key for it, offline). */
 async function recordsIn(client: WebDavClient) {
 	try {
-		return await readDeviceRecords(await remoteFor(client));
+		const folder = await webDavFolder(client);
+		const { remote } = await openSignedFolder(folder, { passive: true });
+		return await readDeviceRecords(remote);
 	} catch {
 		return new Map<string, DeviceRecord>();
 	}

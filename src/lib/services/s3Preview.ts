@@ -2,28 +2,24 @@
 import * as Y from 'yjs';
 import { decodeSnapshot, vectorOf } from '#lib/sync/deltaSync';
 import { stripSigned } from '#lib/sync/signedObjects';
-import { getObject } from './s3Client';
+import { s3Folder } from './folder/folders';
+import { MARKER_NAME } from './folder/marker';
+import { openFolder } from './folder/storage';
 import type { S3Config } from './s3Config';
-import { decrypt } from './s3Crypto';
-import { decryptCrdtObject } from './s3RemoteStore';
+
 /**
  * Readable content of a bucket object, decrypted on the fly. Yjs state files are shown as the
  * records they hold. Files that are not text are described instead of shown.
  */
-export async function previewObject(
-	cfg: S3Config,
-	key: CryptoKey,
-	objectKey: string
-): Promise<string> {
-	const raw = await getObject(cfg, objectKey);
+export async function previewObject(cfg: S3Config, objectKey: string): Promise<string> {
+	const folder = s3Folder(cfg);
+	// The marker and an earlier key file describe the encryption, and are not encrypted.
+	const plain = objectKey === MARKER_NAME || objectKey === folder.earlierKeyFile;
+	const source = plain ? folder.files : await openFolder(folder, { passive: true });
+	const raw = (await source.get(objectKey)) as Uint8Array<ArrayBuffer> | null;
 	if (!raw) throw new Error('The object no longer exists');
-	// key.json holds only key-derivation parameters and is not encrypted.
-	let bytes: Uint8Array<ArrayBuffer>;
-	if (objectKey === 'key.json') bytes = raw;
 	// The signature header is not shown; checking it is the sync's job.
-	else if (objectKey.startsWith('crdt/') || objectKey.startsWith('devices/')) {
-		bytes = stripSigned(await decryptCrdtObject(key, objectKey, raw));
-	} else bytes = stripSigned(await decrypt(key, raw));
+	const bytes = stripSigned(raw);
 
 	const records = (update: Uint8Array) => {
 		const doc = new Y.Doc();

@@ -173,11 +173,13 @@ Done. The settings sync like the other two stores, and `settings.json` is no lon
 
 ## Step 12: security key
 
+Done, apart from what steps 18 and 19 use it for.
+
 [Design](../backup.md#security-key).
 
 - [x] Set and enter the key, with a minimum of 12 characters; save the key as a credential and a slow, salted hash of it (`services/securityKey.ts`)
 - [x] One dialog that asks for it (`SecurityKeyDialog.svelte`), used from the Settings page to set and to change the key (replacing needs the current one, asked first)
-  - [ ] Not yet used before exporting credentials (`sync/backup-file`) or before changing a connection's address (WebDAV, S3): those pages have their own passphrase fields already, and are due for a larger rewrite in step 13 (one folder library) and step 15 (whole-file encryption, where the security key becomes the file's default passphrase). Wiring the gate in now risks being thrown away there; left for whichever of those steps touches each page, or a follow-up once step 13/15's shape is clearer. **Still open**: the part of step 13 done so far (the folder interface and WebDAV's directory layout) did not touch the connection-address or encryption-passphrase pages, so this still waits on step 13's remaining part (the encryption choice per channel, which replaces WebDAV's own passphrase setting and is where the gate belongs)
+  - [x] Used before exporting credentials (`sync/backup-file`, each time) and before changing a connection's address (WebDAV URL; S3 endpoint, bucket or folder). Done with step 13
   - [ ] Sending credentials and removing a device use it in steps 18 and 19, as planned
 - [x] The notice when it is set or changed (Settings page)
 - [x] A forgotten key: erase the device (`EraseDeviceDialog.svelte`, `services/eraseDevice.ts`) — clears every device setting, credentials included; the shared settings and transaction stores are untouched
@@ -186,18 +188,20 @@ Done. The settings sync like the other two stores, and `settings.json` is no lon
 
 ## Step 13: one library for the folders
 
-[Design](../backup.md#channels). A large step; split across conversations (decided while building: the folder interface and WebDAV's directory layout first, the rest after).
+[Design](../backup.md#channels). Done, except for the test by hand. The code is in `src/lib/services/folder/`.
 
 - [x] A folder interface (list, get, put, delete) for WebDAV and OPFS (`services/webdavRemoteStore.ts`, `storage/opfsRemoteStore.ts`), matching the `RemoteStore` S3 already implements
-- [x] WebDAV has the layout of S3, in directories: the protocol key is the object's real path (`crdt/<kind>/<name>`, `devices/<id>.json`, `revocations/<id>.json`), with parent directories created on write (MKCOL). **Decided with the user: existing WebDAV folders do not need to keep working** under the old flat `cashier-<kind>-<name>` names; such a folder is re-initialized once every device has moved to this layout. The legacy per-device state file (`crdt/<kind>/<deviceId>.ydoc`) is unaffected, as it was already a logical key, not a file name
-- [x] Tests: `tests/unit/webdavRemoteStore.test.ts` (directory creation, recursive listing, legacy key), `tests/unit/opfsRemoteStore.test.ts`; `tests/unit/webdavEncryption.test.ts` and `tests/unit/webdavAutoBackupService.test.ts` updated for the new layout
-- [ ] File sync of Beancount files works on the interface, also over WebDAV (new: WebDAV has never synced Beancount files)
-- [ ] The encryption choice for each channel, on by default, with the security key; the marker in the folder; the header that makes each file tell how it is stored. This also carries the security-key gate still open from step 12 (see below)
-- [ ] Storage made earlier with its own passphrase; remove the separate passphrase settings (`webdavEncryption.ts`'s own passphrase, and S3's)
-- [ ] Changing the choice or the key converts the files, and goes on after an interruption. Other devices follow the marker, and ask before writing readable data
-- [ ] Lost, replaced or empty storage: pause, ask, and discard the channel's saved progress when initializing it again
-- [ ] Tests: both providers through the same tests; conversion, interrupted and with two keys; a device with an old key or choice; lost storage
-- [ ] By hand, with a real S3 bucket and WebDAV server
+- [x] WebDAV has the layout of S3, in directories: the protocol key is the object's real path (`crdt/<kind>/<name>`, `devices/<id>.json`, `revocations/<id>.json`), with parent directories created on write (MKCOL). **Decided with the user: existing WebDAV folders do not need to keep working** under the old flat `cashier-<kind>-<name>` names; such a folder is re-initialized once every device has moved to this layout
+- [x] Tests: `tests/unit/webdavRemoteStore.test.ts` (directory creation, recursive listing, legacy key), `tests/unit/opfsRemoteStore.test.ts`
+- [x] File sync of Beancount files works on the interface, also over WebDAV. The review page and the conflicts card are shared by both channels. The WebDAV home-card and hub **Sync now** does not cover the files yet (step 14)
+- [x] The encryption choice for each channel, on by default, with the security key; the marker in the folder; the header that names the key of each encrypted file; the dialog for what has to be decided (`StorageDialog.svelte`). Files are not compressed in remote storage
+- [x] Storage made earlier with its own passphrase; the separate passphrase settings are removed. An S3 passphrase saved here is kept aside until the bucket has been opened with it
+- [x] Changing the choice or the key converts the files, and goes on after an interruption. Other devices follow the marker, wait while it converts, and ask before writing readable data
+- [x] Lost, replaced or empty storage: pause, ask, and discard the channel's saved progress when initializing it again
+- [x] Tests: both providers through the same tests, with conversion, interrupted and with two keys, a device with an old key or choice, lost storage, storage made earlier and file sync (`tests/unit/folderStorage.test.ts`, which replaces `webdavEncryption.test.ts`)
+- [ ] By hand, with a real S3 bucket and WebDAV server: new, encrypted and readable; encrypt and decrypt with files present; change the security key with a second device; Beancount files over WebDAV with a conflict and a deletion; empty the storage and reconnect
+- [ ] By hand: open a bucket made by the earlier version, with its passphrase as the security key and with another one
+- [ ] By hand: the security-key question before saving credentials (also **Share** on a phone) and before changing an address
 
 ## Step 14: status, Sync now and the upload queue
 
@@ -215,7 +219,8 @@ Done. The settings sync like the other two stores, and `settings.json` is no lon
 [Design](../backup.md#saved-files). This completes format 3.
 
 - [ ] Encryption of the whole file; credentials need it; the security key by default, or another passphrase
-- [ ] The shared settings as Yjs state; the security key among the credentials; **This device** stays optional
+- [ ] The shared settings as Yjs state; the security key among the credentials; **This device** stays optional. Restoring it must not replace a set key without the current one, or the storage would stop opening
+- [ ] Take `webdav-encryption` out of the format 3 reader; it is no longer written. The sample still holds it
 - [ ] The names `.json`, `.json.gz` and `.json.gz.enc`; the app goes by the content
 - [ ] Formats 1 and 2 still restore. Make the sample of format 3 again, as the format was not released
 - [ ] Update `scripts/read_backup.py`, and add an automated test of it against the samples
@@ -250,7 +255,7 @@ Done. The settings sync like the other two stores, and `settings.json` is no lon
 
 - [ ] One Devices page for all channels, with last activity and where each device has data
 - [ ] **Remove**: the security key, the confirmation about unmerged records and snapshots, deletion in all storage, pending when unreachable. It replaces Remove, Evict, removing unseen devices and the clean-up on the WebDAV page
-- [ ] Signing out, checked before every upload and download
+- [ ] Signing out, checked before every upload and download. It also removes what `storage-state:*` holds of passphrases, and `s3-earlier-passphrase`
 - [ ] Joining again after a removal. The device's saved progress says the storage holds what was deleted with its objects, so it has to send its whole state again
 - [ ] Removing when the newest snapshot is signed by the removed device and this device does not trust it. `removeDevice` refuses then
 - [ ] Review what becomes of the notice about the previous device after a restore
