@@ -18,8 +18,7 @@
 		type WebDavDevice
 	} from '#lib/services/webdavDelta';
 	import { trustDevice, type DocKind } from '#lib/sync/ydocDevices';
-	import { DOC_KINDS } from '#lib/sync/deltaSync';
-	import { heldMessage } from '#lib/sync/deltaSyncRegistry';
+	import { DOC_KINDS, heldMessage } from '#lib/sync/deltaSync';
 	import type { RecordChange } from '#lib/storage/crdtDocStore';
 	import type { ScxRecord } from '#lib/storage/crdtScxRecord';
 
@@ -78,7 +77,7 @@
 						`Reset by another device not applied (${kind}); you will be asked again at the next sync`
 					);
 				}
-				if (r.held) Notifier.info(heldMessage(r.held));
+				if (r.held) Notifier.info(heldMessage(r.held.reason));
 				for (const e of r.errors) Notifier.error(`Merge failed for ${e.key}: ${e.message}`);
 				for (const bad of r.invalid.slice(0, 5)) {
 					Notifier.error(`Record ${bad.id} that came in is not valid (${bad.reason}) (${kind})`);
@@ -251,6 +250,10 @@
 		{/each}
 	</ul>
 
+	<p class="text-xs text-base-content/50">
+		Data is merged only from trusted devices. If other devices have uploaded shared settings, trust at
+		least one of them, or yours are not synced.
+	</p>
 	<a href="/settings/trusted-devices" class="link text-xs">Manage trusted devices</a>
 </div>
 

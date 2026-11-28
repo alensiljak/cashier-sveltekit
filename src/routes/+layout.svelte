@@ -14,6 +14,7 @@
 	import { navigating } from '$app/state';
 	import { announceTab } from '#lib/utils/appTabs';
 	import { settingsQuestion } from '#lib/sync/settingsQuestion';
+	import { trustRequest } from '#lib/sync/trustRequest';
 
 	let { children } = $props();
 
@@ -150,7 +151,13 @@
 	</div>
 </div>
 
-<!-- A sync from any page can run into the question. -->
+<!-- A sync from any page can run into these. -->
+{#if $trustRequest}
+	{#await import('#lib/components/TrustDevicesDialog.svelte') then { default: Dialog }}
+		<Dialog />
+	{/await}
+{/if}
+
 {#if $settingsQuestion}
 	{#await import('#lib/components/SettingsQuestionDialog.svelte') then { default: Dialog }}
 		<Dialog />

@@ -30,6 +30,7 @@ import {
 } from '#lib/sync/deltaSyncRegistry';
 import { MemoryRemoteStore } from '#lib/sync/remoteStore';
 import { answerSettingsQuestion, settingsQuestion } from '#lib/sync/settingsQuestion';
+import { trustAndResume, trustRequest } from '#lib/sync/trustRequest';
 
 let counter = 0;
 let bucket = 0;
@@ -87,6 +88,7 @@ beforeEach(async () => {
 	remote = new MemoryRemoteStore();
 	resetDeltaSyncRegistry();
 	settingsQuestion.set(null);
+	trustRequest.set(null);
 	await db.deviceSettings.clear();
 	await db.revocations.clear();
 	await db.peers.clear();
@@ -298,6 +300,115 @@ describe('after destroy', () => {
 			dateFormat: 'D.M.YYYY',
 			'forecast.days': 30
 		});
+	});
+});
+
+describe('a device that trusts nobody', () => {
+	// Unlike above, and like a real device, it is not on its own list either.
+	beforeEach(() => db.peers.clear());
+
+	it('syncs with a storage of its own, also after destroy', async () => {
+		const a = await device('A', { currency: 'EUR' });
+
+		expect((await upload(a)).held).toBeUndefined();
+		await a.store.put([entry('currency', 'CHF')]);
+		expect((await upload(a)).held).toBeUndefined();
+		await destroyLocalStore('settings', a.store);
+
+		expect((await download(a)).held).toBeUndefined();
+		expect(await values(a)).toEqual({ currency: 'CHF' });
+	});
+
+	it('does not wait while it has no settings, and merges nothing', async () => {
+		// An earlier installation, which the new one does not trust.
+		await upload(await device('A', { currency: 'EUR' }));
+		const b = await device('B');
+
+		expect((await download(b)).held).toBeUndefined();
+		const uploaded = await upload(b);
+
+		expect(uploaded).toEqual({ seq: null, bytes: 0 });
+		expect(await values(b)).toEqual({});
+		expect(objectsOf('B')).toEqual([]);
+
+		// With settings of its own there is something to compare, so now it waits.
+		await b.store.put([entry('currency', 'USD')]);
+		expect((await upload(b)).held?.reason).toBe('unreadable');
+		expect(objectsOf('B')).toEqual([]);
+	});
+});
+
+describe('the offer to trust', () => {
+	beforeEach(() => db.peers.clear());
+
+	const offered = () => vi.waitFor(() => expect(get(trustRequest)).not.toBeNull());
+
+	/** A has uploaded; B, which trusts nobody, tries to and is offered to trust A. */
+	async function meetUntrusted(currency: string) {
+		const a = await device('A', { currency: 'EUR' });
+		await upload(a);
+		const b = await device('B', { currency });
+		await upload(b);
+		await offered();
+		return b;
+	}
+
+	it('names the devices that uploaded, and trusts none by itself', async () => {
+		await meetUntrusted('USD');
+
+		expect(get(trustRequest)).toMatchObject({
+			source: 'the S3 bucket',
+			devices: [{ deviceId: 'A', name: 'Device A', readOnly: false }]
+		});
+		expect(await db.peers.count()).toBe(0);
+		expect(get(settingsQuestion)).toBeNull();
+	});
+
+	it('goes on to ask about the values that differ, before anything is merged', async () => {
+		const b = await meetUntrusted('USD');
+		const before = await b.store.contentHash();
+
+		await trustAndResume(get(trustRequest)!, new Set(['A']));
+
+		expect((await db.peers.toArray()).map((p) => p.id)).toEqual(['A']);
+		expect(get(trustRequest)).toBeNull();
+		expect(get(settingsQuestion)?.meeting.differences).toEqual([
+			{ key: 'currency', mine: '"USD"', theirs: '"EUR"' }
+		]);
+		expect(await b.store.contentHash()).toBe(before);
+		expect(objectsOf('B')).toEqual([]);
+	});
+
+	it('has nothing more to ask when nothing differs, and then syncs', async () => {
+		const b = await meetUntrusted('EUR');
+
+		await trustAndResume(get(trustRequest)!, new Set(['A']));
+
+		expect(get(settingsQuestion)).toBeNull();
+		expect((await upload(b)).held).toBeUndefined();
+	});
+
+	it('leaves the settings waiting when nothing is chosen, and comes again', async () => {
+		const b = await meetUntrusted('USD');
+
+		await trustAndResume(get(trustRequest)!, new Set());
+		await offered();
+
+		expect(await db.peers.count()).toBe(0);
+		expect((await upload(b)).held?.reason).toBe('unreadable');
+		expect(objectsOf('B')).toEqual([]);
+	});
+
+	it('says that a device is read-only, which trusting does not change', async () => {
+		await db.peers.add(
+			Object.assign(new TrustedPeer(), { id: 'A', name: 'Old phone', readOnly: true })
+		);
+
+		await meetUntrusted('USD');
+
+		expect(get(trustRequest)?.devices).toMatchObject([{ name: 'Old phone', readOnly: true }]);
+		await trustAndResume(get(trustRequest)!, new Set(['A']));
+		expect((await db.peers.get('A'))?.readOnly).toBe(true);
 	});
 });
 

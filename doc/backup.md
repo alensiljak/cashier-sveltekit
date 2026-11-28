@@ -92,7 +92,8 @@ The shared settings are a CRDT document with one entry for each setting, like th
 - **When two separately made documents first meet**, the user is asked about the settings that both have with different values, before they are merged. The chosen values are written as new changes. Settings that only one side has are added. Until the user decides, the settings are not synced; the other data syncs as usual. A device checks for this before its first upload, as well as when it downloads. A document is given a name of its own with its first change, which is how two made separately are told apart.
   - Only a document's first change carries the name, so the check compares with **everything** the storage holds, or with a peer's whole state. Peer Sync therefore sends the settings whole, live updates included. A live update that would need the question is left alone until a sync is started by hand.
   - Each storage is checked until the device's settings and its contents have met. The saved progress records this, so that those who come later do the asking. Destroy removes the record. What the device uploaded earlier is part of the comparison, as a document made after a destroy is a separate one.
-  - If nothing the storage holds can be read from a trusted device, the settings wait: they cannot be compared. Removing what such a device wrote still works.
+  - If nothing the storage holds can be read from a trusted device, the settings wait: they cannot be compared. **At least one of the devices that uploaded them has to be trusted**, and not read-only; the screens say so. The user is offered to trust them, from whichever sync runs into it, with each device's name and fingerprint. Nothing is ticked beforehand, and the offer says that trusting covers all of a device's data. After that the settings are compared. A device's own uploads need no trust. A device without settings of its own does not wait. Removing what an untrusted device wrote still works. The other data does not wait for trust.
+  - What the waiting is for: a device that has met a storage merges what comes later without asking, as the newcomer has done the asking. A device that uploaded without comparing would skip that, and once it is trusted, one value would win without anyone being asked.
   - The app writes no settings by itself, or a new device would have values of its own and be asked.
 - Writing a value that is already there makes no change.
 - Until [partial restore](#partial-restore) is built, restoring a saved list writes its values as new changes and deletes nothing. To get only what the file holds, the shared settings are destroyed first, as the other stores can be.
@@ -441,18 +442,18 @@ These belong in the help pages too.
 
 ## What is built
 
-| Built                                                                                     | Not built                                                         |
-| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV     | one library for the channels; WebDAV like S3                      |
-| destroy, and delta sync after it                                                          | whole-file encryption, and the choice of encryption for a channel |
-| backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read | history, the History screen, the browser and partial restore      |
-| restore that merges the stores and replaces shared settings                               | the upload queue's indicator, preview, timer and retries          |
-| checks on incoming shared settings, and the question when separately made ones first meet | status and Sync now for all data                                  |
-| S3 conflict detection for Beancount files                                                 | sending connections at joining, and the QR code                   |
-| pairing by invitation with approval; introductions; remove and evict                      | the security key, the Devices page, removal and sign-out as above |
-| the script that reads files of the built formats                                          |                                                                   |
-| keeping sync complete after a removal, without screens                                    |                                                                   |
-| shared settings without secrets or the settings of one device                             |                                                                   |
-| shared settings as a CRDT document on the device, and destroying it                       |                                                                   |
+| Built                                                                                       | Not built                                                         |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV       | one library for the channels; WebDAV like S3                      |
+| destroy, and delta sync after it                                                            | whole-file encryption, and the choice of encryption for a channel |
+| backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read   | history, the History screen, the browser and partial restore      |
+| restore that merges the stores and replaces shared settings                                 | the upload queue's indicator, preview, timer and retries          |
+| checks on incoming shared settings; the offer to trust, and the question when settings meet | status and Sync now for all data                                  |
+| S3 conflict detection for Beancount files                                                   | sending connections at joining, and the QR code                   |
+| pairing by invitation with approval; introductions; remove and evict                        | the security key, the Devices page, removal and sign-out as above |
+| the script that reads files of the built formats                                            |                                                                   |
+| keeping sync complete after a removal, without screens                                      |                                                                   |
+| shared settings without secrets or the settings of one device                               |                                                                   |
+| shared settings as a CRDT document on the device, and destroying it                         |                                                                   |
 
 Until the new parts are built, the app behaves as the help pages describe.

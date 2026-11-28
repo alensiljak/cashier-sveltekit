@@ -35,7 +35,16 @@ export const isDocKind = (value: unknown): value is DocKind =>
  * the user has to choose between values; `unreadable`, what the storage holds cannot be compared,
  * e.g. because no device that wrote it is trusted.
  */
-export type Hold = { reason: 'choice'; meeting: SettingsMeeting } | { reason: 'unreadable' };
+export type Hold =
+	| { reason: 'choice'; meeting: SettingsMeeting }
+	/** `deviceIds`: the devices that uploaded it and whose data is not merged here. */
+	| { reason: 'unreadable'; deviceIds: string[] };
+
+/** What to tell the user about a document that is not synced for now. */
+export const heldMessage = (reason: Hold['reason']): string =>
+	reason === 'choice'
+		? 'Shared settings: not synced until you choose between the values that differ.'
+		: 'Shared settings: not synced yet. First trust at least one device that uploaded to this storage, and do not set it to read-only. It may be an earlier installation on this device.';
 
 /** Yjs state vector as JSON: client id -> clock. */
 export type StateVectorJson = Record<string, number>;
@@ -825,14 +834,24 @@ export class DeltaSync {
 	private async hold(): Promise<Hold | null> {
 		const { doc } = this.o;
 		if (!doc.meeting || this.state.met) return null;
-		if (!holdsData(await this.objects())) return null;
+		const objects = await this.objects();
+		if (!holdsData(objects)) return null;
 		const readable = (await this.read({ unappliedOnly: false })).filter(
 			({ object: { deviceId } }) =>
 				!deviceId || deviceId === this.o.deviceId || !this.ignored(deviceId)
 		);
 		let held: Hold | null = null;
-		if (!readable.length) held = { reason: 'unreadable' };
-		else {
+		if (!readable.length) {
+			// An untouched document has nothing to compare or to upload, so nothing waits.
+			if (!holdsOperations(await doc.exportState())) return null;
+			const writers = objects.flatMap((o) =>
+				o.type !== 'ack' && o.deviceId && o.deviceId !== this.o.deviceId ? [o.deviceId] : []
+			);
+			held = {
+				reason: 'unreadable',
+				deviceIds: [...new Set(writers)].filter((id) => this.ignored(id))
+			};
+		} else {
 			const meeting = await doc.meeting(readable.map((r) => r.update));
 			if (meeting) held = { reason: 'choice', meeting };
 		}

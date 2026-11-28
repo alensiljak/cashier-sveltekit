@@ -26,4 +26,14 @@ The shared settings sync like your transactions: changes to different settings a
 
 Until you choose, the shared settings are not synced; everything else is. **Later** closes the question, and it comes back at the next sync. On S3 and WebDAV, sync again after you have chosen. Peer Sync goes on by itself.
 
-If the settings in the storage come only from devices you have not trusted, they cannot be compared, and the settings wait until you trust one of them.
+## Trust a device first
+
+If other devices have uploaded shared settings to S3 or WebDAV, **trust at least one of them** before your settings can sync. Cashier then asks you: tick the devices you know, after checking their names and fingerprints, and tap **Trust**. Trusting covers everything, so a trusted device's transactions and scheduled transactions are merged too. If settings differ, you are then asked which to keep. If you used **All from this device**, settings that only the other device has are still added.
+
+**Later** closes the question. Your shared settings wait, and it comes back at the next sync. You can also tap **Trust** on the S3 or WebDAV page. If you cleared the app's data or installed it again, one of the devices may be your own earlier installation. A device set to read-only does not count; change that on **Trusted Devices**.
+
+Your other device still has to trust this one before it receives your changes.
+
+Why your settings are not just uploaded: Cashier first has to compare them with those in the storage. Without that, your other devices would later take either your values or their own without asking you.
+
+You don't need to trust anyone while only this device has uploaded, or while it has no settings of its own. The working set and the scheduled transactions are still uploaded without trust, but nothing is merged from an untrusted device.

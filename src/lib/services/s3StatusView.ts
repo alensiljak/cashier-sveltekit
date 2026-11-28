@@ -3,6 +3,7 @@
  * which actions are possible, the badge, the description. Pure, so it can be tested without
  * a bucket. The comparison itself comes from s3FileCompare.ts and s3CrdtSync.ts.
  */
+import { heldMessage } from '#lib/sync/deltaSync';
 import type { CrdtItem, CrdtSyncStatus } from './s3CrdtSync';
 import type { FileSyncOverview } from './s3FileCompare';
 import type { RemoteItemStatus, RemoteOverview } from './s3Status';
@@ -39,6 +40,12 @@ export function actionsFor(
 	}
 	const s = status.crdtStatus?.[key];
 	return { up: !!s?.upload, down: !!s?.download, conflict: false };
+}
+
+/** Why a CRDT row is not synced for now, to show under it; undefined when it is. */
+export function heldNoteFor(status: CompareStatus, key: ItemKey): string | undefined {
+	const held = isFileItem(key) ? undefined : status.crdtStatus?.[key]?.held;
+	return held && heldMessage(held);
 }
 
 /** Devices whose next delta is missing from the bucket, for the CRDT rows. */
@@ -91,7 +98,10 @@ export function badgeFor(status: CompareStatus, key: ItemKey): Badge | null {
 	// CRDT stores: compared by their Yjs state, so each item is judged on its own.
 	const s = status.crdtStatus?.[key];
 	if (!s) return null;
-	if (s.held) return { text: 'Waiting for you', cls: 'badge-warning', kinds: ['conflict'] };
+	if (s.held) {
+		const text = s.held === 'choice' ? 'Waiting for your choice' : 'Trust a device first';
+		return { text, cls: 'badge-warning', kinds: ['conflict'] };
+	}
 	if (s.upload && s.download)
 		return { text: 'Upload / Download', cls: 'badge-warning', kinds: ['up', 'down'] };
 	if (s.upload) return { text: 'Upload needed', cls: 'badge-warning', kinds: ['up'] };

@@ -295,7 +295,8 @@
 								{/each}
 							</ul>
 							<p class="text-xs text-base-content/50">
-								Transactions are merged only from trusted devices.
+								Data is merged only from trusted devices. If other devices have uploaded shared
+								settings, trust at least one of them, or yours are not synced.
 							</p>
 						{/if}
 					</div>
@@ -331,6 +332,11 @@
 									{#if overview}
 										<span class="block text-xs text-base-content/60">
 											{describeItem(overview[row.key], row.key)}
+										</span>
+									{/if}
+									{#if view.heldNoteFor(compare, row.key)}
+										<span class="block text-xs text-warning">
+											{view.heldNoteFor(compare, row.key)}
 										</span>
 									{/if}
 									{#each gapsFor(row.key) as g (g.deviceId)}

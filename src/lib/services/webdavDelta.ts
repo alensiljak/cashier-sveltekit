@@ -25,19 +25,14 @@ import { syncBucketRevocations } from '#lib/sync/revocations';
 import { getDeviceId, type DocKind } from '#lib/sync/ydocDevices';
 import {
 	DOC_KINDS,
+	heldMessage,
 	isDocKind,
 	parseKey,
 	type CompactResult,
 	type DeltaSync,
 	type DownloadResult
 } from '#lib/sync/deltaSync';
-import {
-	afterSync,
-	getDeltaSync,
-	heldMessage,
-	loadTrusted,
-	webDavRemoteId
-} from '#lib/sync/deltaSyncRegistry';
+import { afterSync, getDeltaSync, loadTrusted, webDavRemoteId } from '#lib/sync/deltaSyncRegistry';
 import type { WebDavClient } from '#lib/utils/webdav';
 import { remoteFor } from './webdavEncryption';
 import { WebDavRemoteStore } from './webdavRemoteStore';
@@ -98,7 +93,7 @@ export async function uploadCrdtState(
 			if (!(await usable(kind))) continue;
 			const sync = await syncFor(client, kind);
 			const { held } = await sync.upload();
-			if (held) errors.push(heldMessage(held));
+			if (held) errors.push(heldMessage(held.reason));
 			else await afterSync(sync, { compact: true });
 		} catch (e) {
 			errors.push(errorText(e));
@@ -158,7 +153,7 @@ export async function syncWebDav(
 			const r = await sync.download();
 			errors.push(...problemsOf(kind, r));
 			if (r.held) {
-				errors.push(heldMessage(r.held));
+				errors.push(heldMessage(r.held.reason));
 				continue;
 			}
 			if (kind === 'xacts' && r.changes > 0) merged = true;

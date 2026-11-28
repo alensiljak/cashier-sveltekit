@@ -7,6 +7,7 @@ import {
 	badgeFor,
 	describeItem,
 	gapsFor,
+	heldNoteFor,
 	hasNewerRemote,
 	isCleanRun,
 	touchesLedger,
@@ -26,7 +27,7 @@ const crdt = (xacts: {
 	upload?: boolean;
 	download?: boolean;
 	gaps?: unknown[];
-	held?: boolean;
+	held?: 'choice' | 'unreadable';
 }): CompareStatus => ({
 	fileStatus: null,
 	crdtStatus: {
@@ -125,7 +126,11 @@ describe('badgeFor', () => {
 	});
 
 	test('a store that waits for the user is not shown as in sync', () => {
-		assert.equal(badgeFor(crdt({ held: true }), 'xacts')!.text, 'Waiting for you');
+		assert.equal(badgeFor(crdt({ held: 'choice' }), 'xacts')!.text, 'Waiting for your choice');
+		const untrusted = crdt({ held: 'unreadable' });
+		assert.equal(badgeFor(untrusted, 'xacts')!.text, 'Trust a device first');
+		assert.include(heldNoteFor(untrusted, 'xacts'), 'trust at least one device');
+		assert.isUndefined(heldNoteFor(crdt({}), 'xacts'));
 	});
 });
 

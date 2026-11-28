@@ -158,6 +158,7 @@ Done. The settings sync like the other two stores, and `settings.json` is no lon
 - [x] Delta sync (S3 and WebDAV, including object names), Peer Sync and the record preview cover it. The automatic upload too
 - [x] Delta sync never resets the settings document. The checks on incoming settings stay: an empty or invalid list changes nothing, and no device setting is taken. An incoming change with a device setting is refused as a whole
 - [x] The question when separately made documents first meet (`sync/settingsQuestion.ts`), with its own check before the first upload
+- [x] When no device that uploaded the settings is trusted, an offer to trust one, then the comparison (`sync/trustRequest.ts`). A device without settings of its own does not wait
 - [x] The app no longer writes settings by itself: the Account Groups page, the Settings page (also on Save, which writes what was changed) and the file patterns of the import pages
 - [x] Destroy goes through `destroyLocalStore()`; the dialog's texts are the same for all stores, apart from the book file and the question
 - [x] After a destroy and a restore from a list, the question compares with what the storage holds, this device's own uploads included
@@ -167,6 +168,7 @@ Done. The settings sync like the other two stores, and `settings.json` is no lon
 - [x] Fix: a change made before delta sync attached could be left out of every upload, once a later one was captured. This affected all stores
 - [x] Fixes: Sync now over Peer Sync covers all three documents, as does its check; S3 no longer records a sync as finished while the settings wait
 - [ ] By hand: two devices with different settings over a real S3 bucket, a WebDAV folder (also encrypted) and Peer Sync: the question, "Later", the choice, and that the values are equal afterwards
+- [ ] By hand: set up a new device against S3 and WebDAV with nothing trusted: the offer to trust, the names and fingerprints, then the question
 - [ ] By hand: change a setting with automatic upload on; destroy the shared settings and get them back
 
 ## Step 12: security key

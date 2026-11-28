@@ -10,6 +10,7 @@ import { validateRecord as validateXact } from '#lib/storage/crdtXactRecord';
 import { validateRecord as validateScx } from '#lib/storage/crdtScxRecord';
 import { DeltaSync, type DeltaDoc, type Hold } from './deltaSync';
 import { askAboutSettings } from './settingsQuestion';
+import { askToTrust } from './trustRequest';
 import { deviceSettingsStateStorage, markStoreDestroyed } from './deltaStateStorage';
 import { noteBucketActivity } from './lastSeen';
 import type { RemoteObjectInfo, RemoteStore } from './remoteStore';
@@ -89,16 +90,18 @@ export async function loadTrusted(): Promise<(deviceId: string) => boolean> {
 export const s3RemoteId = (cfg: { endpoint: string; bucket: string; prefix: string }) =>
 	`${cfg.endpoint}|${cfg.bucket}|${cfg.prefix}`;
 
-/** What to tell about a document that is not synced for now (see `Hold`). */
-export const heldMessage = (hold: Hold): string =>
-	hold.reason === 'choice'
-		? 'Shared settings: not synced until you choose between the values that differ'
-		: 'Shared settings: not synced, as what the storage holds cannot be compared with them. Trust the devices that uploaded it.';
-
 /** Names the WebDAV folder in the saved sync progress. `url` as configured. */
 export const webDavRemoteId = (url: string) => `webdav|${url.endsWith('/') ? url : url + '/'}`;
 
-const registry = new Map<string, { store: object; deviceId: string; sync: DeltaSync }>();
+interface Entry {
+	store: object;
+	deviceId: string;
+	sync: DeltaSync;
+	/** The transport of the latest use, with its credentials as they are now. */
+	remote: RemoteStore;
+}
+
+const registry = new Map<string, Entry>();
 /** Per kind, while its local store is being destroyed. */
 const destroying = new Map<DocKind, Promise<void>>();
 
@@ -109,6 +112,25 @@ export interface DeltaSyncTarget {
 	remote: RemoteStore;
 	/** Names the bucket or folder, so that what was applied from one is not taken for another. */
 	remoteId: string;
+}
+
+/** Puts what keeps the shared settings from syncing with a remote before the user. */
+function askAbout(hold: Hold, remoteId: string, entry: Entry): void {
+	const source = remoteId.startsWith('webdav|') ? 'the WebDAV folder' : 'the S3 bucket';
+	if (hold.reason === 'choice') {
+		askAboutSettings({ source, meeting: hold.meeting, origin: BUCKET_ORIGIN });
+		return;
+	}
+	void askToTrust({
+		source,
+		deviceIds: hold.deviceIds,
+		remote: entry.remote,
+		// A review compares, and asks about what differs.
+		resume: async () => {
+			entry.sync.configure({ ignore: await loadIgnoreReasons() });
+			await entry.sync.review();
+		}
+	}).catch((e) => console.warn('[delta-sync] Could not offer to trust devices:', e));
 }
 
 /**
@@ -129,9 +151,10 @@ export async function getDeltaSync(target: DeltaSyncTarget): Promise<DeltaSync> 
 		entry = undefined;
 	}
 	if (!entry) {
-		entry = {
+		const created: Entry = {
 			store,
 			deviceId,
+			remote,
 			sync: new DeltaSync({
 				kind,
 				deviceId,
@@ -142,17 +165,15 @@ export async function getDeltaSync(target: DeltaSyncTarget): Promise<DeltaSync> 
 				removals: () => loadRemovals(deviceId),
 				// The settings store refuses what is invalid before it merges it.
 				validate: kind === 'xacts' ? validateXact : kind === 'scx' ? validateScx : undefined,
-				onHeld: (hold) => {
-					if (hold.reason !== 'choice') return;
-					const source = remoteId.startsWith('webdav|') ? 'the WebDAV folder' : 'the S3 bucket';
-					askAboutSettings({ source, meeting: hold.meeting, origin: BUCKET_ORIGIN });
-				},
+				onHeld: (hold) => askAbout(hold, remoteId, created),
 				// Whatever a sync lists also tells when the devices last wrote to the bucket.
 				onListed: (objects) => void noteBucketActivity(objects).catch(() => undefined)
 			})
 		};
+		entry = created;
 		registry.set(id, entry);
 	} else {
+		entry.remote = remote;
 		entry.sync.configure({ remote, ignore });
 	}
 	await entry.sync.attach();

@@ -14,6 +14,7 @@ import {
 	deltaKey,
 	deviceDeltaPrefix,
 	deviceOfKey,
+	heldMessage,
 	isDocKind,
 	kindPrefix,
 	vectorOf
@@ -21,7 +22,6 @@ import {
 import {
 	afterSync,
 	getDeltaSync,
-	heldMessage,
 	loadIgnoreReasons,
 	loadTrusted,
 	s3RemoteId
@@ -186,7 +186,7 @@ const heldLine = (item: CrdtItem, held: Hold): SyncLine => ({
 	item,
 	path: kindPrefix(kindOf(item)),
 	outcome: 'skipped',
-	message: heldMessage(held),
+	message: heldMessage(held.reason),
 	held: true
 });
 
@@ -224,7 +224,7 @@ async function crdtStatus(s: CrdtSession, item: CrdtItem): Promise<CrdtSyncStatu
 		return { upload: false, download: false, gaps: [] };
 	}
 	const { upload, download, gaps, held } = await (await deltaSyncFor(s, item)).review();
-	return { upload, download, gaps, held: !!held };
+	return { upload, download, gaps, held: held?.reason };
 }
 
 export interface CrdtSyncStatus {
@@ -232,8 +232,8 @@ export interface CrdtSyncStatus {
 	download: boolean;
 	/** Devices whose next delta is missing from the bucket, so what follows cannot be applied. */
 	gaps: DeltaGap[];
-	/** Not synced with the bucket for now (see `Hold` in sync/deltaSync.ts). */
-	held?: boolean;
+	/** Why it is not synced with the bucket for now (see `Hold` in sync/deltaSync.ts). */
+	held?: Hold['reason'];
 }
 
 /** Compares the CRDT stores with the bucket, per item. Needs the passphrase: it reads the new objects. */
@@ -412,7 +412,8 @@ export async function pendingCrdtStores(
 	const s = await crdtSession(cfg);
 	const all: CrdtSyncStatus[] = [];
 	for (const item of CRDT_ITEMS) all.push(await crdtStatus(s, item));
-	return { upload: all.some((a) => a.upload), download: all.some((a) => a.download) };
+	// What waits is not in sync: it counts as changes the bucket lacks.
+	return { upload: all.some((a) => a.upload || a.held), download: all.some((a) => a.download) };
 }
 /**
  * Full sync of the CRDT stores: merges the other devices' state, then uploads this device's.

@@ -16,7 +16,7 @@ Check the ones you want, or use **Select all**. Each item shows the last-modifie
 
 All three are merged: only the changes since the last upload are sent, as small numbered files of this device, so devices never overwrite each other and little data is transferred. A `settings.json` file left in the folder by an older version is not used.
 
-The first time shared settings that were set up separately meet, Cashier asks about those that differ. See [Sync](/help/sync).
+If other devices have uploaded shared settings to the folder, you have to trust at least one of them before yours sync. The first time shared settings that were set up separately meet, Cashier asks about those that differ. See [Sync](/help/sync).
 
 Tap the arrow next to **Working set** to list the devices that have uploaded to the folder. What trusted devices uploaded is merged into yours on **Download**. Tap **Trust** on an unknown device to add it, or open **Manage trusted devices** to mark a device read-only or remove its trust. The trash icon deletes a device's files from the folder; if the device is trusted, its changes are merged here and kept for the other devices first.
 
