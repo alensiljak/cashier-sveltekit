@@ -1,12 +1,12 @@
 /**
- * Per-file status and comparison of Settings and Beancount files against the bucket, in the
+ * Per-file status and comparison of Beancount files against the bucket, in the
  * terms of `decide` (s3SyncPlan.ts). Read-only apart from `markSameContent`.
  */
 import { normalizeEol } from '#lib/sync/SyncSource';
 import { getObject } from './s3Client';
 import type { S3Config } from './s3Config';
 import { decrypt } from './s3Crypto';
-import { beancountFile, listLocalFiles, repairManifest, settingsFile } from './s3Files';
+import { beancountFile, listLocalFiles, repairManifest } from './s3Files';
 import {
 	canonical,
 	dataKey,
@@ -14,7 +14,6 @@ import {
 	hashOf,
 	openSession,
 	persist,
-	SETTINGS_PATH,
 	type S3Session
 } from './s3Session';
 import { decide, isSafePath, latestRemote, TOMBSTONE } from './s3SyncPlan';
@@ -27,7 +26,7 @@ export interface FileSyncStatus {
 	conflict: number;
 }
 
-export type FileSyncOverview = Record<'settings' | 'beancount', FileSyncStatus>;
+export type FileSyncOverview = Record<'beancount', FileSyncStatus>;
 
 /** What an upload or download would do per path, in the same terms as `decide`. */
 function classify(
@@ -154,38 +153,6 @@ export async function compareFile(s: S3Session, path: string): Promise<FileCompa
 	};
 }
 
-/** Reads both versions of settings.json. `path` is the bucket path, without the files/ prefix. */
-export async function compareSettings(s: S3Session): Promise<FileComparison> {
-	const localBytes = await settingsFile().read();
-
-	const entry = latestRemote(s.manifests).get(SETTINGS_PATH);
-	let remoteBytes: Uint8Array<ArrayBuffer> | null = null;
-	if (entry && entry.hash !== TOMBSTONE) {
-		const raw = await getObject(s.cfg, dataKey(SETTINGS_PATH));
-		if (!raw) throw new Error('Listed in a manifest but missing from the bucket');
-		remoteBytes = await decrypt(s.key, raw);
-	}
-
-	const text = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : null);
-	const localHash = await hashOf(localBytes);
-	const remoteHash = await hashOf(remoteBytes);
-	const localText = text(localBytes);
-	const remoteText = text(remoteBytes);
-	return {
-		path: SETTINGS_PATH,
-		localText,
-		remoteText,
-		localHash,
-		remoteHash,
-		manifestStale: remoteHash !== null && !!entry && entry.hash !== remoteHash,
-		identical: localHash !== null && localHash === remoteHash,
-		sameText:
-			localText !== null &&
-			remoteText !== null &&
-			normalizeEol(localText) === normalizeEol(remoteText)
-	};
-}
-
 /**
  * Records that this device's copy and the bucket's hold the same text, so the file stops showing
  * as a conflict. Changes no file and no bucket object. A later change on either side is detected
@@ -214,24 +181,13 @@ export async function markSameContent(
 }
 
 /**
- * Dry run for Settings and Beancount files: compares local hashes with the newest manifest
+ * Dry run for Beancount files: compares local hashes with the newest manifest
  * entries and the last-synced hashes, without writing anything. Decrypts the manifests, so it
  * needs the passphrase.
  */
 export async function fetchFileSyncStatus(cfg: S3Config): Promise<FileSyncOverview> {
 	const s = await openSession(cfg);
-	const remote = latestRemote(s.manifests);
-	const result: FileSyncOverview = {
-		settings: { upload: 0, download: 0, conflict: 0 },
-		beancount: { upload: 0, download: 0, conflict: 0 }
-	};
-	const settings = await settingsFile().read();
-	const verdict = classify(
-		canonical(s, SETTINGS_PATH, await hashOf(settings)),
-		canonical(s, SETTINGS_PATH, remote.get(SETTINGS_PATH)?.hash ?? null),
-		s.bases[SETTINGS_PATH] ?? null
-	);
-	if (verdict) result.settings[verdict.kind]++;
+	const result: FileSyncOverview = { beancount: { upload: 0, download: 0, conflict: 0 } };
 
 	for (const f of await listFileStatuses(s)) {
 		if (f.state !== 'unchanged') result.beancount[f.state]++;

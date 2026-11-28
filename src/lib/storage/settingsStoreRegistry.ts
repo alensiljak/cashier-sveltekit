@@ -29,7 +29,30 @@ async function resolveStore(): Promise<CrdtSettingsStore> {
 	const store = new CrdtSettingsStore();
 	await store.initialize();
 	await convertTableSettings(store);
+	reloadOnChange(store);
+	// Start capturing changes for the remote storage right away; see attachConfiguredRemotes.
+	void import('#lib/sync/deltaSyncRegistry').then((m) =>
+		m.attachConfiguredRemotes('settings', store)
+	);
 	return store;
+}
+
+/**
+ * Loads the settings kept in memory again when changes come in: merged from a sync, or made in
+ * another tab. What this app writes itself is looked after where it is written.
+ */
+function reloadOnChange(store: CrdtSettingsStore): void {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	store.onUpdate((_update, origin) => {
+		// A merge or another tab has a text origin; the load from the database does not.
+		if (typeof origin !== 'string') return;
+		clearTimeout(timer);
+		timer = setTimeout(() => {
+			void import('#lib/services/displaySettings')
+				.then((m) => m.loadDisplaySettings())
+				.catch((e) => console.warn('[settings] Could not reload the display settings:', e));
+		}, 100);
+	});
 }
 
 /**

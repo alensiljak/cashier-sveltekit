@@ -90,9 +90,13 @@ The shared settings are a CRDT document with one entry for each setting, like th
 - **Shared settings hold no secrets.** The whole WebDAV connection moves to the device settings, like the S3 one. A secret that enters the document would stay in uploaded changes and snapshots.
 - **Moving the existing settings.** Each device converts its own settings, and the documents are then merged, as for transactions. The devices are assumed to have been synced before: where the values are equal, it does not matter which one wins.
 - **When two separately made documents first meet**, the user is asked about the settings that both have with different values, before they are merged. The chosen values are written as new changes. Settings that only one side has are added. Until the user decides, the settings are not synced; the other data syncs as usual. A device checks for this before its first upload, as well as when it downloads. A document is given a name of its own with its first change, which is how two made separately are told apart.
+  - Only a document's first change carries the name, so the check compares with **everything** the storage holds, or with a peer's whole state. Peer Sync therefore sends the settings whole, live updates included. A live update that would need the question is left alone until a sync is started by hand.
+  - Each storage is checked until the device's settings and its contents have met. The saved progress records this, so that those who come later do the asking. Destroy removes the record. What the device uploaded earlier is part of the comparison, as a document made after a destroy is a separate one.
+  - If nothing the storage holds can be read from a trusted device, the settings wait: they cannot be compared. Removing what such a device wrote still works.
+  - The app writes no settings by itself, or a new device would have values of its own and be asked.
 - Writing a value that is already there makes no change.
 - Until [partial restore](#partial-restore) is built, restoring a saved list writes its values as new changes and deletes nothing. To get only what the file holds, the shared settings are destroyed first, as the other stores can be.
-- What comes in is checked as imported settings are now. An empty list never replaces or erases the settings.
+- What comes in is tried on a copy first, and refused as a whole if it would leave an invalid entry or bring in a device setting, or would empty the settings. The shared settings are never reset.
 - Beancount files stay files, with conflict detection. A conflict or a deletion waits for the user.
 
 ### This device
@@ -401,7 +405,6 @@ services/backup/
   rules.ts       what a backup does with each setting
   write.ts       writes the latest version only
   apply.ts       restore logic for all versions
-  sharedSettings.ts  the safe export and checked import that sync uses
 ```
 
 - A reader keeps its own definition of its format and does not depend on the current key lists.
@@ -414,7 +417,7 @@ services/backup/
 - Without the passphrase, or with a wrong one, the rest of a file that encrypts only its credentials can still be restored, and the result says so.
 - An empty settings list is not restored.
 - Formats 1 and 2 hold the WebDAV connection, the card periods and the skipped price providers among the shared settings. Their readers move these to This device, the WebDAV password with its connection. A file without This device then has one with only these, from no known device.
-- The same keys are left out of a list of shared settings that sync brings in, as one from an older version may hold them.
+- The same keys are device settings, which sync never takes into the shared settings.
 - Trusted devices are added: none is overwritten, and a removed device is not brought back. `fileSyncInitializedAt` is removed from added ones, as the file-sync baseline it refers to is not restored. With it, pairing would never create the baseline again.
 - An old file can trust a device that was removed later. A new device does not know until it receives the removal.
 - Missing tracked secrets are recorded, and the configuration pages mark them as required.
@@ -440,14 +443,14 @@ These belong in the help pages too.
 
 | Built                                                                                     | Not built                                                         |
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| delta sync for the two transaction stores, with S3 and WebDAV                             | sync of the shared settings document, which still syncs as a file |
-| destroy, and delta sync after it                                                          | one library for the channels; WebDAV like S3                      |
-| backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read | whole-file encryption, and the choice of encryption for a channel |
-| restore that merges the stores and replaces shared settings                               | history, the History screen, the browser and partial restore      |
-| the safe shared settings export and import                                                | the upload queue's indicator, preview, timer and retries          |
-| S3 conflict detection for shared settings and Beancount files                             | status and Sync now for all data                                  |
-| pairing by invitation with approval; introductions; remove and evict                      | sending connections at joining, and the QR code                   |
-| the script that reads files of the built formats                                          | the security key, the Devices page, removal and sign-out as above |
+| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV     | one library for the channels; WebDAV like S3                      |
+| destroy, and delta sync after it                                                          | whole-file encryption, and the choice of encryption for a channel |
+| backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read | history, the History screen, the browser and partial restore      |
+| restore that merges the stores and replaces shared settings                               | the upload queue's indicator, preview, timer and retries          |
+| checks on incoming shared settings, and the question when separately made ones first meet | status and Sync now for all data                                  |
+| S3 conflict detection for Beancount files                                                 | sending connections at joining, and the QR code                   |
+| pairing by invitation with approval; introductions; remove and evict                      | the security key, the Devices page, removal and sign-out as above |
+| the script that reads files of the built formats                                          |                                                                   |
 | keeping sync complete after a removal, without screens                                    |                                                                   |
 | shared settings without secrets or the settings of one device                             |                                                                   |
 | shared settings as a CRDT document on the device, and destroying it                       |                                                                   |

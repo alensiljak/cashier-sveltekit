@@ -1,7 +1,7 @@
 /**
  * Automatic upload, which is sync and not a backup (see doc/backup.md; the names here predate that
- * distinction). It sends the changes in the working set and the scheduled transactions to WebDAV
- * and, when the S3 option is enabled, to the S3 bucket.
+ * distinction). It sends the changes in the shared settings, the working set and the scheduled
+ * transactions to WebDAV and, when the S3 option is enabled, to the S3 bucket.
  *
  * Call `scheduleBackup()` after any write to the store. The upload is
  * debounced so rapid successive writes (e.g. sort + save) coalesce into one.
@@ -22,17 +22,13 @@ export interface WebDavSettings {
 	password: string;
 }
 
-/** Remote timestamps (ISO) recorded in DeviceSettingKeys.webdavLastSyncTs at the last sync. */
-export interface WebDavLastSyncTs {
-	settings: string | null;
-}
-
 /** Reactive timestamp of the most recent successful auto-backup (null = never). */
 export const lastBackupTime = writable<Date | null>(null);
 
 const DEBOUNCE_MS = 2000;
 
-const ALL_KINDS: DocKind[] = ['xacts', 'scx'];
+// Not `DOC_KINDS` from deltaSync.ts: its modules import this one.
+const ALL_KINDS: DocKind[] = ['settings', 'xacts', 'scx'];
 
 let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 /** Stores written since the last backup; only these are uploaded. */
@@ -60,8 +56,8 @@ async function doS3Backup(kinds: DocKind[]): Promise<void> {
 		if (!navigator.onLine) return;
 
 		const { backupCrdtStores } = await import('#lib/services/s3CrdtSync');
-		const failed = await backupCrdtStores(cfg, kinds);
-		if (failed.length) throw new Error(failed.map((l) => l.message).join('; '));
+		const notUploaded = await backupCrdtStores(cfg, kinds);
+		if (notUploaded.length) throw new Error(notUploaded.map((l) => l.message).join('; '));
 		lastBackupTime.set(new Date());
 		Notifier.success(`${kindsLabel(kinds)} uploaded to S3`);
 	} catch (err) {
@@ -86,12 +82,18 @@ export async function uploadCrdtState(
 	return errors;
 }
 
+const KIND_LABELS: Record<DocKind, string> = {
+	settings: 'shared settings',
+	xacts: 'working set',
+	scx: 'scheduled transactions'
+};
+
+/** "Shared settings, working set and scheduled transactions", for those of `kinds`. */
 function kindsLabel(kinds: DocKind[]): string {
-	return kinds.length === ALL_KINDS.length
-		? 'Working set and scheduled transactions'
-		: kinds[0] === 'scx'
-			? 'Scheduled transactions'
-			: 'Working set';
+	const names = ALL_KINDS.filter((kind) => kinds.includes(kind)).map((kind) => KIND_LABELS[kind]);
+	const text =
+		names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '');
+	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 async function doWebDavBackup(kinds: DocKind[]): Promise<void> {

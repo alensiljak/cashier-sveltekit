@@ -285,10 +285,10 @@
 		savedShortDateFormat =
 			(await settings.get<string>(SettingKeys.shortDateFormat)) ?? SHORT_DATE_FORMAT_DEFAULT;
 
-		// Auto-detect currency from book if not saved yet
+		// Without a saved currency, the book's is offered; Save stores it. Opening the page writes
+		// nothing, so that a device does not get settings of its own by itself (see sync).
 		if (!savedCurrency && bookCurrencies.length > 0) {
 			savedCurrency = bookCurrencies[0];
-			await settings.set(SettingKeys.currency, savedCurrency);
 		}
 
 		// Populate form: pending values take precedence over saved values.
@@ -398,14 +398,22 @@
 	}
 
 	async function saveSettings() {
-		await settings.set(SettingKeys.currency, currency);
-		DefaultCurrencyStore.set(currency as string);
-
-		await settings.set(SettingKeys.rootInvestmentAccount, rootInvestmentAccount);
+		// Only what was changed is written: not the defaults the form shows, and not values a sync
+		// may have changed since the page was opened. A currency taken from the book is not saved
+		// yet, and saving accepts it.
+		if (currency && (currencyDirty || !(await settings.get<string>(SettingKeys.currency)))) {
+			await settings.set(SettingKeys.currency, currency);
+			DefaultCurrencyStore.set(currency);
+		}
+		if (rootInvestmentDirty) {
+			await settings.set(SettingKeys.rootInvestmentAccount, rootInvestmentAccount);
+		}
 		await deviceSettings.set(DeviceSettingKeys.ledgerCacheEnabled, ledgerCacheEnabled);
-		await settings.set(SettingKeys.assetAllocationDefinition, assetAllocationDefinition);
-		await settings.set(SettingKeys.dateFormat, dateFormat);
-		await settings.set(SettingKeys.shortDateFormat, shortDateFormat);
+		if (assetAllocationDirty) {
+			await settings.set(SettingKeys.assetAllocationDefinition, assetAllocationDefinition);
+		}
+		if (dateFormatDirty) await settings.set(SettingKeys.dateFormat, dateFormat);
+		if (shortDateFormatDirty) await settings.set(SettingKeys.shortDateFormat, shortDateFormat);
 		await deviceSettings.set(DeviceSettingKeys.notificationsEnabled, notificationsEnabled);
 		await deviceSettings.set(DeviceSettingKeys.notificationTime, notificationTime);
 		// A changed time should be able to fire again today.
@@ -417,11 +425,11 @@
 		savedProxyUrl = proxyUrl;
 		savedProxyKey = proxyKey;
 		await saveProxySettings({ url: proxyUrl, key: proxyKey });
-		ShortDateFormatStore.set(shortDateFormat);
-		DateFormatStore.set(dateFormat);
+		if (shortDateFormatDirty) ShortDateFormatStore.set(shortDateFormat);
+		if (dateFormatDirty) DateFormatStore.set(dateFormat);
 
 		// Save the book filename
-		if (bookFilename) {
+		if (bookFilename && bookFilenameDirty) {
 			await appService.writeBookFilename(bookFilename);
 		}
 

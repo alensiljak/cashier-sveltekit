@@ -18,6 +18,8 @@
 		type WebDavDevice
 	} from '#lib/services/webdavDelta';
 	import { trustDevice, type DocKind } from '#lib/sync/ydocDevices';
+	import { DOC_KINDS } from '#lib/sync/deltaSync';
+	import { heldMessage } from '#lib/sync/deltaSyncRegistry';
 	import type { RecordChange } from '#lib/storage/crdtDocStore';
 	import type { ScxRecord } from '#lib/storage/crdtScxRecord';
 
@@ -64,7 +66,7 @@
 	 * Merges what the trusted devices uploaded to the folder, for the given kinds. The
 	 * scheduled-transactions merge is reported once, in a message.
 	 */
-	export async function mergeTrusted(kinds: DocKind[] = ['xacts', 'scx']) {
+	export async function mergeTrusted(kinds: DocKind[] = [...DOC_KINDS]) {
 		try {
 			// Set up (and, on a first launch, migrate) the scheduled transactions before merging into them.
 			if (kinds.includes('scx')) await getReadyScxStore();
@@ -76,6 +78,7 @@
 						`Reset by another device not applied (${kind}); you will be asked again at the next sync`
 					);
 				}
+				if (r.held) Notifier.info(heldMessage(r.held));
 				for (const e of r.errors) Notifier.error(`Merge failed for ${e.key}: ${e.message}`);
 				for (const bad of r.invalid.slice(0, 5)) {
 					Notifier.error(`Record ${bad.id} that came in is not valid (${bad.reason}) (${kind})`);
@@ -85,6 +88,10 @@
 						`Delta ${g.expected} of ${g.deviceId} is missing from the folder; later changes are not merged yet (${kind})`
 					);
 				}
+			}
+			const settings = results.settings;
+			if (settings && (settings.deltas || settings.snapshot)) {
+				Notifier.success('Shared settings merged');
 			}
 			const xacts = results.xacts;
 			if (xacts && (xacts.deltas || xacts.snapshot || xacts.legacy)) {

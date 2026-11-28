@@ -6,19 +6,18 @@
  * Bucket layout (every object except key.json is encrypted, see s3Crypto.ts):
  * - key.json                  key-derivation parameters, shared by all devices
  * - manifests/<deviceId>.json what each device last uploaded (path -> hash, time)
- * - data/settings.json        shared settings
  * - data/files/<path>         Beancount files, by their OPFS path
- * - crdt/<xacts|scx>/snap-<ulid>.ydoc, crdt/<xacts|scx>/<deviceId>.<seq>.upd
+ * - crdt/<settings|xacts|scx>/snap-<ulid>.ydoc, crdt/<kind>/<deviceId>.<seq>.upd
  *                             the CRDT stores as a snapshot plus per-device deltas (see
  *                             sync/deltaSync.ts). Merged on download, so they never conflict.
  *                             The older crdt/<kind>/<deviceId>.ydoc files are still read.
  *
- * Settings and files can be changed on several devices. They are compared by content hash
+ * Beancount files can be changed on several devices. They are compared by content hash
  * against the last-synced hash, and a change on both sides is reported as a conflict to be
  * resolved by the user, never overwritten silently.
  *
  * The sync is split by concern:
- * - s3Files.ts        settings and Beancount files, runSync, conflicts, deletions
+ * - s3Files.ts        Beancount files, runSync, conflicts, deletions
  * - s3CrdtSync.ts     CRDT stores: sync, status, previews, diagnostics, compaction
  * - s3FileCompare.ts  per-file status and comparison
  * - s3Status.ts       bucket overview and other devices
@@ -53,6 +52,8 @@ export interface SyncLine {
 	path: string;
 	outcome: SyncOutcome;
 	message?: string;
+	/** For `skipped`: the store waits for the user (see `Hold` in sync/deltaSync.ts). */
+	held?: boolean;
 	/** For `pending-delete`: where the file would be deleted. */
 	deletes?: 'bucket' | 'device';
 }
@@ -81,7 +82,7 @@ interface Equivalent {
 }
 
 export const TEXT = new TextEncoder();
-export const SETTINGS_PATH = 'settings.json';
+
 export const FILES_PREFIX = 'files/';
 
 export const dataKey = (path: string) => `data/${path}`;

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import AccountGroupCard from '#lib/components/AccountGroupCard.svelte';
-	import { defaultAccountGroups, SettingKeys, settings, type AccountGroup } from '#lib/settings';
+	import { SettingKeys, settings, type AccountGroup } from '#lib/settings';
+	import { getAccountGroups } from '#lib/services/accountGroups';
 	import { onMount } from 'svelte';
 	import ToolbarMenuItem from '#lib/components/ToolbarMenuItem.svelte';
 	import ArrowUpDownIcon from '@lucide/svelte/icons/arrow-up-down';
@@ -16,13 +17,9 @@
 	let newGroupName = $state('');
 
 	onMount(async () => {
-		let stored = await settings.get<AccountGroup[]>(SettingKeys.accountGroups);
-		if (!stored || stored.length === 0) {
-			stored = defaultAccountGroups;
-			await settings.set(SettingKeys.accountGroups, stored);
-		}
+		const loaded = await getAccountGroups();
 		collapsedTitles = await getCollapsedGroups();
-		groups = stored;
+		groups = loaded;
 	});
 
 	function closeAddGroupModal() {

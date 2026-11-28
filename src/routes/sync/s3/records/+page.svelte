@@ -13,18 +13,19 @@
 		previewCrdtChanges,
 		type CrdtChangePreview,
 		type CrdtDiagnostics,
+		type CrdtItem,
 		type CrdtRecord
 	} from '#lib/services/s3CrdtSync';
 	import type { RecordChange } from '#lib/storage/crdtDocStore';
 
-	type Item = 'xacts' | 'scheduled';
-	const items: { key: Item; label: string }[] = [
+	const items: { key: CrdtItem; label: string }[] = [
+		{ key: 'settings', label: 'Shared settings' },
 		{ key: 'xacts', label: 'Working set' },
 		{ key: 'scheduled', label: 'Scheduled transactions' }
 	];
 
 	let cfg = $state<S3Config | null>(null);
-	let item = $state<Item>('xacts');
+	let item = $state<CrdtItem>('xacts');
 	let preview = $state<CrdtChangePreview | null>(null);
 	let diagnostics = $state<CrdtDiagnostics | null>(null);
 	let loading = $state(false);
@@ -48,7 +49,7 @@
 		}
 	}
 
-	function select(next: Item) {
+	function select(next: CrdtItem) {
 		item = next;
 		void refresh();
 	}
@@ -61,7 +62,7 @@
 		}
 		cfg = saved;
 		const requested = new URL(location.href).searchParams.get('item');
-		if (items.some((i) => i.key === requested)) item = requested as Item;
+		if (items.some((i) => i.key === requested)) item = requested as CrdtItem;
 		if (!saved.passphrase) {
 			loadError = 'Set an encryption passphrase in the S3 configuration first.';
 			return;
@@ -121,6 +122,10 @@
 			<p class="text-xs text-base-content/60">
 				A preview only: nothing is downloaded, uploaded or merged here. "Old → new" is the record as
 				it is now, and as it would be afterwards.
+				{#if item === 'settings'}
+					Settings that were set up separately are not merged before you choose between the values
+					that differ, so the outcome can differ from this preview.
+				{/if}
 			</p>
 
 			{#if loadError}

@@ -39,18 +39,18 @@ Only trusted peers can be selected as a sync source. You can rename a trusted de
 
 Trusted devices are remembered and listed on the **Trusted Devices** page (open it from the **Trusted devices** card on Peer Sync Setup, or from the WebDAV and S3 sync pages). There you can mark a device **read-only** — it stays on the list but its data is ignored — or remove trust at any time.
 
-The same list is used by WebDAV and S3 sync: they merge transactions only from trusted devices, so you can manage trust there even if you never use Peer Sync.
+The same list is used by WebDAV and S3 sync: they merge data only from trusted devices, so you can manage trust there even if you never use Peer Sync.
 
 ## Syncing from a trusted peer
 
 1. Tap **Sync from** on a trusted peer to open the sync panel.
-2. As soon as the peer is selected, the page exchanges content hashes for **Shared settings**, the **Working set** and the **Scheduled transactions** and marks each one **Same** or **Different** — a quick way to see what's actually changed before pulling anything. A spinner shows while a check is in progress; a **?** means the comparison couldn't complete (peer offline or the request timed out). Tap the refresh icon in the panel header to re-check at any time; it also re-checks automatically after a **Pull** or merge.
-3. For **Shared settings**, use **Diff** to compare the peer's copy with yours. From there you can merge them entry by entry.
-4. Tap **Pull** next to **Shared settings** and confirm to replace yours with the peer's. This cannot be undone.
-5. Tap **Pull & merge** next to the **Working set** or the **Scheduled transactions** to merge them.
+2. As soon as the peer is selected, the page exchanges content hashes for **Shared settings**, the **Working set** and the **Scheduled transactions** and marks each one **Same** or **Different** — a quick way to see what's actually changed before merging anything. A spinner shows while a check is in progress; a **?** means the comparison couldn't complete (peer offline or the request timed out). Tap the refresh icon in the panel header to re-check at any time; it also re-checks automatically after a merge.
+3. Tap **Pull & merge** next to the **Shared settings**, the **Working set** or the **Scheduled transactions** to merge them.
 
-**Settings and credentials:** the shared settings are sent without the WebDAV password, and comparison and preview views do not show it. A password in a copy that an older version uploaded is ignored. Taking settings from elsewhere keeps the password on this device, as long as the server URL and user name are the same; otherwise enter it again in **WebDAV Config**. An empty settings list is not uploaded, and a list that is empty or damaged is not applied: your settings stay as they are, and an error is shown.
+**Pull & merge** combines both devices' data, so nothing entered on either side is lost: both devices end up with the same. Changes to different settings are all kept. If both devices changed the same setting, one value wins without a question, not necessarily the newer one. While both devices are connected, changes are also sent to trusted peers as you make them.
 
-The **working set** — the new transactions entered on your devices — and the **scheduled transactions** are merged, not overwritten: **Pull & merge** combines both devices' transactions, so nothing entered on either side is lost. While both devices are connected, new transactions are also sent to trusted peers as you enter them.
+The first time shared settings that were set up separately meet, Cashier asks which values to keep where they differ, before it merges anything. See [Sync](/help/sync).
+
+**Settings and credentials:** the shared settings hold no passwords or keys. Connections, such as WebDAV, are settings of each device and are not part of them.
 
 Need to sync the rest of your Beancount book (all its files)? Use the **Open Beancount Sync** link below the sync options instead — it compares your full local ledger against the peer's and lets you pull individual files.

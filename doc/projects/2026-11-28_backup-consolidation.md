@@ -153,15 +153,21 @@ Done. The settings still sync as a file, as before.
 
 ### Step 11b: sync
 
-- [ ] Delta sync (S3 and WebDAV, including object names), Peer Sync and the record preview cover it. The automatic upload too (`uploadChanges` in the store does nothing now)
-- [ ] Delta sync never resets the settings document. The checks on incoming settings stay: an empty or invalid list changes nothing, and no device setting is taken
-- [ ] When two separately made documents first meet (`origins()`), ask about the settings with different values and write the chosen ones as new changes. Settings sync waits until then, also the first upload: delta sync uploads without downloading first, so it needs a check of its own
-- [ ] The app should not write settings by itself, or a new device has data of its own and is asked: the Account Groups page saves the default groups, and the Settings page a currency from the book
-- [ ] Destroy goes through `destroyLocalStore()`. Check the dialog's texts, and what its sources say for the settings
-- [ ] After a destroy and a restore from a list, the document is a separately made one: check that the question then makes sense
-- [ ] Remove the file sync of `settings.json`: S3 conflict handling for it, WebDAV upload and download, and the Peer Sync pull
-- [ ] Reload the display settings when changes come in
-- [ ] Tests: two devices with equal and with different settings, over a remote store and a peer; no secret in the document; an empty or invalid list changes nothing
+Done. The settings sync like the other two stores, and `settings.json` is no longer written or read. A copy left in a bucket or folder stays there, unused.
+
+- [x] Delta sync (S3 and WebDAV, including object names), Peer Sync and the record preview cover it. The automatic upload too
+- [x] Delta sync never resets the settings document. The checks on incoming settings stay: an empty or invalid list changes nothing, and no device setting is taken. An incoming change with a device setting is refused as a whole
+- [x] The question when separately made documents first meet (`sync/settingsQuestion.ts`), with its own check before the first upload
+- [x] The app no longer writes settings by itself: the Account Groups page, the Settings page (also on Save, which writes what was changed) and the file patterns of the import pages
+- [x] Destroy goes through `destroyLocalStore()`; the dialog's texts are the same for all stores, apart from the book file and the question
+- [x] After a destroy and a restore from a list, the question compares with what the storage holds, this device's own uploads included
+- [x] File sync of `settings.json` removed, with the S3 settings diff page and the WebDAV diff and preview pages
+- [x] The display settings are loaded again when changes come in
+- [x] Tests: `tests/unit/settingsSync.test.ts`. Peer Sync is tested at the level of the store, without a connection
+- [x] Fix: a change made before delta sync attached could be left out of every upload, once a later one was captured. This affected all stores
+- [x] Fixes: Sync now over Peer Sync covers all three documents, as does its check; S3 no longer records a sync as finished while the settings wait
+- [ ] By hand: two devices with different settings over a real S3 bucket, a WebDAV folder (also encrypted) and Peer Sync: the question, "Later", the choice, and that the values are equal afterwards
+- [ ] By hand: change a setting with automatic upload on; destroy the shared settings and get them back
 
 ## Step 12: security key
 
@@ -192,7 +198,7 @@ Done. The settings still sync as a file, as before.
 
 [Design](../backup.md#upload-queue).
 
-- [ ] A channel's status and **Sync now** cover all it carries. This includes the scheduled transactions over Peer Sync, which are missing now
+- [ ] A channel's status and **Sync now** cover all it carries. The three CRDT documents are covered since step 11b
 - [ ] The same options, names and order on the channel pages
 - [ ] Waiting changes are shown and can be previewed and uploaded. Find out what a preview of deletions needs
 - [ ] An automatic upload setting for each channel; the delay of 2 minutes, which can be set; tries when leaving the app, on reconnect and at start; retry
@@ -282,9 +288,7 @@ A task of its own. Needs the state of the upload queue (step 14).
 
 From reading the code; not reproduced. The step that deals with each is in brackets.
 
-- Peer Sync's check and **Sync now** on the Sync page cover only the working set, not the scheduled transactions, `sync/channels.ts` (14)
-- S3's check includes shared settings and Beancount files, which **Sync now** does not transfer. WebDAV's check and **Sync now** leave settings out (11, 14)
-- WebDAV uploads shared settings without asking, also over newer ones (11)
+- S3's check includes Beancount files, which **Sync now** does not transfer (14)
 - The automatic upload skips its run when offline and schedules no retry (14)
 - On Trusted Devices, **Remove** and **Evict** clean up a device's data in S3 only. WebDAV has its own clean-up on its sync page. Removing unseen devices leaves their data in both (18)
 - An eviction is accepted only from a device that the receiver trusts (`sync/revocations.ts`), so a replacement device that the lost one never trusted cannot evict it there. Eviction removes no data or secrets (18)

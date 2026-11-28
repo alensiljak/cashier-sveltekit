@@ -1,6 +1,6 @@
 /**
- * Decision logic for S3 sync of files that can be changed on several devices (settings,
- * Beancount files). No I/O here, so it can be tested on its own.
+ * Decision logic for S3 sync of files that can be changed on several devices (Beancount files).
+ * No I/O here, so it can be tested on its own.
  *
  * Each device keeps its own manifest in the bucket: the content hash of every file it last
  * uploaded, with the time. The newest entry for a path across all manifests is the "remote"

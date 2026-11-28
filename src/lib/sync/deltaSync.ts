@@ -19,9 +19,23 @@ import {
 	REMOTE_ORIGIN,
 	type ReplaceReason
 } from '#lib/storage/crdtDocStore';
+import type { SettingsMeeting } from '#lib/storage/crdtSettingsStore';
 import type { DocKind } from '#lib/sync/ydocDevices';
 import { isDerivedId } from './deviceId';
 import { ObjectRejectedError, type RemoteStore } from './remoteStore';
+
+/** Every document delta sync carries, in the order they are synced. */
+export const DOC_KINDS: readonly DocKind[] = ['settings', 'xacts', 'scx'];
+
+export const isDocKind = (value: unknown): value is DocKind =>
+	(DOC_KINDS as readonly unknown[]).includes(value);
+
+/**
+ * Why nothing of a document is synced with a remote for now (see `DeltaDoc.meeting`): `choice`,
+ * the user has to choose between values; `unreadable`, what the storage holds cannot be compared,
+ * e.g. because no device that wrote it is trusted.
+ */
+export type Hold = { reason: 'choice'; meeting: SettingsMeeting } | { reason: 'unreadable' };
 
 /** Yjs state vector as JSON: client id -> clock. */
 export type StateVectorJson = Record<string, number>;
@@ -62,6 +76,11 @@ export interface DeltaState {
 	epoch?: string;
 	/** Removals of devices for which this device has uploaded its whole state (see `removals`). */
 	republished?: string[];
+	/**
+	 * This device's document and what this remote holds have met (see `DeltaDoc.meeting`), so it
+	 * is not looked at again before syncing. Not kept when the document is destroyed.
+	 */
+	met?: boolean;
 }
 
 /** What this device tells the others it has applied, so they can compact. Own deltas not included. */
@@ -110,6 +129,13 @@ export interface DeltaDoc {
 	 * Needed by `DeltaSync.review`.
 	 */
 	previewImport?(updates: Uint8Array[]): Promise<readonly (readonly unknown[])[]>;
+	/**
+	 * For a document whose values must not be merged without a question when it was made
+	 * separately from the remote's: what the user has to decide before `updates`, everything the
+	 * remote holds, may be merged, or null when there is nothing to ask. Asked before this device
+	 * first takes from a remote or adds to it.
+	 */
+	meeting?(updates: Uint8Array[]): Promise<SettingsMeeting | null>;
 	onUpdate(handler: (update: Uint8Array, origin: unknown) => void): () => void;
 }
 
@@ -211,6 +237,21 @@ export function vectorOf(update: Uint8Array): Map<number, number> {
 	return reach;
 }
 
+/**
+ * Moves each clock in `covered` on over what `update` holds without a gap from there. An update
+ * that starts further on does not cover what lies between.
+ */
+function extend(covered: Map<number, number>, update: Uint8Array): void {
+	// In the order of each client's clocks.
+	for (const s of Y.decodeUpdate(update).structs) {
+		if (s.constructor.name === 'Skip') continue;
+		const reach = covered.get(s.id.client) ?? 0;
+		if (s.id.clock <= reach) {
+			covered.set(s.id.client, Math.max(reach, s.id.clock + s.length));
+		}
+	}
+}
+
 const toMap = (json: StateVectorJson): Map<number, number> =>
 	new Map(Object.entries(json).map(([client, clock]) => [Number(client), clock]));
 
@@ -288,6 +329,8 @@ export interface DownloadResult {
 	declined: boolean;
 	/** Records that came in but are not valid records of the store (see `DeltaSyncOptions.validate`). */
 	invalid: { id: string; reason: string }[];
+	/** Nothing was applied, as the document is not synced with this remote for now. */
+	held?: Hold;
 }
 
 /** A device whose next delta is missing from the bucket. */
@@ -302,6 +345,16 @@ export interface DeltaReview {
 	gaps: DeltaGap[];
 	/** Objects applied silently because they changed no records here. */
 	settled: number;
+	/** The document is not synced with this remote for now. */
+	held?: Hold;
+}
+
+export interface UploadResult {
+	/** The number of the delta written, or null when none was. */
+	seq: number | null;
+	bytes: number;
+	/** Nothing was uploaded, as the document is not synced with this remote for now. */
+	held?: Hold;
 }
 
 export interface ResetResult {
@@ -353,6 +406,8 @@ export interface DeltaSyncOptions {
 	validate?: (record: unknown) => string | null;
 	/** Told what every listing of the bucket found, e.g. to note when each device was last seen. */
 	onListed?: (objects: BucketObject[]) => void;
+	/** Told when a download or an upload did not go ahead (see `Hold`), e.g. to ask the user. */
+	onHeld?: (hold: Hold) => void;
 }
 
 const stampOf = (o: { size: number; lastModified: Date | null }) =>
@@ -588,6 +643,8 @@ export class DeltaSync {
 	async resetIfDue(opts: { trusted: string[]; now?: number }): Promise<ResetResult> {
 		await this.load();
 		const { doc, deviceId } = this.o;
+		// A reset replaces the other devices' documents, which must not happen to the settings.
+		if (this.o.kind === 'settings') return { reset: false, reason: 'Never reset' };
 		if (!doc.recordCount || !doc.reset) return { reset: false, reason: 'Not supported' };
 		return this.serial(async () => {
 			if ((await doc.recordCount!()) > 0) return { reset: false, reason: 'Records remain' };
@@ -595,7 +652,7 @@ export class DeltaSync {
 				return { reset: false, reason: 'Nothing worth clearing' };
 			}
 			const down = await this.downloadRetry();
-			if (down.errors.length || down.gaps.length || this.state.rebuilding) {
+			if (down.errors.length || down.gaps.length || down.held || this.state.rebuilding) {
 				return { reset: false, reason: 'Not everything in the bucket could be merged' };
 			}
 			// What was just merged may have brought records back.
@@ -646,12 +703,8 @@ export class DeltaSync {
 	 */
 	private async healOutbox(): Promise<void> {
 		const covered = toMap(this.state.bucketSV);
-		if (this.pending.length) {
-			const merged: StateVectorJson = {};
-			raise(merged, covered);
-			raise(merged, vectorOf(Y.mergeUpdates(this.pending)));
-			for (const [client, clock] of Object.entries(merged)) covered.set(Number(client), clock);
-		}
+		// The outbox may hold later changes and not earlier ones, made before `attach`.
+		if (this.pending.length) extend(covered, Y.mergeUpdates(this.pending));
 		const own = Y.decodeStateVector(await this.o.doc.stateVector());
 		const ahead = [...own].some(([client, clock]) => clock > (covered.get(client) ?? 0));
 		if (ahead) this.pending.push(await this.o.doc.exportDelta(covered));
@@ -763,6 +816,30 @@ export class DeltaSync {
 		return holdsOperations(await this.o.doc.exportState());
 	}
 
+	/**
+	 * Before the first exchange with this remote: whether it has to wait, because the document and
+	 * what the remote holds were made separately and differ (see `DeltaDoc.meeting`). The remote
+	 * is read as a whole, as only a document's first delta says where it comes from. What this
+	 * device uploaded is part of it: after a destroy, the new document is a separate one.
+	 */
+	private async hold(): Promise<Hold | null> {
+		const { doc } = this.o;
+		if (!doc.meeting || this.state.met) return null;
+		if (!holdsData(await this.objects())) return null;
+		const readable = (await this.read({ unappliedOnly: false })).filter(
+			({ object: { deviceId } }) =>
+				!deviceId || deviceId === this.o.deviceId || !this.ignored(deviceId)
+		);
+		let held: Hold | null = null;
+		if (!readable.length) held = { reason: 'unreadable' };
+		else {
+			const meeting = await doc.meeting(readable.map((r) => r.update));
+			if (meeting) held = { reason: 'choice', meeting };
+		}
+		if (held) this.o.onHeld?.(held);
+		return held;
+	}
+
 	/** Whether the next upload would send something. Local only. */
 	async hasUpload(): Promise<boolean> {
 		await this.load();
@@ -789,12 +866,14 @@ export class DeltaSync {
 	 * Uploads the changes made since the last upload as one delta, or the whole state when a
 	 * removal asks for it. `seq` is null when there is nothing to send.
 	 */
-	async upload(): Promise<{ seq: number | null; bytes: number }> {
+	async upload(): Promise<UploadResult> {
 		await this.load();
 		return this.serial(() => this.uploadLocked());
 	}
 
-	private async uploadLocked(): Promise<{ seq: number | null; bytes: number }> {
+	private async uploadLocked(): Promise<UploadResult> {
+		const held = await this.hold();
+		if (held) return { seq: null, bytes: 0, held };
 		// Publishing a reset removes objects, which waits for a rebuild to finish.
 		if (this.state.pendingSnapshot && !this.state.rebuilding) await this.publishReset();
 		await this.learnBucket().catch(() => undefined);
@@ -812,7 +891,7 @@ export class DeltaSync {
 			}
 			return { seq: null, bytes: 0 };
 		}
-		const held = this.pending;
+		const unsent = this.pending;
 		this.pending = [];
 		try {
 			const { kind, deviceId, doc, remote } = this.o;
@@ -839,11 +918,12 @@ export class DeltaSync {
 			this.state.nextSeq = seq + 1;
 			raise(this.state.bucketSV, vectorOf(sent));
 			this.noteRepublished(removals);
+			if (doc.meeting) this.state.met = true;
 			await this.persist();
 			return { seq, bytes: sent.length };
 		} catch (e) {
 			// Nothing was stored, or we cannot tell: keep the changes for the next try.
-			this.pending = [...held, ...this.pending];
+			this.pending = [...unsent, ...this.pending];
 			await this.persist();
 			throw e;
 		}
@@ -929,7 +1009,7 @@ export class DeltaSync {
 		return this.serial(async () => {
 			const { kind, remote } = this.o;
 			const down = await this.downloadRetry();
-			if (down.errors.length || down.gaps.length || this.state.rebuilding) {
+			if (down.errors.length || down.gaps.length || down.held || this.state.rebuilding) {
 				return {
 					snapshot: null,
 					deleted: 0,
@@ -971,6 +1051,11 @@ export class DeltaSync {
 			const down = await this.downloadRetry();
 			if (down.errors.length) {
 				throw new Error(`Could not merge everything first: ${down.errors[0].message}`);
+			}
+			if (down.held) {
+				// What an ignored device wrote is not merged anyway, so it can go. Nothing is published.
+				if (this.ignored(device)) return { deleted: await this.deleteObjectsOf(device) };
+				throw new Error(HELD_MESSAGE);
 			}
 			if (this.state.rebuilding) {
 				throw new Error(
@@ -1018,6 +1103,7 @@ export class DeltaSync {
 				if (down.declined) {
 					throw new Error('Another device reset the store. Download and accept that first.');
 				}
+				if (down.held) throw new Error(HELD_MESSAGE);
 				if (this.state.rebuilding) {
 					throw new Error(
 						'This device has not got back everything from the bucket yet. Download first.'
@@ -1092,6 +1178,12 @@ export class DeltaSync {
 
 		const objects = await this.objects();
 		const { snapshotId, deltas, legacy } = this.scan(objects);
+		const held = await this.hold();
+		if (held) {
+			result.foreign = objects.filter((o) => o.type !== 'ack').length;
+			result.held = held;
+			return result;
+		}
 		const state = this.state;
 		const rebuilding = !!state.rebuilding;
 		if (rebuilding) {
@@ -1241,7 +1333,13 @@ export class DeltaSync {
 			result.legacy++;
 		}
 
-		if (rebuilding && !result.errors.length && !result.gaps.length) state.rebuilding = false;
+		const complete = !result.errors.length && !result.gaps.length;
+		if (rebuilding && complete) state.rebuilding = false;
+		// Everything readable is merged here now, so the two share a history from here on.
+		const merged = objects.some(
+			(o) => o.type !== 'ack' && !(o.deviceId && ignoreReason(o.deviceId))
+		);
+		if (doc.meeting && complete && merged) state.met = true;
 		await this.persist();
 		return result;
 	}
@@ -1432,6 +1530,12 @@ export class DeltaSync {
 				!!snapshotId && (!this.state.snapId || snapshotId > this.state.snapId);
 			let settled = 0;
 
+			// Settling merges too, so it waits like a download.
+			const held = await this.hold();
+			if (held) {
+				return { download: held.reason === 'choice', upload: false, gaps: [], settled, held };
+			}
+
 			// Nothing is settled while rebuilding: only a complete download counts.
 			if (this.state.rebuilding) {
 				const upload = await this.hasUnsent();
@@ -1517,6 +1621,9 @@ export class DeltaSync {
 }
 
 const importOpts = { backup: false, origin: BUCKET_ORIGIN };
+
+const HELD_MESSAGE =
+	'The shared settings are not synced with this storage yet. Sync them and settle what differs first.';
 
 /** Whether the bucket holds anything of the store besides acknowledgements. */
 const holdsData = (objects: BucketObject[]) => objects.some((o) => o.type !== 'ack');

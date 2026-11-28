@@ -29,8 +29,12 @@ async function hasUnsentChanges(currentId: string): Promise<boolean> {
 
 	const { getXactStore } = await import('#lib/storage/xactStoreRegistry');
 	const { getScxStore } = await import('#lib/storage/scxStoreRegistry');
+	const { getSettingsStore } = await import('#lib/storage/settingsStoreRegistry');
 	const scx = await getScxStore();
-	const stores: [DocKind, object][] = [['xacts', await getXactStore()]];
+	const stores: [DocKind, object][] = [
+		['settings', await getSettingsStore()],
+		['xacts', await getXactStore()]
+	];
 	// Scheduled transactions only count once they were set up here.
 	if (await scx.isInitialized()) stores.push(['scx', scx]);
 

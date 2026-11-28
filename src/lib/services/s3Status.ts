@@ -18,7 +18,7 @@ import { listObjectInfos } from './s3Client';
 import type { S3Config } from './s3Config';
 import { S3RemoteStore } from './s3RemoteStore';
 import { deviceIdOfKey } from './s3CrdtSync';
-import { dataKey, FILES_PREFIX, getSyncKey, SETTINGS_PATH } from './s3Session';
+import { dataKey, FILES_PREFIX, getSyncKey } from './s3Session';
 export interface RemoteItemStatus {
 	/** Newest server-side modification among the item's objects. */
 	lastModified: Date | null;
@@ -45,8 +45,9 @@ const newest = (dates: (Date | null)[]): Date | null =>
 export async function fetchRemoteOverview(cfg: S3Config): Promise<RemoteOverview> {
 	const deviceId = await getDeviceId();
 	const ignoreReason = await loadIgnoreReasons();
-	const [data, xacts, scx] = await Promise.all([
+	const [data, settings, xacts, scx] = await Promise.all([
 		listObjectInfos(cfg, 'data/'),
+		listObjectInfos(cfg, 'crdt/settings/'),
 		listObjectInfos(cfg, 'crdt/xacts/'),
 		listObjectInfos(cfg, 'crdt/scx/')
 	]);
@@ -65,10 +66,9 @@ export async function fetchRemoteOverview(cfg: S3Config): Promise<RemoteOverview
 		)
 	});
 	const files = data.filter((i) => i.key.startsWith(dataKey(FILES_PREFIX)));
-	const settings = data.filter((i) => i.key === dataKey(SETTINGS_PATH));
 
 	return {
-		settings: { lastModified: newest(settings.map((i) => i.lastModified)), count: settings.length },
+		settings: crdt(settings),
 		scheduled: crdt(scx),
 		xacts: crdt(xacts),
 		beancount: { lastModified: newest(files.map((i) => i.lastModified)), count: files.length }
@@ -110,16 +110,17 @@ async function bucketRecords(cfg: S3Config): Promise<Map<string, DeviceRecord>> 
  * listing; a device's name and fingerprint come from its device record, which needs the passphrase.
  */
 export async function listBucketDevices(cfg: S3Config): Promise<BucketDevice[]> {
-	const [selfId, previousId, peers, xacts, scx, records] = await Promise.all([
+	const [selfId, previousId, peers, settings, xacts, scx, records] = await Promise.all([
 		getDeviceId(),
 		deviceSettings.get<string>(DeviceSettingKeys.previousDeviceId),
 		db.peers.toArray(),
+		listObjectInfos(cfg, 'crdt/settings/'),
 		listObjectInfos(cfg, 'crdt/xacts/'),
 		listObjectInfos(cfg, 'crdt/scx/'),
 		bucketRecords(cfg)
 	]);
 	const found = new Map<string, Date | null>();
-	for (const i of [...xacts, ...scx]) {
+	for (const i of [...settings, ...xacts, ...scx]) {
 		const id = deviceIdOfKey(i.key);
 		// What this device wrote under its legacy ID is its own.
 		if (!id || id === selfId || id === previousId) continue;

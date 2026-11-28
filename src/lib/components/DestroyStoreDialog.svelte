@@ -15,12 +15,13 @@
 	import { getScxStore } from '#lib/storage/scxStoreRegistry';
 	import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
 	import { configuredRemoteIds, destroyLocalStore } from '#lib/sync/deltaSyncRegistry';
+	import type { DocKind } from '#lib/sync/ydocDevices';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
 	import { otherTabsOpen } from '#lib/utils/appTabs';
 	import Notifier from '#lib/utils/notifier';
 
 	interface Props {
-		target: 'xacts' | 'scx' | 'settings';
+		target: DocKind;
 		onclose: (destroyed: boolean) => void;
 	}
 
@@ -124,17 +125,8 @@
 					The choice of the book file is one of these settings, so the ledger is not loaded until it
 					is chosen again, restored or downloaded.
 				</li>
-				{#if sources === 'remote'}
-					<li>
-						Settings that were uploaded can be downloaded again on the S3 or WebDAV page. This
-						cannot be guaranteed to be everything.
-					</li>
-				{:else if sources === 'peer'}
-					<li>
-						Only Peer Sync is set up: another device's settings can be pulled when it is online.
-					</li>
-				{/if}
-			{:else if sources === 'remote'}
+			{/if}
+			{#if sources === 'remote'}
 				<li>
 					The next S3 or WebDAV sync downloads what the storage still holds, including this device's
 					own uploads. This cannot be guaranteed to be everything.
@@ -145,7 +137,12 @@
 					online.
 				</li>
 			{/if}
-			{#if target !== 'settings'}
+			{#if target === 'settings'}
+				<li>
+					If you restore the settings from a backup before you sync again, the sync asks which
+					values to keep where they differ.
+				</li>
+			{:else}
 				<li>
 					Restoring a backup and then syncing also sends whatever in the backup was never synced to
 					your other devices.

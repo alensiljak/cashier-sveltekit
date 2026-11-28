@@ -3,15 +3,16 @@
 
 	Wraps one `PeerPresence` (room join/leave, identity, trust) plus the
 	protocols built on top of it:
-	  - the quick key/value sync (settings) used by
-	    sync/peer/+page.svelte's Preview/Diff/Pull actions
-	  - the CRDT stores (working set, scheduled transactions): hash, two-way
-	    merge and live-update actions each, merged rather than diffed
-	  - the cheap hash-only variant of the above (`sync-hash`), used by
-	    sync/peer/+page.svelte to show a same/different pill per item as soon
-	    as a peer is selected, without transferring full file content
+	  - the CRDT stores (shared settings, working set, scheduled transactions):
+	    hash, two-way merge and live-update actions each, merged rather than
+	    diffed. The hash lets sync/peer/+page.svelte show a same/different pill
+	    per item without transferring the content
 	  - the full ledger file protocol (list-files/read-file) used by
 	    sync/beancount/+page.svelte
+
+	Shared settings that were set up separately are not merged without asking
+	(see `CrdtSettingsStore.meeting`). Only a document's whole state says where
+	it comes from, so the settings are always sent whole, live updates included.
 
 	Both protocols answer requests from any trusted peer regardless of which
 	page is currently open, and the room stays joined across navigation —
@@ -20,72 +21,41 @@
 	singleton instead of owning their own `PeerPresence`, so switching pages
 	never drops the room or re-triggers the `hello` handshake.
 */
-import { exportSettingsJson, readableSettingsJson } from '#lib/services/backup';
+
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import { getReadyScxStore } from '#lib/services/scxService';
 import { describeScxChanges, type ScxMergeReport } from '#lib/services/scxMergeReport';
 import { PeerPresence, type RelayStrategy } from './peerPresence.svelte';
 import { PeerProtocol } from './PeerSource';
 import { OpfsSource } from './OpfsSource';
-import { normalizeEol } from './SyncSource';
+
 import { getXactStore } from '#lib/storage/xactStoreRegistry';
 import { getScxStore } from '#lib/storage/scxStoreRegistry';
+import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
+import { REMOTE_ORIGIN } from '#lib/storage/crdtDocStore';
+import { askAboutSettings } from './settingsQuestion';
 import type { CrdtScxStore } from '#lib/storage/crdtScxStore';
 import type { CrdtDocStore } from '#lib/storage/crdtDocStore';
 import type { MessageAction, RequestAction } from '@trystero-p2p/core';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const HASH_TIMEOUT_MS = 10_000;
+const SETTINGS_REFUSED =
+	'Peer refused the settings sync (not trusted, or its settings differ and it has to choose first)';
 /** Groups a burst of store updates into one "store changed" notice. */
 const CHANGE_NOTICE_DELAY_MS = 300;
 
-type StoreKind = 'ydoc' | 'scx';
-
-export interface RemoteData {
-	settings: string | null;
-}
+type StoreKind = 'settings' | 'ydoc' | 'scx';
 
 /**
- * SHA-256 digest (hex) of each requested item's own content, keyed the same
- * way as `RemoteData` — used to show whether an item differs from a peer's
- * copy without transferring the content itself. `null` = item not requested
- * or (on the responder side) the requester isn't trusted.
+ * Merges the whole state of a peer's settings, unless the user has to be asked first. Returns
+ * whether it merged.
  */
-export interface RemoteHashes {
-	settings: string | null;
-	[key: string]: string | null;
-}
-
-type SyncRequestMsg = { requestId: string; files: string[] };
-// Index signature required so the type satisfies DataPayload's { [key: string]: JsonValue } branch
-type SyncResponseMsg = {
-	requestId: string;
-	settings: string | null;
-	[key: string]: string | null;
-};
-
-async function hashText(content: string): Promise<string> {
-	const digest = await crypto.subtle.digest(
-		'SHA-256',
-		new TextEncoder().encode(normalizeEol(content))
-	);
-	return Array.from(new Uint8Array(digest))
-		.map((b) => b.toString(16).padStart(2, '0'))
-		.join('');
-}
-
-export async function getLocalData(files: string[]): Promise<RemoteData> {
-	return {
-		settings: files.includes('settings') ? readableSettingsJson(await exportSettingsJson()) : null
-	};
-}
-
-/** Hashes of this device's own `files` — same shape as `getLocalData`, digest instead of content. */
-export async function getLocalHashes(files: string[]): Promise<RemoteHashes> {
-	const data = await getLocalData(files);
-	return {
-		settings: data.settings !== null ? await hashText(data.settings) : null
-	};
+async function mergePeerSettings(state: Uint8Array): Promise<boolean> {
+	const store = await getSettingsStore();
+	if (await store.meeting([state])) return false;
+	await store.importState(state);
+	return true;
 }
 
 /**
@@ -105,13 +75,14 @@ class PeerConnection {
 	 * Bumped when a CRDT store changed on this device or on a trusted peer, i.e.
 	 * whenever an earlier comparison of the two may be stale.
 	 */
-	storeRevision = $state<Record<StoreKind, number>>({ ydoc: 0, scx: 0 });
+	storeRevision = $state<Record<StoreKind, number>>({ settings: 0, ydoc: 0, scx: 0 });
 
 	private initPromise: Promise<void> | null = null;
 	private storeChangedAction: MessageAction<StoreKind> | null = null;
-	private syncRequestAction: MessageAction<SyncRequestMsg> | null = null;
-	private syncResponseAction: MessageAction<SyncResponseMsg> | null = null;
-	private hashAction: RequestAction<string[], RemoteHashes> | null = null;
+	private settingsHashAction: RequestAction<null, string> | null = null;
+	private settingsStateAction: RequestAction<null, Uint8Array> | null = null;
+	private settingsSyncAction: RequestAction<Uint8Array, Uint8Array> | null = null;
+	private settingsUpdateAction: MessageAction<Uint8Array> | null = null;
 	private ydocHashAction: RequestAction<null, string> | null = null;
 	private ydocSyncAction: RequestAction<Uint8Array, Uint8Array> | null = null;
 	private ydocUpdateAction: MessageAction<Uint8Array> | null = null;
@@ -119,10 +90,6 @@ class PeerConnection {
 	private scxSyncAction: RequestAction<Uint8Array, Uint8Array> | null = null;
 	private scxUpdateAction: MessageAction<Uint8Array> | null = null;
 	private stopLiveSyncFns: (() => void)[] = [];
-	private pendingRequests = new Map<
-		string,
-		{ resolve: (d: RemoteData) => void; reject: (e: Error) => void }
-	>();
 
 	/** Loads identity/room/trusted-peers from storage. Safe to call from every
 	 *  page's `onMount` — only runs once for the lifetime of the app. */
@@ -149,28 +116,46 @@ class PeerConnection {
 		if (this.presence.isInRoom) return;
 		await this.presence.join();
 
-		this.syncRequestAction = this.presence.makeAction<SyncRequestMsg>('sync-request');
-		this.syncResponseAction = this.presence.makeAction<SyncResponseMsg>('sync-response');
-
-		// Respond to quick-sync requests from trusted peers.
-		this.syncRequestAction.onMessage(async ({ requestId, files }, { peerId: fromId }) => {
-			if (!this.presence.peersMap[fromId]?.isTrusted) return;
-			const data = await getLocalData(files);
-			this.syncResponseAction!.send({ requestId, ...data }, { target: fromId });
-		});
-
-		// Cheap hash-only counterpart — lets a peer's item statuses be shown
-		// as soon as it's selected, without transferring full content.
-		this.hashAction = this.presence.makeRequestAction<string[], RemoteHashes>(
-			'sync-hash',
-			async (files, { peerId: fromId }) => {
-				if (!this.presence.peersMap[fromId]?.isTrusted) {
-					return { settings: null };
-				}
-				return await getLocalHashes(files);
+		// Shared settings (CRDT store). As for the other stores, an empty result means
+		// "not available".
+		this.settingsHashAction = this.presence.makeRequestAction<null, string>(
+			'settings-hash',
+			async (_request, { peerId: fromId }) => {
+				if (!this.presence.peersMap[fromId]?.isTrusted) return '';
+				return (await getSettingsStore()).contentHash();
 			}
 		);
 
+		// The whole state, for the requester to look at before it merges anything.
+		this.settingsStateAction = this.presence.makeRequestAction<null, Uint8Array>(
+			'settings-state',
+			async (_request, { peerId: fromId }) => {
+				if (!this.presence.peersMap[fromId]?.isTrusted) return new Uint8Array(0);
+				return (await getSettingsStore()).exportState();
+			}
+		);
+
+		this.settingsSyncAction = this.presence.makeRequestAction<Uint8Array, Uint8Array>(
+			'settings-sync',
+			async (remoteState, { peerId: fromId }) => {
+				if (!this.presence.peersMap[fromId]?.isTrusted) return new Uint8Array(0);
+				const store = await getSettingsStore();
+				if (this.presence.isReadOnly(fromId)) return store.diffOnly(remoteState);
+				// The requester settles what differs before it sends its state.
+				if (await store.meeting([remoteState])) return new Uint8Array(0);
+				return store.mergeAndDiff(remoteState);
+			}
+		);
+
+		this.settingsUpdateAction = this.presence.makeAction<Uint8Array>('settings-update');
+		this.settingsUpdateAction.onMessage(async (state, { peerId: fromId }) => {
+			if (!this.presence.peersMap[fromId]?.isTrusted) return;
+			if (this.presence.isReadOnly(fromId)) return;
+			// What needs a question is left for a sync started by hand.
+			await mergePeerSettings(state).catch((e) =>
+				console.warn('[peer-sync] Settings from a peer were not merged:', e)
+			);
+		});
 		// Local Transactions (CRDT store). Payloads are binary Yjs updates; an
 		// empty result means "not available" (untrusted requester).
 		this.ydocHashAction = this.presence.makeRequestAction<null, string>(
@@ -235,18 +220,9 @@ class PeerConnection {
 		this.storeChangedAction = this.presence.makeAction<StoreKind>('store-changed');
 		this.storeChangedAction.onMessage((kind, { peerId: fromId }) => {
 			if (!this.presence.peersMap[fromId]?.isTrusted) return;
-			if (kind === 'ydoc' || kind === 'scx') this.storeRevision[kind]++;
+			if (kind in this.storeRevision) this.storeRevision[kind]++;
 		});
 		void this.startLiveSync();
-
-		// Resolve pending fetchRemoteData() promises.
-		this.syncResponseAction.onMessage(({ requestId, settings: s }) => {
-			const pending = this.pendingRequests.get(requestId);
-			if (pending) {
-				pending.resolve({ settings: s });
-				this.pendingRequests.delete(requestId);
-			}
-		});
 
 		this.protocol = new PeerProtocol(this.presence, new OpfsSource());
 	}
@@ -270,10 +246,20 @@ class PeerConnection {
 
 	/** Broadcasts local (non-remote) CRDT updates to online trusted peers while connected. */
 	private async startLiveSync(): Promise<void> {
-		const [xactStore, scxStore] = await Promise.all([getXactStore(), getScxStore()]);
+		const [settingsStore, xactStore, scxStore] = await Promise.all([
+			getSettingsStore(),
+			getXactStore(),
+			getScxStore()
+		]);
 		if (!this.ydocUpdateAction || !this.scxUpdateAction) return;
 		this.stopLiveSync();
 		this.stopLiveSyncFns = [
+			this.pushLocalUpdates(
+				settingsStore,
+				() => this.settingsUpdateAction,
+				() => settingsStore.exportState()
+			),
+			this.announceChanges(settingsStore, 'settings'),
 			this.pushLocalUpdates(xactStore, () => this.ydocUpdateAction),
 			// Listening on a store that isn't open yet is harmless: nothing is
 			// written to it until it exists.
@@ -310,20 +296,25 @@ class PeerConnection {
 		};
 	}
 
-	/** Sends `doc`'s local (non-remote) updates to every online trusted peer. Returns the unsubscribe function. */
+	/**
+	 * Sends `doc`'s local (non-remote) updates to every online trusted peer, or what `whole`
+	 * returns in their place. Returns the unsubscribe function.
+	 */
 	private pushLocalUpdates(
 		store: Pick<CrdtDocStore<unknown>, 'onUpdate'>,
-		action: () => MessageAction<Uint8Array> | null
+		action: () => MessageAction<Uint8Array> | null,
+		whole?: () => Promise<Uint8Array>
 	): () => void {
-		const handler = (update: Uint8Array, origin: unknown) => {
+		const handler = async (update: Uint8Array, origin: unknown) => {
 			// Local edits have no origin; remote merges and IndexedDB loads carry one.
 			if (origin !== null && origin !== undefined) return;
+			const payload = whole ? await whole() : update;
 			for (const peer of this.presence.activePeerList) {
 				if (!peer.isTrusted) continue;
-				void action()?.send(update, { target: peer.trysteroId });
+				void action()?.send(payload, { target: peer.trysteroId });
 			}
 		};
-		return store.onUpdate(handler);
+		return store.onUpdate((update, origin) => void handler(update, origin));
 	}
 
 	private stopLiveSync(): void {
@@ -339,16 +330,13 @@ class PeerConnection {
 		this.scxSyncAction = null;
 		this.storeChangedAction = null;
 		await this.presence.leave();
-		this.syncRequestAction = null;
-		this.syncResponseAction = null;
-		this.hashAction = null;
+		this.settingsHashAction = null;
+		this.settingsStateAction = null;
+		this.settingsSyncAction = null;
+		this.settingsUpdateAction = null;
 		this.ydocHashAction = null;
 		this.ydocSyncAction = null;
 		this.protocol = null;
-		for (const { reject } of this.pendingRequests.values()) {
-			reject(new Error('Disconnected'));
-		}
-		this.pendingRequests.clear();
 	}
 
 	/** Forces rediscovery by leaving and rejoining the same room. Trystero's
@@ -378,10 +366,48 @@ class PeerConnection {
 		if (wasConnected) await this.connect();
 	}
 
-	/** Requests content hashes (not content) for `files` from a trusted, currently-online peer — cheap way to show whether an item differs before fetching it via `fetchRemoteData`. */
-	fetchRemoteHashes(targetTrysteroId: string, files: string[]): Promise<RemoteHashes> {
-		if (!this.hashAction) return Promise.reject(new Error('Not connected'));
-		return this.hashAction.request(files, { target: targetTrysteroId, timeoutMs: HASH_TIMEOUT_MS });
+	/** Content hash of a peer's shared settings, or `null` if it gives none. */
+	async fetchRemoteSettingsHash(targetTrysteroId: string): Promise<string | null> {
+		if (!this.settingsHashAction) throw new Error('Not connected');
+		const hash = await this.settingsHashAction.request(null, {
+			target: targetTrysteroId,
+			timeoutMs: HASH_TIMEOUT_MS
+		});
+		return hash || null;
+	}
+
+	/** Content hash of this device's shared settings. */
+	async getLocalSettingsHash(): Promise<string> {
+		return (await getSettingsStore()).contentHash();
+	}
+
+	/**
+	 * Two-way merges the shared settings with a trusted, online peer. When the two were set up
+	 * separately and differ, nothing is merged: the user is asked, and the sync goes on once they
+	 * have chosen. `waiting` says that this happened. Idempotent, so safe to repeat.
+	 */
+	async syncSettings(targetTrysteroId: string): Promise<{ changed: boolean; waiting: boolean }> {
+		if (!this.settingsStateAction || !this.settingsSyncAction) throw new Error('Not connected');
+		const store = await getSettingsStore();
+		const request = { target: targetTrysteroId, timeoutMs: REQUEST_TIMEOUT_MS };
+		const theirs = await this.settingsStateAction.request(null, request);
+		if (theirs.length === 0) throw new Error(SETTINGS_REFUSED);
+		const meeting = await store.meeting([theirs]);
+		if (meeting) {
+			const name = this.presence.peersMap[targetTrysteroId]?.name;
+			askAboutSettings({
+				source: name || 'the other device',
+				meeting,
+				origin: REMOTE_ORIGIN,
+				resume: () => this.syncSettings(targetTrysteroId)
+			});
+			return { changed: false, waiting: true };
+		}
+		const before = await store.contentHash();
+		const diff = await this.settingsSyncAction.request(await store.exportState(), request);
+		if (diff.length === 0) throw new Error(SETTINGS_REFUSED);
+		await store.importState(diff);
+		return { changed: (await store.contentHash()) !== before, waiting: false };
 	}
 
 	/** Content hash of a peer's Local Transactions, or `null` if it has none to compare. */
@@ -458,22 +484,6 @@ class PeerConnection {
 			changed: (await store.contentHash()) !== before,
 			report: describeScxChanges(changes)
 		};
-	}
-
-	/** Requests `files` from a trusted, currently-online peer via the quick sync-request/response protocol. */
-	fetchRemoteData(targetTrysteroId: string, files: string[]): Promise<RemoteData> {
-		if (!this.syncRequestAction) return Promise.reject(new Error('Not connected'));
-		const { promise, resolve, reject } = Promise.withResolvers<RemoteData>();
-		const requestId = crypto.randomUUID();
-		this.pendingRequests.set(requestId, { resolve, reject });
-		this.syncRequestAction.send({ requestId, files }, { target: targetTrysteroId });
-		setTimeout(() => {
-			if (this.pendingRequests.has(requestId)) {
-				this.pendingRequests.delete(requestId);
-				reject(new Error('Request timed out after 30s'));
-			}
-		}, REQUEST_TIMEOUT_MS);
-		return promise;
 	}
 }
 

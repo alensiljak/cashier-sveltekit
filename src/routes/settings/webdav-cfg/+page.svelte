@@ -331,8 +331,8 @@
 						<span class="flex-1">
 							<span class="font-medium">Encrypt synced transactions</span>
 							<span class="block text-xs text-base-content/50">
-								The files of the working set and the scheduled transactions are encrypted with a
-								passphrase before they are uploaded. Shared settings are not.
+								The files of the shared settings, the working set and the scheduled transactions
+								are encrypted with a passphrase before they are uploaded.
 							</span>
 						</span>
 						<input

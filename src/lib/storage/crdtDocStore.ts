@@ -49,12 +49,9 @@ type UpdateHandler = (update: Uint8Array, origin: unknown) => void;
  */
 export type ReplaceReason = 'reset' | 'adopt' | 'destroy';
 
-/** The documents there are: the two transaction stores, which delta sync carries, and the settings. */
-export type StoreName = DocKind | 'settings';
-
 /** What adopting another device's reset would do to this device's records. */
 export interface AdoptInfo {
-	kind: StoreName;
+	kind: DocKind;
 	/** Records created here that the other device had not seen: they are kept. */
 	carried: number;
 	/** Records here that the other device had deleted before it reset: they are dropped, and so is any edit made to them here. */
@@ -186,7 +183,7 @@ export abstract class CrdtDocStore<R> {
 	private readonly adoptChecks = new Set<() => Promise<boolean>>();
 
 	/** Which document this is; scopes the automatic backup to this store's own file. */
-	protected abstract readonly kind: StoreName;
+	protected abstract readonly kind: DocKind;
 	protected readonly dbName: string;
 	private readonly recordsKey: string;
 
@@ -277,6 +274,7 @@ export abstract class CrdtDocStore<R> {
 	): Promise<RecordChange<R>[]> {
 		await this.ready();
 		return this.serial(async () => {
+			this.checkIncoming(update);
 			const local = readMeta(this._doc);
 			const remote = readUpdateMeta(update);
 			// The sender reset its document after ours: this device's document is from a retired generation.
@@ -502,10 +500,15 @@ export abstract class CrdtDocStore<R> {
 		for (const handler of this.replaceListeners) handler(reason);
 	}
 
+	/**
+	 * Throws when `update`, a saved state or changes from elsewhere, must not be merged. Nothing
+	 * is checked unless a store overrides it.
+	 */
+	protected checkIncoming(_update: Uint8Array): void {}
+
 	/** Sends this device's changes on, if the automatic upload is on. */
 	protected uploadChanges(): void {
-		// Only the transaction stores are uploaded by themselves; the others override this.
-		scheduleBackup(this.kind as DocKind);
+		scheduleBackup(this.kind);
 	}
 
 	/** Runs `task` after every earlier one has finished, so documents are never swapped under a merge. */

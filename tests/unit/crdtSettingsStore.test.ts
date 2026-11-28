@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import db from '#lib/data/db';
 import { Setting } from '#lib/data/model';
 import { destroySharedSettings } from '#lib/services/destroySettings';
-import { DeviceSettingKeys, deviceSettings, SettingKeys, settings } from '#lib/settings';
+import { DeviceSettingKeys, SettingKeys, settings } from '#lib/settings';
 import { CrdtSettingsStore } from '#lib/storage/crdtSettingsStore';
 import { convertTableSettings, setSettingsStore } from '#lib/storage/settingsStoreRegistry';
 
@@ -157,20 +157,14 @@ describe('another tab', () => {
 });
 
 describe('destroySharedSettings', () => {
-	it('empties the store and forgets what file sync last saw of the settings only', async () => {
+	it('empties the store, history included', async () => {
 		await settings.set(SettingKeys.currency, 'EUR');
-		await deviceSettings.set(DeviceSettingKeys.s3SyncBase, {
-			'settings.json': 'a',
-			'files/main.bean': 'b'
-		});
 
 		await destroySharedSettings();
 
 		expect(await keys()).toEqual([]);
 		expect(await store.hasHistory()).toBe(false);
-		expect(await deviceSettings.get(DeviceSettingKeys.s3SyncBase)).toEqual({
-			'files/main.bean': 'b'
-		});
+
 		expect(Y.decodeStateVector(await store.stateVector()).size).toBe(0);
 	});
 });

@@ -52,13 +52,7 @@ const s3: SyncChannel = {
 		const { fetchFileSyncStatus } = await import('#lib/services/s3FileCompare');
 		const cfg = await loadS3();
 		const [crdt, overview] = await Promise.all([pendingCrdtStores(cfg), fetchFileSyncStatus(cfg)]);
-		// Settings are a file too, so they count with the Beancount files.
-		const { settings, beancount } = overview;
-		const files: FileCounts = {
-			upload: settings.upload + beancount.upload,
-			download: settings.download + beancount.download,
-			conflict: settings.conflict + beancount.conflict
-		};
+		const files: FileCounts = { ...overview.beancount };
 		const pending: Pending = {
 			upload: crdt.upload || files.upload > 0,
 			download: crdt.download || files.download > 0,
@@ -121,16 +115,40 @@ const peer: SyncChannel = {
 		return null;
 	},
 	async check() {
-		const local = await peerConnection.getLocalYdocHash();
+		// Per synced document: its hash here, and how to ask a peer for its own.
+		const documents = await Promise.all(
+			(
+				[
+					[
+						() => peerConnection.getLocalSettingsHash(),
+						(id: string) => peerConnection.fetchRemoteSettingsHash(id)
+					],
+					[
+						() => peerConnection.getLocalYdocHash(),
+						(id: string) => peerConnection.fetchRemoteYdocHash(id)
+					],
+					[
+						() => peerConnection.getLocalScxHash(),
+						(id: string) => peerConnection.fetchRemoteScxHash(id)
+					]
+				] as const
+			).map(async ([local, remote]) => ({ local: await local(), remote }))
+		);
 		const peers: PeerDetail[] = await Promise.all(
 			trustedPeers().map(async (p) => {
-				const remote = await peerConnection.fetchRemoteYdocHash(p.trysteroId).catch(() => null);
+				// Null when it cannot be compared, e.g. the peer has no such store yet.
+				const same = await Promise.all(
+					documents.map(async ({ local, remote }) => {
+						const theirs = await remote(p.trysteroId).catch(() => null);
+						return theirs === null ? null : theirs === local;
+					})
+				);
 				const files = (await peerFileCounts(p).catch(() => null)) ?? undefined;
 				const filesDiffer = !!files && files.pull + files.conflict > 0;
 				// Unknown only when neither the records nor the files could be read.
-				let status: PeerDetail['status'] = 'differs';
-				if (!filesDiffer && remote === null) status = 'unknown';
-				else if (!filesDiffer && remote === local) status = 'same';
+				let status: PeerDetail['status'] = 'same';
+				if (filesDiffer || same.includes(false)) status = 'differs';
+				else if (same.every((s) => s === null)) status = 'unknown';
 				return {
 					id: p.trysteroId,
 					persistentId: p.persistentId,
@@ -146,10 +164,34 @@ const peer: SyncChannel = {
 	},
 	async sync() {
 		let merged = false;
+		const errors: string[] = [];
 		for (const p of trustedPeers()) {
-			merged = (await peerConnection.syncYdoc(p.trysteroId)) || merged;
+			// A problem with one document must not stop the others.
+			const attempt = async (run: () => Promise<void>) => {
+				try {
+					await run();
+				} catch (e) {
+					errors.push(describeError(e));
+				}
+			};
+			await attempt(async () => {
+				const { waiting } = await peerConnection.syncSettings(p.trysteroId);
+				if (waiting) {
+					errors.push(
+						'Shared settings: not synced until you choose between the values that differ'
+					);
+				}
+			});
+			await attempt(async () => {
+				merged = (await peerConnection.syncYdoc(p.trysteroId)) || merged;
+			});
+			await attempt(async () => {
+				// A peer that has not set them up yet gives no hash, and would refuse.
+				if ((await peerConnection.fetchRemoteScxHash(p.trysteroId)) === null) return;
+				await peerConnection.syncScx(p.trysteroId);
+			});
 		}
-		return { errors: [], merged };
+		return { errors, merged };
 	}
 };
 

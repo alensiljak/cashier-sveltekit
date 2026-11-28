@@ -1,15 +1,15 @@
 /**
- * Settings and Beancount files in the bucket: the sync of each file, `runSync` over all selected
- * items, and settling conflicts and confirmed deletions. The CRDT stores are in s3CrdtSync.ts.
+ * Beancount files in the bucket: the sync of each file, `runSync` over all selected items, and
+ * settling conflicts and confirmed deletions. The CRDT stores are in s3CrdtSync.ts.
  */
 import { CASHIER_DATA_DIR } from '#lib/constants';
-import { exportSettingsJson, importSettingsJson, isEmptySettingsJson } from '#lib/services/backup';
+
 import { normalizeEol } from '#lib/sync/SyncSource';
 import { collectExportableFiles } from '#lib/utils/opfsExport';
 import { deleteFile, saveBinaryFile } from '#lib/utils/opfslib';
 import { deleteObject, getObject, putObject } from './s3Client';
 import { decrypt, encrypt, sha256Hex } from './s3Crypto';
-import { syncCrdt } from './s3CrdtSync';
+import { isCrdtItem, syncCrdt } from './s3CrdtSync';
 import {
 	canonical,
 	dataKey,
@@ -17,7 +17,6 @@ import {
 	FILES_PREFIX,
 	persist,
 	recordLastSync,
-	SETTINGS_PATH,
 	TEXT,
 	type S3Session,
 	type SyncItem,
@@ -32,7 +31,7 @@ import {
 	TOMBSTONE,
 	type SyncDirection
 } from './s3SyncPlan';
-// --- shared files (settings, Beancount files) ---
+// --- shared files (Beancount files) ---
 
 export interface SharedFile {
 	item: SyncItem;
@@ -40,10 +39,8 @@ export interface SharedFile {
 	read(): Promise<Uint8Array<ArrayBuffer> | null>;
 	/** Returns the bytes actually stored, which may be a canonicalized form of `bytes`. */
 	write(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array>;
-	/** Throws when this content must not be uploaded. */
-	checkUpload?(bytes: Uint8Array): void;
-	/** Deletes the local file. Absent for files that are never deleted (settings). */
-	remove?(): Promise<void>;
+	/** Deletes the local file. */
+	remove(): Promise<void>;
 }
 
 export type LocalFiles = Map<string, FileSystemFileHandle>;
@@ -56,21 +53,6 @@ export async function listLocalFiles(): Promise<LocalFiles> {
 	}
 	return map;
 }
-
-export const settingsFile = (): SharedFile => ({
-	item: 'settings',
-	path: SETTINGS_PATH,
-	read: async () => TEXT.encode(await exportSettingsJson()),
-	checkUpload: (bytes) => {
-		if (isEmptySettingsJson(new TextDecoder().decode(bytes))) {
-			throw new Error('The settings list is empty, so it is not uploaded');
-		}
-	},
-	write: async (bytes) => {
-		await importSettingsJson(new TextDecoder().decode(bytes));
-		return bytes;
-	}
-});
 
 export function beancountFile(path: string, local: LocalFiles): SharedFile {
 	const opfsPath = path.slice(FILES_PREFIX.length);
@@ -98,14 +80,12 @@ async function deleteShared(s: S3Session, file: SharedFile): Promise<void> {
 
 /** Deletes the local file and forgets its last-synced hash. */
 async function removeLocal(s: S3Session, file: SharedFile): Promise<void> {
-	if (!file.remove) throw new Error('This file is never deleted');
 	await file.remove();
 	delete s.bases[file.path];
 	s.basesDirty = true;
 }
 
 async function putShared(s: S3Session, file: SharedFile, bytes: Uint8Array<ArrayBuffer>) {
-	file.checkUpload?.(bytes);
 	await putObject(s.cfg, dataKey(file.path), await encrypt(s.key, bytes));
 	const hash = await sha256Hex(bytes);
 	s.own.files[file.path] = nextEntry(s.manifests, file.path, hash);
@@ -256,13 +236,7 @@ export async function runSync(
 	};
 
 	for (const item of items) {
-		if (item === 'xacts' || item === 'scheduled') {
-			add(...(await syncCrdt(s, direction, item)));
-		}
-	}
-
-	if (items.includes('settings')) {
-		add(await syncShared(s, direction, settingsFile()));
+		if (isCrdtItem(item)) add(...(await syncCrdt(s, direction, item)));
 	}
 
 	if (items.includes('beancount')) {
@@ -286,7 +260,7 @@ export async function runSync(
 	}
 
 	await persist(s);
-	if (!lines.some((l) => l.outcome === 'error')) await recordLastSync();
+	if (!lines.some((l) => l.outcome === 'error' || l.held)) await recordLastSync();
 	return lines;
 }
 
@@ -343,9 +317,7 @@ export async function applyMerge(path: string, content: string): Promise<SyncLin
 }
 
 async function sharedFileFor(line: SyncLine): Promise<SharedFile> {
-	return line.item === 'settings'
-		? settingsFile()
-		: beancountFile(line.path, await listLocalFiles());
+	return beancountFile(line.path, await listLocalFiles());
 }
 
 /** Applies a `pending-delete` line the user has confirmed. */

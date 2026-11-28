@@ -25,7 +25,7 @@ export function fileNameOf(key: string): string | null {
 
 /** The protocol key for a file in the folder, or null for any other file. */
 export function keyOfFile(name: string): string | null {
-	const m = /^cashier-(xacts|scx)-(.+)$/.exec(name);
+	const m = /^cashier-(xacts|scx|settings)-(.+)$/.exec(name);
 	if (m) return `crdt/${m[1]}/${m[2]}`;
 	const device = /^cashier-device-([^/]+\.json)$/.exec(name);
 	if (device) return `devices/${device[1]}`;

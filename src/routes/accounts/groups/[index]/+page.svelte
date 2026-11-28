@@ -8,6 +8,7 @@
 	import { selectionMetadata } from '#lib/data/mainStore';
 	import { SelectionType } from '#lib/enums';
 	import { SelectionModeMetadata, SettingKeys, settings, type AccountGroup } from '#lib/settings';
+	import { getAccountGroups } from '#lib/services/accountGroups';
 	import { renameCollapsedGroup, setGroupCollapsed } from '#lib/services/collapsedGroups';
 	import Notifier from '#lib/utils/notifier';
 	import DragReorderList from '#lib/components/DragReorderList.svelte';
@@ -38,7 +39,7 @@
 	});
 
 	async function loadData() {
-		groups = (await settings.get<AccountGroup[]>(SettingKeys.accountGroups)) ?? [];
+		groups = await getAccountGroups();
 		const group = groups[groupIndex];
 		if (group) {
 			groupTitle = group.title;
@@ -54,7 +55,7 @@
 		const name = $selectionMetadata.selectedId as string;
 		selectionMetadata.set(undefined);
 
-		const currentGroups = (await settings.get<AccountGroup[]>(SettingKeys.accountGroups)) ?? [];
+		const currentGroups = await getAccountGroups();
 		const currentGroup = currentGroups[groupIndex];
 		if (!currentGroup) return;
 
@@ -78,7 +79,7 @@
 
 	async function onDeleteGroupConfirmed() {
 		isDeleteGroupConfirmationOpen = false;
-		const currentGroups = (await settings.get<AccountGroup[]>(SettingKeys.accountGroups)) ?? [];
+		const currentGroups = await getAccountGroups();
 		const [deleted] = currentGroups.splice(groupIndex, 1);
 		settings.set(SettingKeys.accountGroups, currentGroups);
 		if (deleted) await setGroupCollapsed(deleted.title, false);
@@ -118,7 +119,7 @@
 			closeRenameModal();
 			return;
 		}
-		const currentGroups = (await settings.get<AccountGroup[]>(SettingKeys.accountGroups)) ?? [];
+		const currentGroups = await getAccountGroups();
 		if (currentGroups[groupIndex]) {
 			const previous = currentGroups[groupIndex].title;
 			currentGroups[groupIndex].title = trimmed;
@@ -131,7 +132,7 @@
 	}
 
 	async function onSave() {
-		const currentGroups = (await settings.get<AccountGroup[]>(SettingKeys.accountGroups)) ?? [];
+		const currentGroups = await getAccountGroups();
 		if (currentGroups[groupIndex]) {
 			currentGroups[groupIndex].accounts = accounts;
 			currentGroups[groupIndex].color = groupColor || undefined;

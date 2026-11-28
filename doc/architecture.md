@@ -138,10 +138,13 @@ safely. Transaction origins keep updates from echoing: `remote` (from a peer,
   `doc/completed-projects/2026-10-16_delta-sync.md`.
 - **WebDAV sync** (`services/webdavAutoBackupService.ts`, which is the automatic upload, and `webdavDelta.ts`)
   uploads after each write, debounced, using delta sync.
-- **Shared settings in sync** (`services/backup/sharedSettings.ts`): S3, WebDAV
-  and Peer Sync send, show and import settings only through it, so secrets stay
-  on the device. What a backup does with each setting is declared in
-  `services/backup/rules.ts`.
+- **Shared settings in sync** (`storage/crdtSettingsStore.ts`): a CRDT document
+  like the transaction stores, synced by delta sync and Peer Sync. It takes no
+  device setting, so no secret gets into it, and refuses incoming changes that
+  would empty it or leave an invalid entry. It is never reset. Documents made
+  separately are not merged before the user has chosen between the values that
+  differ (`sync/settingsQuestion.ts`). What a backup does with each setting is
+  declared in `services/backup/rules.ts`.
 - **Backup file** (`services/backup/`,
   `restoredDevice.ts`) is versioned, gzipped JSON in four groups: shared settings,
   transactions (working set and scheduled transactions, both as Yjs state), this

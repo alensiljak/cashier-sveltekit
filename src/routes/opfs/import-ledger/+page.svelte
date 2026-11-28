@@ -478,7 +478,7 @@
 				class="input input-bordered font-mono w-full"
 				placeholder="*.bean, *.toml"
 				bind:value={fileSpec}
-				onblur={async () => {
+				onchange={async () => {
 					await settings.set(SettingKeys.importBookFileSpec, fileSpec);
 				}}
 			/>

@@ -3,7 +3,7 @@
  * which actions are possible, the badge, the description. Pure, so it can be tested without
  * a bucket. The comparison itself comes from s3FileCompare.ts and s3CrdtSync.ts.
  */
-import type { CrdtSyncStatus } from './s3CrdtSync';
+import type { CrdtItem, CrdtSyncStatus } from './s3CrdtSync';
 import type { FileSyncOverview } from './s3FileCompare';
 import type { RemoteItemStatus, RemoteOverview } from './s3Status';
 import type { SyncLine } from './s3Session';
@@ -11,13 +11,12 @@ import type { SyncLine } from './s3Session';
 /** The result of comparing this device with the bucket; null while unknown (or no passphrase). */
 export interface CompareStatus {
 	fileStatus: FileSyncOverview | null;
-	crdtStatus: Record<'scheduled' | 'xacts', CrdtSyncStatus> | null;
+	crdtStatus: Record<CrdtItem, CrdtSyncStatus> | null;
 }
 
 export type ItemKey = keyof RemoteOverview;
 
-const isFileItem = (key: ItemKey): key is 'settings' | 'beancount' =>
-	key === 'settings' || key === 'beancount';
+const isFileItem = (key: ItemKey): key is 'beancount' => key === 'beancount';
 
 /** True when the bucket holds newer data for this item that an upload could overwrite. */
 export function hasNewerRemote(status: CompareStatus, key: ItemKey): boolean {
@@ -92,6 +91,7 @@ export function badgeFor(status: CompareStatus, key: ItemKey): Badge | null {
 	// CRDT stores: compared by their Yjs state, so each item is judged on its own.
 	const s = status.crdtStatus?.[key];
 	if (!s) return null;
+	if (s.held) return { text: 'Waiting for you', cls: 'badge-warning', kinds: ['conflict'] };
 	if (s.upload && s.download)
 		return { text: 'Upload / Download', cls: 'badge-warning', kinds: ['up', 'down'] };
 	if (s.upload) return { text: 'Upload needed', cls: 'badge-warning', kinds: ['up'] };
@@ -122,6 +122,7 @@ export function touchesLedger(done: SyncLine[]): boolean {
 /** True when a run ended with nothing left for the user to decide or fix. */
 export function isCleanRun(lines: SyncLine[]): boolean {
 	return !lines.some(
-		(l) => l.outcome === 'conflict' || l.outcome === 'error' || l.outcome === 'pending-delete'
+		(l) =>
+			l.held || l.outcome === 'conflict' || l.outcome === 'error' || l.outcome === 'pending-delete'
 	);
 }

@@ -14,30 +14,28 @@ Three items can be synced independently:
 
 Check the ones you want, or use **Select all**. Each item shows the last-modified time on the remote, refreshed automatically or via the refresh icon.
 
-For the working set and the scheduled transactions, only the changes since the last upload are sent, as small numbered files of this device, so devices never overwrite each other and little data is transferred.
+All three are merged: only the changes since the last upload are sent, as small numbered files of this device, so devices never overwrite each other and little data is transferred. A `settings.json` file left in the folder by an older version is not used.
+
+The first time shared settings that were set up separately meet, Cashier asks about those that differ. See [Sync](/help/sync).
 
 Tap the arrow next to **Working set** to list the devices that have uploaded to the folder. What trusted devices uploaded is merged into yours on **Download**. Tap **Trust** on an unknown device to add it, or open **Manage trusted devices** to mark a device read-only or remove its trust. The trash icon deletes a device's files from the folder; if the device is trusted, its changes are merged here and kept for the other devices first.
 
 The uploaded changes pile up in the folder. **Compact now** (next to the refresh link) folds them into one snapshot and deletes the files every device has already applied. This also happens automatically after enough uploads. A device that was away for a long time simply takes the snapshot.
 
-**Upload changes automatically**, in **WebDAV Config**, uploads the working set and the scheduled transactions as you change them. It does not download.
+**Upload changes automatically**, in **WebDAV Config**, uploads the shared settings, the working set and the scheduled transactions as you change them. It does not download.
 
 ## Encryption
 
-**Settings and credentials:** the shared settings hold no passwords or keys. The WebDAV connection is not part of them, so taking settings from elsewhere never changes it. A connection in a copy that an older version uploaded is ignored. An empty settings list is not uploaded, and a list that is empty or damaged is not applied: your settings stay as they are, and an error is shown.
+**Settings and credentials:** the shared settings hold no passwords or keys. The WebDAV connection is not part of them, so taking settings from elsewhere never changes it.
 
-In **WebDAV Config** you can switch on **Encrypt synced transactions**. The files of the working set and the scheduled transactions are then encrypted with a passphrase before they leave the device (the shared settings are not). Use the same passphrase on every device; it is kept on the device only.
+In **WebDAV Config** you can switch on **Encrypt synced transactions**. The files of the shared settings, the working set and the scheduled transactions are then encrypted with a passphrase before they leave the device. Use the same passphrase on every device; it is kept on the device only.
 
 If the folder already holds files when you switch encryption on, or is encrypted when you switch it off, Cashier offers to convert every file in the folder. Do this on one device while the others are not syncing; afterwards set the same on the others. A device whose setting does not match the folder refuses to sync and says so. Starting a conversion again after an interruption is safe.
 
 ## Actions
 
-- **Upload** — sends the checked items to the WebDAV folder. The shared settings replace the copy there.
-- **Download** — gets the checked items from the WebDAV folder. The shared settings replace the ones on this device, so a confirmation is asked first. The working set and the scheduled transactions are merged instead. After the working set, a **Reload Ledger** button appears.
-- **Diff** — shows a line-by-line comparison between the shared settings here and in the folder.
-- **Preview Local** / **Preview Remote** — shows the shared settings on either side, without changing anything.
-
-The working set and the scheduled transactions are merged rather than compared, so Diff and Preview don't include them.
+- **Upload** — sends the changes of the checked items to the WebDAV folder.
+- **Download** — merges what trusted devices uploaded for the checked items into this device. After the working set, a **Reload Ledger** button appears.
 
 ## Setting up a WebDAV server
 

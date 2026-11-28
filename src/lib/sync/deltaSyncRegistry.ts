@@ -5,10 +5,11 @@
  */
 import db from '#lib/data/db';
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
-import { setAdoptConfirm } from '#lib/storage/crdtDocStore';
+import { BUCKET_ORIGIN, setAdoptConfirm } from '#lib/storage/crdtDocStore';
 import { validateRecord as validateXact } from '#lib/storage/crdtXactRecord';
 import { validateRecord as validateScx } from '#lib/storage/crdtScxRecord';
-import { DeltaSync, type DeltaDoc } from './deltaSync';
+import { DeltaSync, type DeltaDoc, type Hold } from './deltaSync';
+import { askAboutSettings } from './settingsQuestion';
 import { deviceSettingsStateStorage, markStoreDestroyed } from './deltaStateStorage';
 import { noteBucketActivity } from './lastSeen';
 import type { RemoteObjectInfo, RemoteStore } from './remoteStore';
@@ -40,6 +41,7 @@ export async function loadIgnoreReasons(): Promise<(deviceId: string | null) => 
 setAdoptConfirm(({ kind, carried, dropped }) => {
 	// No window (a worker, a test): nobody to ask.
 	if (typeof window === 'undefined' || typeof window.confirm !== 'function') return true;
+	// The settings are never reset, so they do not come up here.
 	const what = kind === 'xacts' ? 'working set' : 'scheduled transactions';
 	return window.confirm(
 		`Another device reset the ${what}.\n\n` +
@@ -87,6 +89,12 @@ export async function loadTrusted(): Promise<(deviceId: string) => boolean> {
 export const s3RemoteId = (cfg: { endpoint: string; bucket: string; prefix: string }) =>
 	`${cfg.endpoint}|${cfg.bucket}|${cfg.prefix}`;
 
+/** What to tell about a document that is not synced for now (see `Hold`). */
+export const heldMessage = (hold: Hold): string =>
+	hold.reason === 'choice'
+		? 'Shared settings: not synced until you choose between the values that differ'
+		: 'Shared settings: not synced, as what the storage holds cannot be compared with them. Trust the devices that uploaded it.';
+
 /** Names the WebDAV folder in the saved sync progress. `url` as configured. */
 export const webDavRemoteId = (url: string) => `webdav|${url.endsWith('/') ? url : url + '/'}`;
 
@@ -132,7 +140,13 @@ export async function getDeltaSync(target: DeltaSyncTarget): Promise<DeltaSync> 
 				storage: deviceSettingsStateStorage(kind, remoteId),
 				ignore,
 				removals: () => loadRemovals(deviceId),
-				validate: kind === 'xacts' ? validateXact : validateScx,
+				// The settings store refuses what is invalid before it merges it.
+				validate: kind === 'xacts' ? validateXact : kind === 'scx' ? validateScx : undefined,
+				onHeld: (hold) => {
+					if (hold.reason !== 'choice') return;
+					const source = remoteId.startsWith('webdav|') ? 'the WebDAV folder' : 'the S3 bucket';
+					askAboutSettings({ source, meeting: hold.meeting, origin: BUCKET_ORIGIN });
+				},
 				// Whatever a sync lists also tells when the devices last wrote to the bucket.
 				onListed: (objects) => void noteBucketActivity(objects).catch(() => undefined)
 			})

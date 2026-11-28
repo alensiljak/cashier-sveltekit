@@ -328,11 +328,6 @@ async function restoreSharedSettings(restored: StoredSetting[]) {
 	await loadDisplaySettings();
 }
 
-/** Replaces the shared settings with `list`, as a sync of the settings file does. */
-export async function replaceSettings(list: StoredSetting[]) {
-	await (await getSettingsStore()).replaceAll(list);
-	await loadDisplaySettings();
-}
 /**
  * With `mayReplace`, a backup made on another device records that one as the device this one
  * replaces, and returns its ID.

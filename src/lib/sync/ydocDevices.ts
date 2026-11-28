@@ -8,8 +8,8 @@ import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import { deviceIdFromPublicKey, fingerprintOfKey, getDeviceKey } from '#lib/sync/deviceKey';
 import { matchLegacy, replaceTrustedRecord } from '#lib/sync/identityMigration';
 
-/** The documents synced between devices. */
-export type DocKind = 'xacts' | 'scx';
+/** The documents synced between devices (see also `DOC_KINDS` in deltaSync.ts). */
+export type DocKind = 'xacts' | 'scx' | 'settings';
 
 /**
  * This device's persistent ID (shared with peer sync, S3 and WebDAV). A new device derives it from

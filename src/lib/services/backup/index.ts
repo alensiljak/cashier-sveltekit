@@ -28,12 +28,7 @@ export type {
 	StoreSection
 } from './apply';
 export { ALL_SECTIONS, type BackupSection } from './model';
-export {
-	exportSettingsJson,
-	importSettingsJson,
-	isEmptySettingsJson,
-	readableSettingsJson
-} from './sharedSettings';
+
 export {
 	BACKUP_VERSION,
 	compressBackup,

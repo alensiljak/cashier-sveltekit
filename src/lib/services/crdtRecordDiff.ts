@@ -1,6 +1,6 @@
 /**
- * Display helpers for the records of the CRDT stores (transactions, scheduled transactions),
- * used to show what a sync would change.
+ * Display helpers for the records of the CRDT stores (shared settings, transactions, scheduled
+ * transactions), used to show what a sync would change.
  */
 import type { CrdtRecord } from './s3CrdtSync';
 
@@ -38,12 +38,16 @@ export function fieldDiffs(before?: CrdtRecord, after?: CrdtRecord): FieldDiff[]
 		.map((field) => ({ field, before: b.get(field), after: a.get(field) }));
 }
 
-/** One line naming a record: date, payee and note of a transaction, or a scheduled one's next date. */
+/**
+ * One line naming a record: a setting's key, date, payee and note of a transaction, or a
+ * scheduled one's next date.
+ */
 export function describeRecord(record?: CrdtRecord): string {
 	if (!record) return '';
 	const r = record as unknown as Record<string, unknown> & {
 		transaction?: { payee?: string; note?: string };
 	};
+	if (typeof r.key === 'string') return r.key;
 	if ('nextDate' in r) {
 		const t = r.transaction;
 		return [r.nextDate, t?.payee, t?.note, r.period && `(${r.period})`].filter(Boolean).join(' ');

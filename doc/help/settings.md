@@ -51,7 +51,7 @@ What you can get back:
 
 A mistake that was already synced comes back with the next sync, because it is part of the shared history.
 
-**Shared settings:** the choice of the book file is one of them, so the ledger is not loaded until you choose it again, or restore or download the settings. Restore them from a [Backup](/help/backup), or download the copy you uploaded on the S3 or WebDAV page. S3 may show the settings as differing: keep the copy in the bucket. With Peer Sync, pull them from another device.
+**Shared settings:** the choice of the book file is one of them, so the ledger is not loaded until you choose it again, or restore or download the settings. Download them again from S3 or WebDAV, merge them from another device with Peer Sync, or restore them from a [Backup](/help/backup). If you restore a backup before you sync again, the next sync asks which values to keep where they differ (see [Sync](/help/sync)).
 
 **Scheduled transactions in older backup files:** these files (backup format 1 or 2, shown when you choose the file) hold them as a list, without their history. After restoring such a list, a sync can bring back deleted entries, or let old versions replace newer edits, also on other devices. If sync has your current data, don't restore them from such a file; sync instead. Newer backup files keep the history and do not have this problem.
 

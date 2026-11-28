@@ -1,5 +1,5 @@
 /**
- * The CRDT stores (transactions, scheduled transactions) in the bucket: delta sync, status,
+ * The CRDT stores (shared settings, transactions, scheduled transactions) in the bucket: delta sync, status,
  * dry-run previews, diagnostics, compaction and forgetting a device. Merged on download, so
  * they never conflict. See sync/deltaSync.ts.
  */
@@ -10,21 +10,26 @@ import {
 	DeltaSync,
 	type CompactResult,
 	type DeltaGap,
+	type Hold,
 	deltaKey,
 	deviceDeltaPrefix,
 	deviceOfKey,
+	isDocKind,
 	kindPrefix,
 	vectorOf
 } from '#lib/sync/deltaSync';
 import {
 	afterSync,
 	getDeltaSync,
+	heldMessage,
 	loadIgnoreReasons,
 	loadTrusted,
 	s3RemoteId
 } from '#lib/sync/deltaSyncRegistry';
 import { getXactStore } from '#lib/storage/xactStoreRegistry';
 import { getScxStore } from '#lib/storage/scxStoreRegistry';
+import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
+import type { StoredSetting } from '#lib/services/backup/model';
 import { hasRetiredOps, readUpdateMeta, type RecordChange } from '#lib/storage/crdtDocStore';
 import type { XactRecord } from '#lib/storage/crdtXactRecord';
 import type { ScxRecord } from '#lib/storage/crdtScxRecord';
@@ -43,7 +48,13 @@ import {
 	type SyncLine
 } from './s3Session';
 import type { SyncDirection } from './s3SyncPlan';
-// --- CRDT stores (transactions, scheduled transactions) ---
+// --- CRDT stores (shared settings, transactions, scheduled transactions) ---
+
+/** The CRDT stores, as the S3 pages name them, in the order they are synced. */
+export const CRDT_ITEMS = ['settings', 'xacts', 'scheduled'] as const;
+export type CrdtItem = (typeof CRDT_ITEMS)[number];
+export const isCrdtItem = (item: unknown): item is CrdtItem =>
+	(CRDT_ITEMS as readonly unknown[]).includes(item);
 
 /**
  * The device that wrote a CRDT object (`crdt/<kind>/<deviceId>.<seq>.upd`, or the legacy
@@ -51,21 +62,21 @@ import type { SyncDirection } from './s3SyncPlan';
  */
 export const deviceIdOfKey = (objectKey: string): string | null => {
 	const kind = /^crdt\/([^/]+)\//.exec(objectKey)?.[1];
-	return kind === 'xacts' || kind === 'scx' ? deviceOfKey(kind, objectKey) : null;
+	return isDocKind(kind) ? deviceOfKey(kind, objectKey) : null;
 };
 
-const kindOf = (item: 'xacts' | 'scheduled'): DocKind => (item === 'xacts' ? 'xacts' : 'scx');
+const kindOf = (item: CrdtItem): DocKind => (item === 'scheduled' ? 'scx' : item);
 
 type CrdtSession = Pick<S3Session, 'cfg' | 'key' | 'deviceId'>;
 
-const storeOf = (item: 'xacts' | 'scheduled') =>
-	item === 'xacts' ? getXactStore() : getScxStore();
+const storeOf = (item: CrdtItem) =>
+	item === 'settings' ? getSettingsStore() : item === 'xacts' ? getXactStore() : getScxStore();
 
 /**
  * The delta sync of a store for this bucket, attached to the store's changes so that what is
  * edited meanwhile is captured for upload.
  */
-async function deltaSyncFor(s: CrdtSession, item: 'xacts' | 'scheduled'): Promise<DeltaSync> {
+async function deltaSyncFor(s: CrdtSession, item: CrdtItem): Promise<DeltaSync> {
 	const { ctx, directory } = await loadBucketSigning();
 	const remote = new S3RemoteStore(s.cfg, s.key, ctx);
 	directory.bind(remote);
@@ -83,7 +94,7 @@ async function deltaSyncFor(s: CrdtSession, item: 'xacts' | 'scheduled'): Promis
 export async function syncCrdt(
 	s: CrdtSession,
 	direction: SyncDirection,
-	item: 'xacts' | 'scheduled'
+	item: CrdtItem
 ): Promise<SyncLine[]> {
 	const kind = kindOf(item);
 	const prefix = kindPrefix(kind);
@@ -97,7 +108,8 @@ export async function syncCrdt(
 				return [{ item, path: prefix, outcome: 'skipped', message: 'Not set up on this device' }];
 			}
 			const sync = await deltaSyncFor(s, item);
-			const { seq } = await sync.upload();
+			const { seq, held } = await sync.upload();
+			if (held) return [heldLine(item, held)];
 			await afterSync(sync, { compact: true });
 			return [
 				seq === null
@@ -108,6 +120,7 @@ export async function syncCrdt(
 
 		const sync = await deltaSyncFor(s, item);
 		const r = await sync.download();
+		if (r.held) return [heldLine(item, r.held)];
 		await afterSync(sync, { compact: false });
 		if (r.declined) {
 			return [
@@ -168,20 +181,31 @@ export async function syncCrdt(
 	return lines;
 }
 
+/** The line for a store that is not synced with the bucket for now. */
+const heldLine = (item: CrdtItem, held: Hold): SyncLine => ({
+	item,
+	path: kindPrefix(kindOf(item)),
+	outcome: 'skipped',
+	message: heldMessage(held),
+	held: true
+});
+
 /**
- * Uploads this device's CRDT state (transactions, scheduled transactions) for the automatic
- * backup. Needs only the key, not the manifests, and never conflicts: each device owns its file.
- * Resolves to the lines that failed (empty on success).
+ * Uploads this device's CRDT state (shared settings, transactions, scheduled transactions) for
+ * the automatic backup. Needs only the key, not the manifests, and never conflicts: each device
+ * owns its file. Resolves to the lines of what was not uploaded, failed or held (empty on
+ * success).
  */
 export async function backupCrdtStores(
 	cfg: S3Config,
-	kinds: DocKind[] = ['xacts', 'scx']
+	kinds: DocKind[] = ['settings', 'xacts', 'scx']
 ): Promise<SyncLine[]> {
 	const session = await crdtSession(cfg);
 	const lines: SyncLine[] = [];
-	if (kinds.includes('xacts')) lines.push(...(await syncCrdt(session, 'upload', 'xacts')));
-	if (kinds.includes('scx')) lines.push(...(await syncCrdt(session, 'upload', 'scheduled')));
-	return lines.filter((l) => l.outcome === 'error');
+	for (const item of CRDT_ITEMS) {
+		if (kinds.includes(kindOf(item))) lines.push(...(await syncCrdt(session, 'upload', item)));
+	}
+	return lines.filter((l) => l.outcome === 'error' || l.held);
 }
 
 /**
@@ -195,12 +219,12 @@ export async function backupCrdtStores(
  * make here. What changes no record is applied on the spot (see `DeltaSync.review`), so this
  * can write bookkeeping state, never data.
  */
-async function crdtStatus(s: CrdtSession, item: 'xacts' | 'scheduled'): Promise<CrdtSyncStatus> {
+async function crdtStatus(s: CrdtSession, item: CrdtItem): Promise<CrdtSyncStatus> {
 	if (item === 'scheduled' && !(await (await storeOf(item)).isInitialized())) {
 		return { upload: false, download: false, gaps: [] };
 	}
-	const { upload, download, gaps } = await (await deltaSyncFor(s, item)).review();
-	return { upload, download, gaps };
+	const { upload, download, gaps, held } = await (await deltaSyncFor(s, item)).review();
+	return { upload, download, gaps, held: !!held };
 }
 
 export interface CrdtSyncStatus {
@@ -208,20 +232,23 @@ export interface CrdtSyncStatus {
 	download: boolean;
 	/** Devices whose next delta is missing from the bucket, so what follows cannot be applied. */
 	gaps: DeltaGap[];
+	/** Not synced with the bucket for now (see `Hold` in sync/deltaSync.ts). */
+	held?: boolean;
 }
 
 /** Compares the CRDT stores with the bucket, per item. Needs the passphrase: it reads the new objects. */
 export async function fetchCrdtSyncStatus(
 	cfg: S3Config
-): Promise<Record<'scheduled' | 'xacts', CrdtSyncStatus>> {
+): Promise<Record<CrdtItem, CrdtSyncStatus>> {
 	const s = await crdtSession(cfg);
 	return {
+		settings: await crdtStatus(s, 'settings'),
 		scheduled: await crdtStatus(s, 'scheduled'),
 		xacts: await crdtStatus(s, 'xacts')
 	};
 }
 
-export type CrdtRecord = XactRecord | ScxRecord;
+export type CrdtRecord = XactRecord | ScxRecord | StoredSetting;
 
 export interface CrdtDownloadPreview {
 	deviceId: string | null;
@@ -248,7 +275,7 @@ export interface CrdtChangePreview {
  */
 export async function previewCrdtChanges(
 	cfg: S3Config,
-	item: 'xacts' | 'scheduled'
+	item: CrdtItem
 ): Promise<CrdtChangePreview> {
 	const s = await crdtSession(cfg);
 	const store = await storeOf(item);
@@ -313,10 +340,7 @@ export interface CrdtDiagnostics {
 }
 
 /** Explains the "download" / "upload" verdict of the state-vector check, file by file. */
-export async function diagnoseCrdt(
-	cfg: S3Config,
-	item: 'xacts' | 'scheduled'
-): Promise<CrdtDiagnostics> {
+export async function diagnoseCrdt(cfg: S3Config, item: CrdtItem): Promise<CrdtDiagnostics> {
 	const s = await crdtSession(cfg);
 	const store = await storeOf(item);
 	const sync = await deltaSyncFor(s, item);
@@ -386,8 +410,9 @@ export async function pendingCrdtStores(
 	cfg: S3Config
 ): Promise<{ upload: boolean; download: boolean }> {
 	const s = await crdtSession(cfg);
-	const [x, sc] = [await crdtStatus(s, 'xacts'), await crdtStatus(s, 'scheduled')];
-	return { upload: x.upload || sc.upload, download: x.download || sc.download };
+	const all: CrdtSyncStatus[] = [];
+	for (const item of CRDT_ITEMS) all.push(await crdtStatus(s, item));
+	return { upload: all.some((a) => a.upload), download: all.some((a) => a.download) };
 }
 /**
  * Full sync of the CRDT stores: merges the other devices' state, then uploads this device's.
@@ -397,15 +422,16 @@ export async function syncCrdtStores(
 	cfg: S3Config
 ): Promise<{ errors: SyncLine[]; merged: boolean }> {
 	const s = await crdtSession(cfg);
-	const down = [
-		...(await syncCrdt(s, 'download', 'xacts')),
-		...(await syncCrdt(s, 'download', 'scheduled'))
-	];
-	const up = [
-		...(await syncCrdt(s, 'upload', 'xacts')),
-		...(await syncCrdt(s, 'upload', 'scheduled'))
-	];
-	const errors = [...down, ...up].filter((l) => l.outcome === 'error');
+	const down: SyncLine[] = [];
+	for (const item of CRDT_ITEMS) down.push(...(await syncCrdt(s, 'download', item)));
+	const up: SyncLine[] = [];
+	// What is held for the download is held for the upload too: it is reported once.
+	for (const item of CRDT_ITEMS) {
+		if (!down.some((l) => l.item === item && l.held)) {
+			up.push(...(await syncCrdt(s, 'upload', item)));
+		}
+	}
+	const errors = [...down, ...up].filter((l) => l.outcome === 'error' || l.held);
 	if (!errors.length) await recordLastSync();
 	return {
 		errors,
@@ -424,7 +450,7 @@ export async function compactBucketNow(
 	const s = await crdtSession(cfg);
 	const isActive = await loadTrusted();
 	const results: Partial<Record<DocKind, CompactResult | null>> = {};
-	for (const item of ['xacts', 'scheduled'] as const) {
+	for (const item of CRDT_ITEMS) {
 		if (item === 'scheduled' && !(await (await storeOf(item)).isInitialized())) continue;
 		results[kindOf(item)] = await (
 			await deltaSyncFor(s, item)
@@ -448,7 +474,7 @@ export async function forgetBucketDevice(
 ): Promise<{ deleted: number }> {
 	const s = await crdtSession(cfg);
 	let deleted = 0;
-	for (const item of ['xacts', 'scheduled'] as const) {
+	for (const item of CRDT_ITEMS) {
 		// A store this device never set up has nothing here to merge the other device's data into.
 		if (item === 'scheduled' && !(await (await storeOf(item)).isInitialized())) continue;
 		deleted += (await (await deltaSyncFor(s, item)).forget(deviceId)).deleted;

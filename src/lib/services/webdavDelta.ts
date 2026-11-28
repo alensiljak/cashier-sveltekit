@@ -1,5 +1,5 @@
 /**
- * The working set and the scheduled transactions on WebDAV, as delta sync (see
+ * The shared settings, the working set and the scheduled transactions on WebDAV, as delta sync (see
  * sync/deltaSync.ts): upload, check, merge, compact, and the devices found in the folder. The
  * folder holds the same flat objects as the S3 bucket, with file names `cashier-<kind>-<name>`.
  *
@@ -10,6 +10,7 @@
 import db from '#lib/data/db';
 import { getXactStore } from '#lib/storage/xactStoreRegistry';
 import { getScxStore } from '#lib/storage/scxStoreRegistry';
+import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import { fingerprintOfKey, getDeviceKey } from '#lib/sync/deviceKey';
 import {
@@ -23,23 +24,32 @@ import { peerOf } from '#lib/sync/identityMigration';
 import { syncBucketRevocations } from '#lib/sync/revocations';
 import { getDeviceId, type DocKind } from '#lib/sync/ydocDevices';
 import {
+	DOC_KINDS,
+	isDocKind,
 	parseKey,
 	type CompactResult,
 	type DeltaSync,
 	type DownloadResult
 } from '#lib/sync/deltaSync';
-import { afterSync, getDeltaSync, loadTrusted, webDavRemoteId } from '#lib/sync/deltaSyncRegistry';
+import {
+	afterSync,
+	getDeltaSync,
+	heldMessage,
+	loadTrusted,
+	webDavRemoteId
+} from '#lib/sync/deltaSyncRegistry';
 import type { WebDavClient } from '#lib/utils/webdav';
 import { remoteFor } from './webdavEncryption';
 import { WebDavRemoteStore } from './webdavRemoteStore';
 
-export const ALL_KINDS: DocKind[] = ['xacts', 'scx'];
+const ALL_KINDS: DocKind[] = [...DOC_KINDS];
 
-const storeOf = (kind: DocKind) => (kind === 'xacts' ? getXactStore() : getScxStore());
+const storeOf = (kind: DocKind) =>
+	kind === 'settings' ? getSettingsStore() : kind === 'xacts' ? getXactStore() : getScxStore();
 
-/** The working set always exists; scheduled transactions only once they were set up here. */
+/** Scheduled transactions only once they were set up here; the others always exist. */
 async function usable(kind: DocKind): Promise<boolean> {
-	return kind === 'xacts' || (await getScxStore()).isInitialized();
+	return kind !== 'scx' || (await getScxStore()).isInitialized();
 }
 
 async function syncFor(client: WebDavClient, kind: DocKind): Promise<DeltaSync> {
@@ -87,8 +97,9 @@ export async function uploadCrdtState(
 		try {
 			if (!(await usable(kind))) continue;
 			const sync = await syncFor(client, kind);
-			await sync.upload();
-			await afterSync(sync, { compact: true });
+			const { held } = await sync.upload();
+			if (held) errors.push(heldMessage(held));
+			else await afterSync(sync, { compact: true });
 		} catch (e) {
 			errors.push(errorText(e));
 		}
@@ -146,6 +157,10 @@ export async function syncWebDav(
 			const sync = await syncFor(client, kind);
 			const r = await sync.download();
 			errors.push(...problemsOf(kind, r));
+			if (r.held) {
+				errors.push(heldMessage(r.held));
+				continue;
+			}
 			if (kind === 'xacts' && r.changes > 0) merged = true;
 			await sync.upload();
 			await afterSync(sync, { compact: true });
@@ -266,10 +281,10 @@ export async function forgetWebDavDevice(
 
 /** When each store was last changed in the folder, from one listing. */
 export async function webDavModified(client: WebDavClient): Promise<Record<DocKind, Date | null>> {
-	const out: Record<DocKind, Date | null> = { xacts: null, scx: null };
+	const out: Record<DocKind, Date | null> = { settings: null, xacts: null, scx: null };
 	for (const info of await new WebDavRemoteStore(client).list('crdt/')) {
-		const kind = /^crdt\/([^/]+)\//.exec(info.key)?.[1] as DocKind;
-		if (kind !== 'xacts' && kind !== 'scx') continue;
+		const kind = /^crdt\/([^/]+)\//.exec(info.key)?.[1];
+		if (!isDocKind(kind)) continue;
 		if (parseKey(kind, info.key)?.type === 'ack') continue;
 		if (info.lastModified && (!out[kind] || info.lastModified > out[kind]!)) {
 			out[kind] = info.lastModified;

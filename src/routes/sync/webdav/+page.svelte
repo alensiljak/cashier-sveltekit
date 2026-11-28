@@ -3,12 +3,6 @@
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
-	import {
-		exportSettingsJson,
-		importSettingsJson,
-		isEmptySettingsJson,
-		readableSettingsJson
-	} from '#lib/services/backup';
 	import { getReadyScxStore } from '#lib/services/scxService';
 	import { uploadCrdtState, webDavModified } from '#lib/services/webdavDelta';
 	import Notifier from '#lib/utils/notifier';
@@ -16,24 +10,14 @@
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import RefreshCcwIcon from '@lucide/svelte/icons/refresh-ccw';
-	import GitCompareArrowsIcon from '@lucide/svelte/icons/git-compare-arrows';
-	import EyeIcon from '@lucide/svelte/icons/eye';
 	import CloudIcon from '@lucide/svelte/icons/cloud';
-	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
-	import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
-	import XIcon from '@lucide/svelte/icons/x';
 	import YdocDevices from '#lib/components/YdocDevices.svelte';
-	import { goto } from '$app/navigation';
-	import type { WebDavLastSyncTs as LastSyncTs } from '#lib/services/webdavAutoBackupService';
 	import { reloadLedgerFromOpfs } from '#lib/services/ledgerReload';
-
-	type SyncDirection = 'up' | 'down' | 'conflict' | null;
 
 	let includeSettings = $state(false);
 	let includeXacts = $state(false);
 	let includeScheduled = $state(false);
-	let showDownloadDialog = $state(false);
 	let webdavUrl = $state('');
 	let webdavUsername = $state('');
 	let webdavPassword = $state('');
@@ -45,18 +29,8 @@
 	let scheduledLastModified = $state<Date | null>(null);
 	let devicesOpen = $state(false);
 	let ydocDevices: YdocDevices | undefined = $state();
-	let lastSyncTs = $state<LastSyncTs>({ settings: null });
-
-	// No local timestamp — only detect remote changed since last sync
-	const settingsDirection = $derived.by<SyncDirection>(() => {
-		if (!settingsLastModified || !lastSyncTs.settings) return null;
-		return settingsLastModified > new Date(lastSyncTs.settings) ? 'down' : null;
-	});
 
 	const noneSelected = $derived(!includeSettings && !includeXacts && !includeScheduled);
-	// Local and Scheduled Transactions are binary Yjs documents, merged rather than compared,
-	// so only the settings JSON can be diffed or previewed.
-	const noneViewable = $derived(!includeSettings);
 	const allSelected = $derived(includeSettings && includeXacts && includeScheduled);
 	const someSelected = $derived(includeSettings || includeXacts || includeScheduled);
 	let indeterminate = $derived(someSelected && !allSelected);
@@ -75,29 +49,19 @@
 		webdavUrl = saved?.url ?? '';
 		webdavUsername = saved?.username ?? '';
 		webdavPassword = saved?.password ?? '';
-		const storedSyncTs = await deviceSettings.get<LastSyncTs>(DeviceSettingKeys.webdavLastSyncTs);
-		if (storedSyncTs) lastSyncTs = storedSyncTs;
 		fetchLastModified();
 	});
-
-	async function saveLastSyncTs() {
-		await deviceSettings.set(DeviceSettingKeys.webdavLastSyncTs, { ...lastSyncTs });
-	}
 
 	async function fetchLastModified() {
 		isCheckingRemote = true;
 		try {
 			if (!webdavUrl) return;
-			const dav = client();
-			const [sm, crdt] = await Promise.allSettled([
-				dav.lastModifiedJson('settings.json'),
-				webDavModified(dav)
-			]);
-			if (sm.status === 'fulfilled') settingsLastModified = sm.value;
-			if (crdt.status === 'fulfilled') {
-				xactsLastModified = crdt.value.xacts;
-				scheduledLastModified = crdt.value.scx;
-			}
+			const modified = await webDavModified(client());
+			settingsLastModified = modified.settings;
+			xactsLastModified = modified.xacts;
+			scheduledLastModified = modified.scx;
+		} catch (err) {
+			console.warn('[webdav] Could not read the folder', err);
 		} finally {
 			isCheckingRemote = false;
 		}
@@ -111,12 +75,6 @@
 		return new WebDavClient(webdavUrl, webdavUsername, webdavPassword);
 	}
 
-	function fileParams(): URLSearchParams {
-		const p = new URLSearchParams();
-		if (includeSettings) p.append('f', 'settings');
-		return p;
-	}
-
 	async function upload() {
 		if (!webdavUrl) {
 			Notifier.error('WebDAV URL is not configured');
@@ -124,20 +82,12 @@
 		}
 		isUploading = true;
 		const dav = client();
-		const uploaded = { settings: false };
 		try {
 			if (includeSettings) {
-				const json = await exportSettingsJson();
-				if (isEmptySettingsJson(json)) {
-					Notifier.error('The settings list is empty, so it was not uploaded');
-				} else {
-					const res = await dav.putJsonGz('settings.json', readableSettingsJson(json));
-					if (res.ok) {
-						Notifier.success('Shared settings uploaded');
-						uploaded.settings = true;
-					} else
-						Notifier.error(`Upload failed for settings.json.gz: ${res.status} ${res.statusText}`);
-				}
+				const errors = await uploadCrdtState(dav, ['settings']);
+				if (errors.length) {
+					Notifier.error(`Upload failed for the shared settings: ${errors.join('; ')}`);
+				} else Notifier.success('Shared settings uploaded');
 			}
 			if (includeXacts) {
 				const errors = await uploadCrdtState(dav, ['xacts']);
@@ -158,17 +108,7 @@
 		} finally {
 			isUploading = false;
 			await refreshAll();
-			// Record fresh remote timestamps as the new sync baseline for uploaded files.
-			if (uploaded.settings && settingsLastModified)
-				lastSyncTs.settings = settingsLastModified.toISOString();
-			if (uploaded.settings) await saveLastSyncTs();
 		}
-	}
-
-	function onDownloadClick() {
-		// The CRDT file is merged, not overwritten, so it needs no warning.
-		if (overwrittenLabels.length === 0) void confirmDownload();
-		else showDownloadDialog = true;
 	}
 
 	let needsReload = $state(false);
@@ -187,28 +127,16 @@
 		}
 	}
 
-	async function confirmDownload() {
-		showDownloadDialog = false;
+	async function download() {
 		if (!webdavUrl) {
 			Notifier.error('WebDAV URL is not configured');
 			return;
 		}
 		isDownloading = true;
-		const dav = client();
-		const downloaded = { settings: false };
 		try {
-			if (includeSettings) {
-				const res = await dav.getJson('settings.json');
-				if (res.ok) {
-					await importSettingsJson(await res.text());
-					Notifier.success('Shared settings downloaded');
-					downloaded.settings = true;
-				} else {
-					Notifier.error(`Download failed for settings.json: ${res.status} ${res.statusText}`);
-				}
-			}
-			// The working set and the scheduled transactions are merged, not overwritten: what the
-			// trusted devices uploaded is applied on top of what is here.
+			// Everything is merged, not overwritten: what the trusted devices uploaded is applied on
+			// top of what is here.
+			if (includeSettings) await ydocDevices?.mergeTrusted(['settings']);
 			if (includeXacts) {
 				await ydocDevices?.mergeTrusted(['xacts']);
 				needsReload = true;
@@ -218,26 +146,8 @@
 			Notifier.error('Download error: ' + (err as Error).message);
 		} finally {
 			isDownloading = false;
-			// Record the remote timestamps we just downloaded as the new sync baseline.
-			if (downloaded.settings && settingsLastModified)
-				lastSyncTs.settings = settingsLastModified.toISOString();
-			if (downloaded.settings) await saveLastSyncTs();
 		}
 	}
-
-	function cancelDownload() {
-		showDownloadDialog = false;
-	}
-
-	function openDiff() {
-		goto(`/sync/webdav/diff?${fileParams()}`);
-	}
-
-	function openPreview(source: 'local' | 'remote') {
-		goto(`/sync/webdav/preview?source=${source}&${fileParams()}`);
-	}
-
-	const overwrittenLabels = $derived(includeSettings ? ['Shared settings'] : []);
 </script>
 
 {#snippet menuItems()}
@@ -255,36 +165,10 @@
 	</a>
 {/snippet}
 
-{#snippet syncBadge(remoteMod: Date | null, direction: SyncDirection)}
+{#snippet modifiedAt(remoteMod: Date | null)}
 	{#if remoteMod}
-		{@const isConflict = direction === 'conflict'}
-		{@const isUp = direction === 'up'}
-		{@const isDown = direction === 'down'}
-		<span
-			class="flex items-center gap-1 text-xs {isConflict
-				? 'text-error'
-				: isUp
-					? 'text-success'
-					: isDown
-						? 'text-error'
-						: 'text-base-content/50'}"
-			title={isConflict
-				? 'Conflict — both local and remote changed since last sync'
-				: isUp
-					? 'Local is newer — consider uploading'
-					: isDown
-						? 'Remote is newer — consider downloading'
-						: 'Remote timestamp'}
-		>
-			{#if isConflict}
-				<XIcon size={12} />
-			{:else if isUp}
-				<ArrowUpIcon size={12} />
-			{:else if isDown}
-				<ArrowDownIcon size={12} />
-			{:else}
-				<CloudIcon size={12} class="text-base-content/40" />
-			{/if}
+		<span class="flex items-center gap-1 text-xs text-base-content/50" title="Changed in the folder">
+			<CloudIcon size={12} class="text-base-content/40" />
 			{remoteMod.toLocaleString()}
 		</span>
 	{/if}
@@ -331,20 +215,18 @@
 			<label class="flex items-center gap-3 cursor-pointer">
 				<input type="checkbox" class="checkbox checkbox-primary" bind:checked={includeSettings} />
 				<span class="flex-1">Shared settings</span>
-				{@render syncBadge(settingsLastModified, settingsDirection)}
+				{@render modifiedAt(settingsLastModified)}
 			</label>
 			<label class="flex items-center gap-3 cursor-pointer">
 				<input type="checkbox" class="checkbox checkbox-primary" bind:checked={includeScheduled} />
 				<span class="flex-1">Scheduled transactions</span>
-				<!-- Merged, so there is no newer/older or conflict to flag. -->
-				{@render syncBadge(scheduledLastModified, null)}
+				{@render modifiedAt(scheduledLastModified)}
 			</label>
 			<div class="flex items-center gap-3">
 				<label class="flex flex-1 items-center gap-3 cursor-pointer">
 					<input type="checkbox" class="checkbox checkbox-primary" bind:checked={includeXacts} />
 					<span class="flex-1">Working set</span>
-					<!-- Merged, so there is no newer/older or conflict to flag. -->
-					{@render syncBadge(xactsLastModified, null)}
+					{@render modifiedAt(xactsLastModified)}
 				</label>
 				{#if webdavUrl}
 					<button
@@ -380,11 +262,7 @@
 			{#if isUploading}<span class="loading loading-spinner loading-sm"></span>{/if}
 			Upload
 		</button>
-		<button
-			class="btn btn-outline btn-error"
-			disabled={noneSelected || isDownloading}
-			onclick={onDownloadClick}
-		>
+		<button class="btn btn-outline" disabled={noneSelected || isDownloading} onclick={download}>
 			{#if isDownloading}<span class="loading loading-spinner loading-sm"></span>{/if}
 			Download
 		</button>
@@ -403,39 +281,4 @@
 			</button>
 		</section>
 	{/if}
-
-	<!-- View actions -->
-	<section class="flex gap-3 justify-center flex-wrap">
-		<button class="btn btn-secondary" disabled={noneViewable} onclick={openDiff}>
-			<GitCompareArrowsIcon size={16} />
-			Diff
-		</button>
-		<button class="btn btn-outline" disabled={noneViewable} onclick={() => openPreview('local')}>
-			<EyeIcon size={16} />
-			Preview Local
-		</button>
-		<button class="btn btn-outline" disabled={noneViewable} onclick={() => openPreview('remote')}>
-			<EyeIcon size={16} />
-			Preview Remote
-		</button>
-	</section>
 </main>
-
-<!-- Download confirmation dialog -->
-{#if showDownloadDialog}
-	<div class="modal modal-open">
-		<div class="modal-box">
-			<h3 class="font-bold text-lg">Confirm Download</h3>
-			<p class="py-4">
-				The local content of
-				<strong>{overwrittenLabels.join(' and ')}</strong>
-				will be overwritten by the remote version. Continue?
-			</p>
-			<div class="modal-action">
-				<button class="btn btn-ghost" onclick={cancelDownload}>Cancel</button>
-				<button class="btn btn-warning" onclick={confirmDownload}>Overwrite</button>
-			</div>
-		</div>
-		<button class="modal-backdrop" aria-label="Close" onclick={cancelDownload}></button>
-	</div>
-{/if}

@@ -15,6 +15,7 @@ vi.mock('#lib/sync/deltaSyncRegistry', () => ({
 	resetDeltaSyncRegistry: () => void mocks.resets++
 }));
 vi.mock('#lib/storage/xactStoreRegistry', () => ({ getXactStore: async () => ({}) }));
+vi.mock('#lib/storage/settingsStoreRegistry', () => ({ getSettingsStore: async () => ({}) }));
 vi.mock('#lib/storage/scxStoreRegistry', () => ({
 	getScxStore: async () => ({ isInitialized: async () => false })
 }));

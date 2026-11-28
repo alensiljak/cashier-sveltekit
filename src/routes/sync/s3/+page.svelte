@@ -338,13 +338,7 @@
 											Device {g.deviceId.slice(0, 6)}: change {g.expected} is missing from the bucket
 										</span>
 									{/each}
-									{#if row.key === 'settings'}
-										<a href="/sync/s3/settings" class="link text-xs">Review diff</a>
-										<span class="text-xs text-base-content/50">
-											— compare settings.json with the bucket
-										</span>
-									{/if}
-									{#if row.key === 'xacts' || row.key === 'scheduled'}
+									{#if row.key !== 'beancount'}
 										<a href="/sync/s3/records?item={row.key}" class="link text-xs">Review records</a
 										>
 										<span class="text-xs text-base-content/50"
@@ -359,38 +353,24 @@
 									{/if}
 								</span>
 								<div class="flex shrink-0 gap-1">
-									{#if row.key === 'settings'}
-										<button
-											class="btn btn-sm btn-outline"
-											disabled={busy || act.conflict || !(act.up || act.down)}
-											onclick={() =>
-												act.down ? run('download', 'settings') : requestUpload('settings')}
-										>
-											{#if act.down}<CloudDownloadIcon class="size-4" />{:else}<CloudUploadIcon
-													class="size-4"
-												/>{/if}
-											Sync
-										</button>
-									{:else}
-										<button
-											class="btn btn-sm btn-square btn-outline"
-											aria-label="Download {row.label}"
-											title="Download"
-											disabled={busy || !act.down}
-											onclick={() => run('download', row.key as SyncItem)}
-										>
-											<CloudDownloadIcon class="size-4" />
-										</button>
-										<button
-											class="btn btn-sm btn-square btn-primary"
-											aria-label="Upload {row.label}"
-											title="Upload"
-											disabled={busy || !act.up}
-											onclick={() => requestUpload(row.key as SyncItem)}
-										>
-											<CloudUploadIcon class="size-4" />
-										</button>
-									{/if}
+									<button
+										class="btn btn-sm btn-square btn-outline"
+										aria-label="Download {row.label}"
+										title="Download"
+										disabled={busy || !act.down}
+										onclick={() => run('download', row.key as SyncItem)}
+									>
+										<CloudDownloadIcon class="size-4" />
+									</button>
+									<button
+										class="btn btn-sm btn-square btn-primary"
+										aria-label="Upload {row.label}"
+										title="Upload"
+										disabled={busy || !act.up}
+										onclick={() => requestUpload(row.key as SyncItem)}
+									>
+										<CloudUploadIcon class="size-4" />
+									</button>
 								</div>
 							</div>
 						{/each}
@@ -519,8 +499,7 @@
 					{/each}
 				</ul>
 				<p class="text-base-content/70 py-2 text-xs">
-					To see the differences first, cancel and open the diff view:
-					<a class="link" href="/sync/s3/settings">Settings</a> or
+					To see the differences first, cancel and open the diff view of the
 					<a class="link" href="/sync/s3/files">Beancount files</a>. The conflict can be resolved
 					there too.
 				</p>

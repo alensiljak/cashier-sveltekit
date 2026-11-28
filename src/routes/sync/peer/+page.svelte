@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import JsonMergeViewer from '#lib/components/JsonMergeViewer.svelte';
 	import { summarizeScxReport, type ScxMergeReport } from '#lib/services/scxMergeReport';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import ToolbarMenuItem from '#lib/components/ToolbarMenuItem.svelte';
@@ -8,10 +7,7 @@
 	import LinkIcon from '@lucide/svelte/icons/link';
 	import DeviceLabel from '#lib/components/DeviceLabel.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
-	import type { Setting } from '#lib/data/model';
-	import { importSettingsJson, readableSettingsJson } from '#lib/services/backup';
 	import Notifier from '#lib/utils/notifier';
-	import GitCompareArrowsIcon from '@lucide/svelte/icons/git-compare-arrows';
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import Circle from '@lucide/svelte/icons/circle';
@@ -32,27 +28,7 @@
 	import EvictionNotices from '#lib/components/EvictionNotices.svelte';
 	import { encodeInvite, parseInvite } from '#lib/sync/invite';
 	import { goto } from '$app/navigation';
-	import {
-		peerConnection,
-		getLocalData,
-		getLocalHashes,
-		type RemoteData
-	} from '#lib/sync/peerConnection.svelte';
-
-	// ─── Types ───────────────────────────────────────────────────────────────────
-	/**
-	 * Settings are JSON — a raw text-hunk splice on JSON risks producing invalid
-	 * output wherever a hunk boundary falls inside the structure (trailing commas,
-	 * unbalanced braces), so they go through JsonMergeViewer's keyed (per-entry)
-	 * merge instead. See keyedMerge.ts. (Scheduled transactions are a CRDT and
-	 * merge automatically, so they have no diff.)
-	 */
-	type RawDiffSection = {
-		filename: 'settings.json';
-		kind: 'settings';
-		local: Setting[];
-		remote: Setting[];
-	};
+	import { peerConnection } from '#lib/sync/peerConnection.svelte';
 
 	// ─── Presence (identity, room, peers, trust) ───────────────────────────────
 	// Shared singleton (see peerConnection.svelte.ts) — the room stays joined
@@ -96,21 +72,15 @@
 
 	// ─── Item hash status (same/different vs peer) ────────────────────────────
 	// Exchanged eagerly as soon as a peer is selected — cheap SHA-256 digests
-	// only (peerConnection.ts's `sync-hash` protocol), never full content — so
-	// the panel shows which items actually differ before Preview/Diff/Pull
-	// pulls anything across the wire. Mirrors how /sync/beancount hashes its
-	// tree scan immediately rather than waiting for an explicit action.
+	// only, never full content — so the panel shows which items actually differ
+	// before anything is pulled across the wire. Mirrors how /sync/beancount
+	// hashes its tree scan immediately rather than waiting for an explicit action.
 	type HashStatus = 'checking' | 'same' | 'different' | 'error';
-	type SyncItem = 'settings';
-	const ALL_ITEMS = ['settings'];
-	let hashStatus = $state<Record<SyncItem, HashStatus | null>>({
-		settings: null
-	});
 
 	$effect(() => {
 		const targetId = syncTargetId;
 		if (!targetId) {
-			hashStatus = { settings: null };
+			settingsStatus = null;
 			ydocStatus = null;
 			scxStatus = null;
 			return;
@@ -123,23 +93,55 @@
 		return local === remote ? 'same' : 'different';
 	}
 
-	async function checkHashes(targetId: string) {
-		hashStatus = { settings: 'checking' };
+	function checkHashes(targetId: string) {
+		void checkSettingsHash(targetId);
 		void checkYdocHash(targetId);
 		void checkScxHash(targetId);
 		void checkFiles(targetId);
+	}
+
+	// ─── Shared settings (CRDT store) ─────────────────────────────────────────
+	// Merged like the other stores. When the two were set up separately, the sync
+	// first asks which values to keep (see SettingsQuestionDialog).
+	let settingsStatus = $state<HashStatus | null>(null);
+	let syncingSettings = $state(false);
+	let settingsCheck = 0;
+
+	async function checkSettingsHash(targetId: string, quiet = false) {
+		const check = ++settingsCheck;
+		if (!quiet) settingsStatus = 'checking';
 		try {
-			const [local, remote] = await Promise.all([
-				getLocalHashes(ALL_ITEMS),
-				peerConnection.fetchRemoteHashes(targetId, ALL_ITEMS)
-			]);
-			if (targetId !== syncTargetId) return; // stale — user switched peers meanwhile
-			hashStatus = {
-				settings: itemHashStatus(local.settings, remote.settings)
-			};
+			const local = await peerConnection.getLocalSettingsHash();
+			const remote = await peerConnection.fetchRemoteSettingsHash(targetId);
+			if (check !== settingsCheck || targetId !== syncTargetId) return;
+			settingsStatus = itemHashStatus(local, remote);
 		} catch {
-			if (targetId !== syncTargetId) return;
-			hashStatus = { settings: 'error' };
+			if (check !== settingsCheck || targetId !== syncTargetId) return;
+			settingsStatus = 'error';
+		}
+	}
+
+	$effect(() => {
+		void peerConnection.storeRevision.settings;
+		untrack(() => {
+			if (syncTargetId) void checkSettingsHash(syncTargetId, true);
+		});
+	});
+
+	async function syncSharedSettings() {
+		if (!syncTargetId || syncingSettings) return;
+		const targetId = syncTargetId;
+		syncingSettings = true;
+		try {
+			const { changed, waiting } = await peerConnection.syncSettings(targetId);
+			if (!waiting) {
+				Notifier.success(changed ? 'Shared settings merged' : 'Shared settings already in sync');
+			}
+			await checkSettingsHash(targetId);
+		} catch (e) {
+			Notifier.error('Sync failed: ' + (e as Error).message);
+		} finally {
+			syncingSettings = false;
 		}
 	}
 
@@ -320,20 +322,6 @@
 		}
 	}
 
-	/** Item whose Diff is being loaded / that is being pulled — disables just that row's buttons. */
-	let diffingItem = $state<SyncItem | null>(null);
-	let pullingItem = $state<SyncItem | null>(null);
-	let pullConfirmItem = $state<SyncItem | null>(null);
-
-	const ITEM_LABELS: Record<SyncItem, string> = {
-		settings: 'Shared settings'
-	};
-
-	// ─── Modal state ─────────────────────────────────────────────────────────────
-
-	let showDiff = $state(false);
-	let diffSections = $state<RawDiffSection[]>([]);
-
 	// ─── Mount ───────────────────────────────────────────────────────────────────
 
 	onMount(async () => {
@@ -445,72 +433,6 @@
 		void goto(`/pair#${encodeInvite(result.payload)}`);
 	}
 
-	// ─── Sync actions ─────────────────────────────────────────────────────────────
-
-	function fetchRemoteData(files: string[]): Promise<RemoteData> {
-		if (!syncTargetId) return Promise.reject(new Error('No peer selected'));
-		return peerConnection.fetchRemoteData(syncTargetId, files);
-	}
-
-	async function openDiff(item: SyncItem) {
-		if (!syncTarget || diffingItem) return;
-		diffingItem = item;
-		try {
-			const [remote, local] = await Promise.all([fetchRemoteData([item]), getLocalData([item])]);
-			const sections: RawDiffSection[] = [];
-			if (item === 'settings' && remote.settings !== null && local.settings !== null) {
-				sections.push({
-					filename: 'settings.json',
-					kind: 'settings',
-					local: JSON.parse(local.settings) as Setting[],
-					// Blanked here too: the peer may run a version that sends passwords.
-					remote: JSON.parse(readableSettingsJson(remote.settings)) as Setting[]
-				});
-			}
-			diffSections = sections;
-			showDiff = true;
-		} catch (e) {
-			Notifier.error((e as Error).message);
-		} finally {
-			diffingItem = null;
-		}
-	}
-
-	async function confirmPull() {
-		const item = pullConfirmItem;
-		pullConfirmItem = null;
-		if (!syncTarget || !item) return;
-		pullingItem = item;
-		try {
-			const remote = await fetchRemoteData([item]);
-			if (item === 'settings' && remote.settings !== null) {
-				await importSettingsJson(remote.settings);
-				Notifier.success('Shared settings updated');
-			}
-			refreshHashesIfSelected();
-		} catch (e) {
-			Notifier.error('Pull failed: ' + (e as Error).message);
-		} finally {
-			pullingItem = null;
-		}
-	}
-
-	let applyingSettingsMerge = $state(false);
-
-	/** Writes a keyed Theirs/Mine merge of Settings — see JsonMergeViewer/keyedMerge.ts. */
-	async function applySettingsMerge(merged: Setting[]) {
-		applyingSettingsMerge = true;
-		try {
-			await importSettingsJson(JSON.stringify(merged));
-			Notifier.success('Shared settings: merge applied.');
-			showDiff = false;
-			refreshHashesIfSelected();
-		} catch (e) {
-			Notifier.error(`Merge failed: ${(e as Error).message}`);
-		} finally {
-			applyingSettingsMerge = false;
-		}
-	}
 </script>
 
 {#snippet hashBadge(status: HashStatus | null)}
@@ -767,44 +689,32 @@
 							class="btn btn-ghost btn-xs"
 							aria-label="Refresh comparison"
 							title="Refresh comparison"
-							disabled={hashStatus.settings === 'checking'}
+							disabled={settingsStatus === 'checking'}
 							onclick={refreshHashesIfSelected}
 						>
 							<RefreshCwIcon
 								size={14}
-								class={hashStatus.settings === 'checking' ? 'animate-spin' : ''}
+								class={settingsStatus === 'checking' ? 'animate-spin' : ''}
 							/>
 						</button>
 					</div>
 
 					<div class="flex flex-col gap-1">
-						{#each ['settings'] as const as item (item)}
-							{@const status = hashStatus[item]}
-							<div class="flex items-center gap-2 py-1">
-								<span class="flex-1 text-sm">{ITEM_LABELS[item]}</span>
-								{@render hashBadge(status)}
-								<button
-									class="btn btn-sm btn-square btn-accent text-secondary"
-									aria-label="Diff {ITEM_LABELS[item]}"
-									title="Diff"
-									disabled={status !== 'different' || diffingItem !== null}
-									onclick={() => openDiff(item)}
-								>
-									{#if diffingItem === item}<span class="loading loading-spinner loading-xs"
-										></span>{:else}<GitCompareArrowsIcon size={16} />{/if}
-								</button>
-								<button
-									class="btn btn-sm btn-square btn-primary"
-									aria-label="Pull {ITEM_LABELS[item]}"
-									title="Pull"
-									disabled={status !== 'different' || pullingItem !== null}
-									onclick={() => (pullConfirmItem = item)}
-								>
-									{#if pullingItem === item}<span class="loading loading-spinner loading-xs"
-										></span>{:else}<DownloadIcon size={16} />{/if}
-								</button>
-							</div>
-						{/each}
+						<div class="flex items-center gap-2 py-1">
+							<span class="flex-1 text-sm">Shared settings</span>
+							{@render hashBadge(settingsStatus)}
+							<!-- Merged automatically (CRDT), so no Diff — Sync pulls and merges. -->
+							<button
+								class="btn btn-sm btn-square btn-primary"
+								aria-label="Sync shared settings"
+								title="Pull &amp; merge"
+								disabled={syncingSettings || settingsStatus !== 'different'}
+								onclick={syncSharedSettings}
+							>
+								{#if syncingSettings}<span class="loading loading-spinner loading-xs"
+									></span>{:else}<DownloadIcon size={16} />{/if}
+							</button>
+						</div>
 
 						<div class="flex items-center gap-2 py-1">
 							<span class="flex-1 text-sm">Working set</span>
@@ -889,32 +799,6 @@
 	</section>
 </main>
 
-<!-- ─── Diff Modal ─────────────────────────────────────────────────────────── -->
-{#if showDiff}
-	<div class="modal modal-open">
-		<div class="modal-box h-[90vh] max-w-3xl flex flex-col p-0">
-			<div class="flex items-center justify-between border-b border-base-300 px-4 py-3">
-				<h3 class="font-bold">Diff — Local vs {syncTarget?.name}</h3>
-				<button class="btn btn-ghost btn-sm" onclick={() => (showDiff = false)}>✕</button>
-			</div>
-			<div class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-6">
-				{#each diffSections as section (section.filename)}
-					<JsonMergeViewer
-						title={section.filename}
-						local={section.local}
-						remote={section.remote}
-						keyOf={(s) => s.key}
-						renderEntry={(s) => s.value}
-						onApplyMerge={applySettingsMerge}
-						applyingMerge={applyingSettingsMerge}
-					/>
-				{/each}
-			</div>
-		</div>
-		<button class="modal-backdrop" aria-label="Close" onclick={() => (showDiff = false)}></button>
-	</div>
-{/if}
-
 <!-- ─── Scheduled Transactions merge report ────────────────────────────────── -->
 <!-- Shown once, right after the merge; nothing is stored. -->
 {#if scxReport}
@@ -992,25 +876,6 @@
 				joining = false;
 				pasteError = '';
 			}}
-		></button>
-	</div>
-{/if}
-
-<!-- ─── Pull Confirm ───────────────────────────────────────────────────────── -->
-{#if pullConfirmItem}
-	<div class="modal modal-open">
-		<div class="modal-box">
-			<h3 class="font-bold text-lg">Confirm Pull</h3>
-			<p class="py-4 text-sm">
-				Overwrite local <strong>{ITEM_LABELS[pullConfirmItem]}</strong> with the version from
-				<strong>{syncTarget?.name}</strong>? This cannot be undone.
-			</p>
-			<div class="modal-action">
-				<button class="btn btn-ghost" onclick={() => (pullConfirmItem = null)}>Cancel</button>
-				<button class="btn btn-warning" onclick={confirmPull}>Overwrite</button>
-			</div>
-		</div>
-		<button class="modal-backdrop" aria-label="Close" onclick={() => (pullConfirmItem = null)}
 		></button>
 	</div>
 {/if}

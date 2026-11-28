@@ -21,7 +21,7 @@
  *   key-derived ID takes snapshots only from signed authors.
  * Trust (whether the author may be merged) is a separate question, decided by `ignore`.
  */
-import { parseKey } from '#lib/sync/deltaSync';
+import { isDocKind, parseKey } from '#lib/sync/deltaSync';
 import { isDerivedId } from '#lib/sync/deviceId';
 import { deviceIdFromPublicKey, signMessage, verifyMessage } from '#lib/sync/deviceKey';
 import { fromBase64, toBase64, toHex } from '#lib/sync/encoding';
@@ -56,7 +56,7 @@ export function roleOf(objectKey: string): Role {
 	const manifest = /^manifests\/([^/.]+)\.json$/.exec(objectKey);
 	if (manifest) return { author: manifest[1] };
 	const kind = /^crdt\/([^/]+)\//.exec(objectKey)?.[1];
-	if (kind !== 'xacts' && kind !== 'scx') return null;
+	if (!isDocKind(kind)) return null;
 	const parsed = parseKey(kind, objectKey);
 	if (parsed?.type === 'snapshot') return 'snapshot';
 	if (parsed?.type === 'delta' || parsed?.type === 'ack') return { author: parsed.deviceId };

@@ -13,6 +13,7 @@
 	import { goto } from '$app/navigation';
 	import { navigating } from '$app/state';
 	import { announceTab } from '#lib/utils/appTabs';
+	import { settingsQuestion } from '#lib/sync/settingsQuestion';
 
 	let { children } = $props();
 
@@ -148,6 +149,13 @@
 		</div>
 	</div>
 </div>
+
+<!-- A sync from any page can run into the question. -->
+{#if $settingsQuestion}
+	{#await import('#lib/components/SettingsQuestionDialog.svelte') then { default: Dialog }}
+		<Dialog />
+	{/await}
+{/if}
 
 {#await import('#lib/components/ReloadPrompt.svelte') then { default: ReloadPrompt }}
 	<ReloadPrompt />

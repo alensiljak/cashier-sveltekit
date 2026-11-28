@@ -3,13 +3,14 @@
 	import Fab from '#lib/components/FAB.svelte';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import { SettingKeys, settings, type AccountGroup } from '#lib/settings';
+	import { getAccountGroups } from '#lib/services/accountGroups';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import { onMount } from 'svelte';
 
 	let groups: AccountGroup[] = $state([]);
 
 	onMount(async () => {
-		groups = (await settings.get<AccountGroup[]>(SettingKeys.accountGroups)) ?? [];
+		groups = await getAccountGroups();
 	});
 </script>
 
