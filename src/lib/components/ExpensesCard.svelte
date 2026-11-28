@@ -9,7 +9,7 @@
 	import { onMount } from 'svelte';
 	import { addDays, addMonths, endOfMonth, formatDate, startOfMonth } from '#lib/utils/dates';
 	import { ISODATEFORMAT, DEFAULT_EXPENSES_CARD_ROLLING_DAYS, NUMBER_FORMAT } from '#lib/constants';
-	import { SettingKeys, settings } from '#lib/settings';
+	import { DeviceSettingKeys, deviceSettings, SettingKeys, settings } from '#lib/settings';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import numeral from 'numeral';
 
@@ -125,9 +125,10 @@
 
 		try {
 			const periodType =
-				(await settings.get<string>(SettingKeys.expensesCardPeriodType)) ?? 'calendar-month';
+				(await deviceSettings.get<string>(DeviceSettingKeys.expensesCardPeriodType)) ??
+				'calendar-month';
 			const rollingDays =
-				(await settings.get<number>(SettingKeys.expensesCardRollingDays)) ??
+				(await deviceSettings.get<number>(DeviceSettingKeys.expensesCardRollingDays)) ??
 				DEFAULT_EXPENSES_CARD_ROLLING_DAYS;
 			// Reuse the same category exclusions configured for the Expenses report.
 			const hiddenAccounts = new Set(
@@ -202,9 +203,9 @@
 							style="padding-right: {statBoxWidth + 14}px"
 						>
 							<span class="truncate">{category.label}</span>
-							<span class="text-error shrink-0 font-semibold"
-								>{numeral(category.amount).format(NUMBER_FORMAT)}</span
-							>
+							<span class="text-error shrink-0 font-semibold">
+								{numeral(category.amount).format(NUMBER_FORMAT)}
+							</span>
 						</div>
 					</div>
 				{/each}
@@ -221,13 +222,13 @@
 						{:else}
 							<MinusIcon size={16} class="shrink-0 opacity-50" />
 						{/if}
-						<span class="text-lg leading-none font-semibold whitespace-nowrap"
-							>{numeral(currentTotal).format(NUMBER_FORMAT)}</span
-						>
+						<span class="text-lg leading-none font-semibold whitespace-nowrap">
+							{numeral(currentTotal).format(NUMBER_FORMAT)}
+						</span>
 					</div>
-					<span class="text-xs whitespace-nowrap opacity-50"
-						>vs {numeral(previousTotal).format(NUMBER_FORMAT)}</span
-					>
+					<span class="text-xs whitespace-nowrap opacity-50">
+						vs {numeral(previousTotal).format(NUMBER_FORMAT)}
+					</span>
 				</div>
 			</div>
 		{/if}

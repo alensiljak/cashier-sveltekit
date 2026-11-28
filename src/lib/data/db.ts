@@ -179,6 +179,54 @@ db.version(11)
 		await table.bulkDelete(['proxy.url', 'proxy.key']);
 	});
 
+// The WebDAV connection and some view preferences became device settings, under the same keys.
+// So did which account groups are collapsed, which was a field of each group.
+const DEVICE_KEYS_V12 = [
+	'webdav-settings',
+	'netWorth.period',
+	'expensesCard.periodType',
+	'expensesCard.rollingDays',
+	'prices.skippedProviders'
+];
+
+db.version(12)
+	.stores({
+		scheduled: null,
+		settings: 'key',
+		deviceSettings: 'key',
+		peers: 'id',
+		peerSyncBaseline: '[endpointId+path]',
+		deviceKeys: 'id',
+		introductions: 'id',
+		revocations: 'id'
+	})
+	.upgrade(async (tx) => {
+		const shared = tx.table('settings');
+		const device = tx.table('deviceSettings');
+		for (const key of DEVICE_KEYS_V12) {
+			const record = await shared.get(key);
+			if (!record) continue;
+			await device.put({ key, value: record.value });
+			await shared.delete(key);
+		}
+
+		const record = await shared.get('accountGroups');
+		let groups: unknown;
+		try {
+			groups = record && JSON.parse(record.value);
+		} catch {
+			return;
+		}
+		if (!Array.isArray(groups) || !groups.some((g) => g && 'collapsed' in g)) return;
+		const collapsed = groups.filter((g) => g?.collapsed).map((g) => g.title);
+		await device.put({ key: 'accountGroups.collapsed', value: JSON.stringify(collapsed) });
+		const stripped = groups.map((g) => {
+			const { collapsed: _, ...rest } = g ?? {};
+			return rest;
+		});
+		await shared.put({ key: 'accountGroups', value: JSON.stringify(stripped) });
+	});
+
 // Mappings
 
 db.settings.mapToClass(Setting);

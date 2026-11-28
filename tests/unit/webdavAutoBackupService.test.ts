@@ -55,7 +55,7 @@ vi.mock('#lib/utils/notifier', () => ({
 }));
 
 import db from '#lib/data/db';
-import { DeviceSettingKeys, SettingKeys, deviceSettings, settings } from '#lib/settings';
+import { DeviceSettingKeys, deviceSettings } from '#lib/settings';
 import { lastBackupTime, scheduleBackup } from '#lib/services/webdavAutoBackupService';
 import { CrdtXactStore } from '#lib/storage/crdtXactStore';
 import { getDeviceId } from '#lib/sync/ydocDevices';
@@ -71,7 +71,7 @@ let dbCounter = 0;
 
 async function configure({ enabled = true, cfg = CFG as unknown } = {}) {
 	await deviceSettings.set(DeviceSettingKeys.webdavAutoBackup, enabled);
-	await settings.set(SettingKeys.webdavSettings, cfg);
+	await deviceSettings.set(DeviceSettingKeys.webdavSettings, cfg);
 }
 
 /** A working set with one transaction in it, so that there is something to upload. */

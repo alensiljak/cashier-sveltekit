@@ -7,16 +7,16 @@
  * the device had one.
  */
 import type { BackupData } from '../model';
-import { checkSettingsList, readScxList } from './common';
+import { checkSettingsList, moveToDeviceSettings, readScxList } from './common';
 
 export function readV1(file: Record<string, unknown>): BackupData {
 	if (!Array.isArray(file.settings) || !Array.isArray(file.scx)) {
 		throw new Error('Not a Cashier backup file: settings and scheduled transactions are missing');
 	}
-	return {
+	return moveToDeviceSettings({
 		version: 1,
 		settings: checkSettingsList(file.settings),
 		scx: { list: readScxList(file.scx)! },
 		withheld: []
-	};
+	});
 }

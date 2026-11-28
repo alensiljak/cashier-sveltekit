@@ -111,7 +111,7 @@ export async function createBackup(options: BackupOptions = {}) {
 	const backup: BackupFile = { version: BACKUP_VERSION };
 
 	if (sections.has('settings')) {
-		backup.settings = byKey(stripSecrets(await settings.getAllWithSecrets(), 'settings', stripped));
+		backup.settings = byKey((await settings.getAllWithSecrets()) as StoredSetting[]);
 	}
 	if (sections.has('scx')) {
 		backup.scx = toBase64(await (await getReadyScxStore()).exportState());

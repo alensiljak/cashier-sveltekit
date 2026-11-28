@@ -39,7 +39,6 @@ export interface AccountGroup {
 	title: string;
 	accounts: string[];
 	color?: string;
-	collapsed?: boolean;
 }
 
 export const defaultAccountGroups: AccountGroup[] = [
@@ -80,16 +79,12 @@ export const SettingKeys = {
 	// syncAssetAllocation: 'syncAssetAllocation',
 	syncPayees: 'syncPayees',
 	syncOpeningBalances: 'syncOpeningBalances',
-	// Net worth card period
-	netWorthPeriod: 'netWorth.period',
 	// Peer sync
 	// Relay network used for peer discovery signaling — must match between
 	// devices to find each other (see src/lib/sync/peerPresence.svelte.ts)
 	peerRelayStrategy: 'peerRelayStrategy',
 	// Account groups for the groups page
 	accountGroups: 'accountGroups',
-	// WebDAV backup configuration
-	webdavSettings: 'webdav-settings',
 	// Date display format (format string, see formatDate in utils/dates)
 	dateFormat: 'dateFormat',
 	// Short date display format — day and month only
@@ -106,10 +101,6 @@ export const SettingKeys = {
 	budgetDefinition: 'budget.definition',
 	// Tax summary report definition (year start + account categories)
 	taxReportConfig: 'taxReport.config',
-	// Expenses home card: 'calendar-month' or 'rolling-days'
-	expensesCardPeriodType: 'expensesCard.periodType',
-	// Expenses home card: window size when periodType is 'rolling-days'
-	expensesCardRollingDays: 'expensesCard.rollingDays',
 	// Price download (see doc/projects/2026-11-15_price-download.md). Shared so
 	// every device writes the same destination file the same way.
 	// provider: registry id ('ecb-frankfurter'); default: first registered.
@@ -134,11 +125,20 @@ export const SettingKeys = {
 	priceIgnored: 'prices.ignored',
 	// disabledProviders: string[] — provider ids switched off on a provider's settings page.
 	// Disabled providers are skipped by the book-driven download. Default: none (all on).
-	priceDisabledProviders: 'prices.disabledProviders',
-	// skippedProviders: string[] — providers unticked on the Price Download page. They stay
-	// enabled and mapped, but are left out of the next download. Default: none (all included).
-	priceSkippedProviders: 'prices.skippedProviders'
+	priceDisabledProviders: 'prices.disabledProviders'
 } as const;
+
+/**
+ * Settings that used to be shared and are now device settings, under the same keys. A list of
+ * shared settings from an older version may still hold them; they are not taken from it.
+ */
+export const MOVED_TO_DEVICE_KEYS: string[] = [
+	'webdav-settings',
+	'netWorth.period',
+	'expensesCard.periodType',
+	'expensesCard.rollingDays',
+	'prices.skippedProviders'
+];
 
 /**
  * Settings specific to this device. They are never synced. What a backup holds of them is said
@@ -151,6 +151,19 @@ export const DeviceSettingKeys = {
 	// Home screen cards: visible card names, in display order. Each device keeps its own layout.
 	// (Previously a shared setting under the same key; read as a fallback in appService.getVisibleCards.)
 	visibleCards: 'homeCardNames',
+	// Titles of the account groups shown collapsed on the Account Groups page. Shape: string[]
+	collapsedAccountGroups: 'accountGroups.collapsed',
+	// Net worth card period
+	netWorthPeriod: 'netWorth.period',
+	// Expenses home card: 'calendar-month' or 'rolling-days'
+	expensesCardPeriodType: 'expensesCard.periodType',
+	// Expenses home card: window size when periodType is 'rolling-days'
+	expensesCardRollingDays: 'expensesCard.rollingDays',
+	// skippedProviders: string[] — providers unticked on the Price Download page. They stay
+	// enabled and mapped, but are left out of the next download. Default: none (all included).
+	priceSkippedProviders: 'prices.skippedProviders',
+	// WebDAV connection. Shape: WebDavSettings (url, username, password). Holds a credential.
+	webdavSettings: 'webdav-settings',
 	// Peer sync identity for this device
 	peerId: 'peerId',
 	peerName: 'peerName',
@@ -303,7 +316,7 @@ class UserSettings {
 		return value;
 	}
 
-	/** Every setting as stored, passwords included. To back up or sync, use `exportSettingsJson()`. */
+	/** Every setting as stored. To sync, use `exportSettingsJson()`, which checks the list. */
 	async getAllWithSecrets() {
 		return db.settings.toArray();
 	}

@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import Notifier from '#lib/utils/notifier';
-	import { settings, deviceSettings, SettingKeys, DeviceSettingKeys } from '#lib/settings';
+	import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 	import { lastBackupTime } from '#lib/services/webdavAutoBackupService';
 	import { clearRestoreMissing, getRestoreMissing } from '#lib/services/restoreMissing';
 	import CloudIcon from '@lucide/svelte/icons/cloud';
@@ -59,8 +59,8 @@
 		missing = await getRestoreMissing();
 		autoBackupEnabled =
 			(await deviceSettings.get<boolean>(DeviceSettingKeys.webdavAutoBackup)) ?? false;
-		const saved = await settings.get<{ url: string; username: string; password: string }>(
-			SettingKeys.webdavSettings
+		const saved = await deviceSettings.get<{ url: string; username: string; password: string }>(
+			DeviceSettingKeys.webdavSettings
 		);
 		if (saved) {
 			url = saved.url ?? '';
@@ -184,7 +184,7 @@
 	}
 
 	async function saveSettings() {
-		await settings.set(SettingKeys.webdavSettings, { url, username, password });
+		await deviceSettings.set(DeviceSettingKeys.webdavSettings, { url, username, password });
 		if (password) await filled('webdav.password');
 	}
 
@@ -278,10 +278,10 @@
 
 					<div class="form-control mt-2 md:flex-row md:items-center md:gap-3 md:mt-0">
 						<label class="label md:w-40 md:flex-shrink-0" for="dav-pass">
-							<span class="label-text"
-								>Password / App token{#if passwordRequired}
-									<span class="text-error"> (required)</span>{/if}</span
-							>
+							<span class="label-text">
+								Password / App token{#if passwordRequired}
+									<span class="text-error"> (required)</span>{/if}
+							</span>
 						</label>
 						<input
 							id="dav-pass"
@@ -303,8 +303,8 @@
 						<span class="flex-1">
 							<span class="font-medium">Upload changes automatically</span>
 							<span class="block text-xs text-base-content/50">
-								Send changes to the working set and the scheduled transactions to WebDAV as you
-								make them
+								Send changes to the working set and the scheduled transactions to WebDAV as you make
+								them
 							</span>
 						</span>
 						<input
@@ -348,10 +348,10 @@
 					</label>
 					<div class="form-control mt-2 md:flex-row md:items-center md:gap-3">
 						<label class="label md:w-40 md:flex-shrink-0" for="dav-enc-pass">
-							<span class="label-text"
-								>Passphrase{#if passphraseRequired}
-									<span class="text-error"> (required)</span>{/if}</span
-							>
+							<span class="label-text">
+								Passphrase{#if passphraseRequired}
+									<span class="text-error"> (required)</span>{/if}
+							</span>
 						</label>
 						<input
 							id="dav-enc-pass"
@@ -374,17 +374,19 @@
 					{/if}
 					{#if encEnabled && folderState && !folderState.encrypted && folderState.objects > 0}
 						<div class="alert alert-warning text-sm">
-							<span
-								>Encryption is on, but {folderState.objects} file(s) in the folder are not encrypted.</span
-							>
-							<button class="btn btn-sm" onclick={() => openConvert('encrypt')}>Encrypt them</button
-							>
+							<span>
+								Encryption is on, but {folderState.objects} file(s) in the folder are not encrypted.
+							</span>
+							<button class="btn btn-sm" onclick={() => openConvert('encrypt')}>
+								Encrypt them
+							</button>
 						</div>
 					{:else if !encEnabled && folderState && folderState.encrypted}
 						<div class="alert alert-warning text-sm">
 							<span>The folder holds encrypted files, but encryption is off here.</span>
-							<button class="btn btn-sm" onclick={() => openConvert('decrypt')}>Decrypt them</button
-							>
+							<button class="btn btn-sm" onclick={() => openConvert('decrypt')}>
+								Decrypt them
+							</button>
 						</div>
 					{/if}
 				</div>
@@ -462,12 +464,12 @@
 										{#each remoteFiles as f}
 											<tr>
 												<td class="font-mono text-xs">{f.isDirectory ? '📁 ' : ''}{f.name}</td>
-												<td class="text-right text-xs tabular-nums"
-													>{f.size != null ? f.size.toLocaleString() + ' B' : '—'}</td
-												>
-												<td class="text-xs"
-													>{f.lastModified ? f.lastModified.toLocaleString() : '—'}</td
-												>
+												<td class="text-right text-xs tabular-nums">
+													{f.size != null ? f.size.toLocaleString() + ' B' : '—'}
+												</td>
+												<td class="text-xs">
+													{f.lastModified ? f.lastModified.toLocaleString() : '—'}
+												</td>
 											</tr>
 										{/each}
 									</tbody>
@@ -594,9 +596,9 @@
 					<h2 class="card-title text-lg">Instructions</h2>
 					<ul class="list-disc list-inside space-y-1 text-sm opacity-80">
 						<li>
-							NextCloud WebDAV URL format: <code class="text-xs"
-								>https://&lt;host&gt;/remote.php/dav/files/&lt;user&gt;/&lt;path&gt;/</code
-							>
+							NextCloud WebDAV URL format: <code class="text-xs">
+								https://&lt;host&gt;/remote.php/dav/files/&lt;user&gt;/&lt;path&gt;/
+							</code>
 						</li>
 						<li>
 							Use an <strong>App Password</strong> (Settings → Security) rather than your account password.

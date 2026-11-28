@@ -8,8 +8,10 @@
 	import CirclePlusIcon from '@lucide/svelte/icons/circle-plus';
 	import { goto } from '$app/navigation';
 	import HelpButton from '#lib/help/HelpButton.svelte';
+	import { getCollapsedGroups, setGroupCollapsed } from '#lib/services/collapsedGroups';
 
 	let groups: AccountGroup[] = $state([]);
+	let collapsedTitles: string[] = $state([]);
 	let isAddGroupModalOpen = $state(false);
 	let newGroupName = $state('');
 
@@ -19,6 +21,7 @@
 			stored = defaultAccountGroups;
 			await settings.set(SettingKeys.accountGroups, stored);
 		}
+		collapsedTitles = await getCollapsedGroups();
 		groups = stored;
 	});
 
@@ -47,11 +50,12 @@
 	}
 
 	async function toggleGroupCollapse(index: number) {
-		const updatedGroups = groups.map((g, i) =>
-			i === index ? { ...g, collapsed: !g.collapsed } : g
-		);
-		groups = updatedGroups;
-		await settings.set(SettingKeys.accountGroups, updatedGroups);
+		const { title } = groups[index];
+		const collapsed = !collapsedTitles.includes(title);
+		collapsedTitles = collapsed
+			? [...collapsedTitles, title]
+			: collapsedTitles.filter((t) => t !== title);
+		await setGroupCollapsed(title, collapsed);
 	}
 </script>
 
@@ -74,6 +78,7 @@
 			<AccountGroupCard
 				{group}
 				index={i}
+				collapsed={collapsedTitles.includes(group.title)}
 				onAccountClick={(name) => goto(`/accounts/account-xacts/${encodeURIComponent(name)}`)}
 				onToggleCollapse={toggleGroupCollapse}
 			/>

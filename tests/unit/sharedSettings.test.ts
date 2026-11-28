@@ -1,54 +1,77 @@
 /*
-    The shared settings as they travel between devices. The important properties: no secret is sent
-    or shown, and a bad list never damages the settings here.
+    The shared settings as they travel between devices. The important properties: they hold no
+    secrets, and a bad list never damages the settings here.
 */
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import db from '#lib/data/db';
 import { Setting } from '#lib/data/model';
-import { SettingKeys, settings } from '#lib/settings';
+import {
+	DeviceSettingKeys,
+	deviceSettings,
+	MOVED_TO_DEVICE_KEYS,
+	SettingKeys,
+	settings
+} from '#lib/settings';
 import {
 	exportSettingsJson,
 	importSettingsJson,
 	isEmptySettingsJson,
 	readableSettingsJson
 } from '#lib/services/backup';
+import { CREDENTIAL_SETTINGS, SHARED_RULES } from '#lib/services/backup/rules';
 import { settingsFile } from '#lib/services/s3Files';
 import { getLocalData } from '#lib/sync/peerConnection.svelte';
 
-const webdav = (password: string, url = 'https://dav.example.com') =>
-	new Setting(SettingKeys.webdavSettings, JSON.stringify({ url, username: 'alice', password }));
-
-const password = async () =>
-	(await settings.get<{ password: string }>(SettingKeys.webdavSettings))?.password;
+const connection = { url: 'https://dav.example.com', username: 'alice', password: 'local-secret' };
+const currency = new Setting('currency', '"EUR"');
+/** The WebDAV connection as an older version sends it, among the shared settings. */
+const oldWebdav = new Setting(
+	'webdav-settings',
+	JSON.stringify({ ...connection, password: 'their-secret' })
+);
 
 const stored = async () => (await db.settings.toArray()) as Setting[];
+const webdav = () => deviceSettings.get(DeviceSettingKeys.webdavSettings);
 
 beforeEach(async () => {
 	await db.settings.clear();
-	await db.settings.bulkAdd([webdav('local-secret'), new Setting('currency', '"EUR"')]);
+	await db.deviceSettings.clear();
+	await db.settings.add(currency);
+	await deviceSettings.set(DeviceSettingKeys.webdavSettings, connection);
 });
 
-describe('what is sent and shown', () => {
-	it('has no WebDAV password, on any channel', async () => {
+describe('secrets', () => {
+	it('belong to no shared setting', () => {
+		expect(new Set(Object.values(SHARED_RULES))).toEqual(new Set(['plain']));
+		expect(CREDENTIAL_SETTINGS.filter((s) => s.store !== 'device')).toEqual([]);
+		for (const key of MOVED_TO_DEVICE_KEYS) {
+			expect(Object.values(SettingKeys)).not.toContain(key);
+			expect(Object.values(DeviceSettingKeys)).toContain(key);
+		}
+	});
+
+	it('of this device are sent on no channel', async () => {
 		const exported = await exportSettingsJson();
 		const peer = (await getLocalData(['settings'])).settings!;
 		const s3 = new TextDecoder().decode((await settingsFile().read())!);
 
 		for (const text of [exported, peer, s3]) {
-			expect(text).toContain('https://dav.example.com');
+			expect(text).toContain('currency');
 			expect(text).not.toContain('local-secret');
+			expect(text).not.toContain('dav.example.com');
 		}
 	});
 
-	it('blanks the password of a list from an older version, and gives equal lists equal text', () => {
-		const old = JSON.stringify([webdav('their-secret'), new Setting('currency', '"EUR"')], null, 2);
-		const current = JSON.stringify([new Setting('currency', '"EUR"'), webdav('')]);
+	it('in a list from an older version are not shown, and equal lists give equal text', () => {
+		const old = JSON.stringify([oldWebdav, currency], null, 2);
 
 		expect(readableSettingsJson(old)).not.toContain('their-secret');
-		expect(readableSettingsJson(old)).toBe(readableSettingsJson(current));
+		expect(readableSettingsJson(old)).toBe(readableSettingsJson(JSON.stringify([currency])));
 	});
+});
 
+describe('exportSettingsJson', () => {
 	it('is a list that can be imported, also after a value was set to undefined', async () => {
 		await settings.set(SettingKeys.userBookFilename, undefined);
 
@@ -101,17 +124,18 @@ describe('importSettingsJson', () => {
 		expect((await stored()).map((s) => [s.key, s.value])).toEqual([['currency', '"USD"']]);
 	});
 
-	it('keeps the password here for the same server', async () => {
-		await importSettingsJson(JSON.stringify([webdav('')]));
+	it('leaves out what is a device setting now, and keeps the connection here', async () => {
+		await importSettingsJson(JSON.stringify([oldWebdav, entry]));
 
-		expect(await password()).toBe('local-secret');
+		expect((await stored()).map((s) => s.key)).toEqual(['currency']);
+		expect(await webdav()).toEqual(connection);
 	});
 
-	it('does not take a password from the list', async () => {
-		await importSettingsJson(JSON.stringify([webdav('their-secret')]));
-		expect(await password()).toBe('local-secret');
+	it('rejects a list that holds nothing else', async () => {
+		const before = await stored();
 
-		await importSettingsJson(JSON.stringify([webdav('their-secret', 'https://other.example.com')]));
-		expect(await password()).toBe('');
+		await expect(importSettingsJson(JSON.stringify([oldWebdav]))).rejects.toThrow('empty');
+
+		expect(await stored()).toEqual(before);
 	});
 });

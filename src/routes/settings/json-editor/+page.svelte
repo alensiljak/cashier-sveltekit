@@ -24,7 +24,7 @@
 	}
 
 	onMount(async () => {
-		// Passwords included: this is where the stored settings are edited.
+		// The stored values as they are: this is where the settings are edited.
 		const rows = await settings.getAllWithSecrets();
 		const obj: Record<string, unknown> = {};
 		for (const row of rows) {

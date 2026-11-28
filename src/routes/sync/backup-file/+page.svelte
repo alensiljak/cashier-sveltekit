@@ -308,7 +308,7 @@
 		}
 		if (result.unmatched) {
 			out.push(
-				'Some credentials of this older file were not restored, as they belong to connections this device does not have. Restore Shared settings and This device with them.'
+				'Some credentials of this older file were not restored, as they belong to connections this device does not have. Restore This device with them.'
 			);
 		}
 		if (result.notificationsOff) {

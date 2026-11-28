@@ -10,7 +10,7 @@
 	import NetWorthMountainChart from './NetWorthMountainChart.svelte';
 	import { type Period } from './PeriodPicker.svelte';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
-	import { SettingKeys, settings } from '#lib/settings';
+	import { DeviceSettingKeys, deviceSettings, SettingKeys, settings } from '#lib/settings';
 	import { formatAmount } from '#lib/utils/formatter';
 	import { goto } from '$app/navigation';
 
@@ -41,7 +41,7 @@
 
 	onMount(async () => {
 		// Load saved period first so loadData() uses the right window.
-		const saved = await settings.get<Period>(SettingKeys.netWorthPeriod);
+		const saved = await deviceSettings.get<Period>(DeviceSettingKeys.netWorthPeriod);
 		if (saved?.n && saved?.unit) period = saved;
 
 		const currency = await settings.get<string>(SettingKeys.currency);

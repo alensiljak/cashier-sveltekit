@@ -13,12 +13,11 @@
 	type Props = {
 		group: AccountGroup;
 		index: number;
+		collapsed?: boolean;
 		onAccountClick?: (accountName: string) => void;
 		onToggleCollapse?: (index: number) => void;
 	};
-	let { group, index, onAccountClick, onToggleCollapse }: Props = $props();
-
-	let collapsed = $derived(group.collapsed ?? false);
+	let { group, index, collapsed = false, onAccountClick, onToggleCollapse }: Props = $props();
 
 	let accounts: Account[] = $state([]);
 	let maxBalance = $state(0);
@@ -194,13 +193,13 @@
 				class="flex w-full flex-wrap justify-end gap-x-4 gap-y-0.5 border-t-4 border-double border-base-200 px-3 py-1 text-sm font-semibold"
 			>
 				{#each Object.entries(currencyTotals) as [currency, total]}
-					<span
-						>{total.toLocaleString(undefined, {
+					<span>
+						{total.toLocaleString(undefined, {
 							minimumFractionDigits: 2,
 							maximumFractionDigits: 2
 						})}
-						{currency}</span
-					>
+						{currency}
+					</span>
 				{/each}
 			</div>
 		{/if}

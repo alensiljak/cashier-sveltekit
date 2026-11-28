@@ -2,7 +2,7 @@
 	import Fab from '#lib/components/FAB.svelte';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import { DEFAULT_EXPENSES_CARD_ROLLING_DAYS } from '#lib/constants';
-	import { SettingKeys, settings } from '#lib/settings';
+	import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import { onMount } from 'svelte';
 
@@ -13,15 +13,16 @@
 
 	onMount(async () => {
 		periodType =
-			(await settings.get<PeriodType>(SettingKeys.expensesCardPeriodType)) ?? 'calendar-month';
+			(await deviceSettings.get<PeriodType>(DeviceSettingKeys.expensesCardPeriodType)) ??
+			'calendar-month';
 		rollingDays =
-			(await settings.get<number>(SettingKeys.expensesCardRollingDays)) ??
+			(await deviceSettings.get<number>(DeviceSettingKeys.expensesCardRollingDays)) ??
 			DEFAULT_EXPENSES_CARD_ROLLING_DAYS;
 	});
 
 	async function onFabClicked() {
-		await settings.set(SettingKeys.expensesCardPeriodType, periodType);
-		await settings.set(SettingKeys.expensesCardRollingDays, rollingDays);
+		await deviceSettings.set(DeviceSettingKeys.expensesCardPeriodType, periodType);
+		await deviceSettings.set(DeviceSettingKeys.expensesCardRollingDays, rollingDays);
 
 		history.back();
 	}

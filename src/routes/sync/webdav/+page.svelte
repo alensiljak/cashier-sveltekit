@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
-	import { settings, deviceSettings, SettingKeys, DeviceSettingKeys } from '#lib/settings';
+	import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 	import {
 		exportSettingsJson,
 		importSettingsJson,
@@ -69,8 +69,8 @@
 	}
 
 	onMount(async () => {
-		const saved = await settings.get<{ url: string; username: string; password: string }>(
-			SettingKeys.webdavSettings
+		const saved = await deviceSettings.get<{ url: string; username: string; password: string }>(
+			DeviceSettingKeys.webdavSettings
 		);
 		webdavUrl = saved?.url ?? '';
 		webdavUsername = saved?.username ?? '';

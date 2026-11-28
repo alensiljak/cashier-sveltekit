@@ -336,22 +336,24 @@ describe('previewRestore', () => {
 describe('WebDAV password', () => {
 	const webdav = (password: string, overrides: Record<string, string> = {}) =>
 		new Setting(
-			SettingKeys.webdavSettings,
+			DeviceSettingKeys.webdavSettings,
 			JSON.stringify({ url: 'https://dav.example.com', username: 'alice', password, ...overrides })
 		);
 	const stored = async () =>
-		JSON.parse((await db.settings.get(SettingKeys.webdavSettings)).value) as Record<string, string>;
+		(await deviceSettings.get<Record<string, string>>(DeviceSettingKeys.webdavSettings))!;
+	const device = { sections: ['device'] } satisfies BackupOptions;
 
 	beforeEach(async () => {
-		await db.settings.put(webdav('s3cret'));
+		await db.deviceSettings.clear();
+		await db.deviceSettings.put(webdav('s3cret'));
 	});
 
 	it('is left out of the backup, keeping the rest of the WebDAV settings', async () => {
-		const text = await createBackup(basic);
+		const text = await createBackup(device);
 
 		expect(text).not.toContain('s3cret');
-		const entry = JSON.parse(text).settings.find(
-			(s: Setting) => s.key === SettingKeys.webdavSettings
+		const entry = JSON.parse(text).device.settings.find(
+			(s: Setting) => s.key === DeviceSettingKeys.webdavSettings
 		);
 		expect(JSON.parse(entry.value)).toEqual({
 			url: 'https://dav.example.com',
@@ -361,13 +363,13 @@ describe('WebDAV password', () => {
 	});
 
 	it('does not change the stored setting when a backup is made', async () => {
-		await createBackup(basic);
+		await createBackup(device);
 
 		expect((await stored()).password).toBe('s3cret');
 	});
 
 	it('is kept on this device when restoring a backup for the same server and user', async () => {
-		const backup = await createBackup(basic);
+		const backup = await createBackup(device);
 
 		await restoreBackup(backup);
 
@@ -386,8 +388,8 @@ describe('WebDAV password', () => {
 	});
 
 	it('is left blank on a device that has no password yet', async () => {
-		const backup = await createBackup(basic);
-		await db.settings.clear();
+		const backup = await createBackup(device);
+		await db.deviceSettings.clear();
 
 		await restoreBackup(backup);
 
@@ -401,11 +403,56 @@ describe('WebDAV password', () => {
 	});
 
 	it('tolerates a WebDAV setting that is not valid JSON', async () => {
-		await db.settings.put(new Setting(SettingKeys.webdavSettings, 'not json'));
+		await db.deviceSettings.put(new Setting(DeviceSettingKeys.webdavSettings, 'not json'));
 
-		expect(JSON.parse(await createBackup(basic)).settings.map((s: Setting) => s.value)).toContain(
-			'not json'
-		);
+		const backup = JSON.parse(await createBackup(device));
+
+		expect(backup.device.settings.map((s: Setting) => s.value)).toContain('not json');
+	});
+});
+
+describe('settings of an older file that are device settings now', () => {
+	const moved = [
+		new Setting('webdav-settings', JSON.stringify({ url: 'https://dav.example.com' })),
+		new Setting('netWorth.period', '"ytd"'),
+		new Setting('expensesCard.periodType', '"rolling-days"'),
+		new Setting('expensesCard.rollingDays', '14'),
+		new Setting('prices.skippedProviders', '["yahoo"]')
+	];
+	const file = (list: Setting[]) => JSON.stringify({ version: 2, settings: list });
+
+	beforeEach(() => db.deviceSettings.clear());
+
+	it('are restored with This device, not as shared settings', async () => {
+		const text = file([...moved, new Setting('currency', '"USD"')]);
+		expect(inspectBackup(text)).toMatchObject({
+			sections: ['settings', 'device'],
+			counts: { settings: 1 }
+		});
+
+		const result = await restoreBackup(text);
+
+		expect(result.predecessor).toBeUndefined();
+		expect((await db.settings.toArray()).map((s: Setting) => s.key)).toEqual(['currency']);
+		for (const { key, value } of moved) {
+			expect((await db.deviceSettings.get(key))?.value).toBe(value);
+		}
+	});
+
+	it('leave a file that has nothing else without shared settings', async () => {
+		const result = await restoreBackup(file(moved));
+
+		expect(result.restored).toEqual(['device']);
+		expect(await db.settings.count()).toBe(2);
+	});
+
+	it('stay out when This device is not restored', async () => {
+		await restoreBackup(file([...moved, new Setting('currency', '"USD"')]), {
+			sections: ['settings']
+		});
+
+		expect(await db.deviceSettings.get('webdav-settings')).toBeUndefined();
+		expect(await db.settings.get('webdav-settings')).toBeUndefined();
 	});
 });
 
@@ -453,12 +500,11 @@ async function seedCredentials() {
 		passphrase: 'dav-passphrase'
 	});
 	await deviceSettings.set(DeviceSettingKeys.peerName, 'Phone');
-	await db.settings.put(
-		new Setting(
-			SettingKeys.webdavSettings,
-			JSON.stringify({ url: 'https://dav.example.com', username: 'alice', password: 'dav-pass' })
-		)
-	);
+	await deviceSettings.set(DeviceSettingKeys.webdavSettings, {
+		url: 'https://dav.example.com',
+		username: 'alice',
+		password: 'dav-pass'
+	});
 }
 
 const s3Stored = async () => (await deviceSettings.get<typeof s3>(DeviceSettingKeys.s3Settings))!;
@@ -529,7 +575,9 @@ describe('credentials', () => {
 			enabled: true,
 			passphrase: 'dav-passphrase'
 		});
-		expect(await settings_get(SettingKeys.webdavSettings)).toMatchObject({ password: 'dav-pass' });
+		expect(await deviceSettings.get(DeviceSettingKeys.webdavSettings)).toMatchObject({
+			password: 'dav-pass'
+		});
 	});
 
 	it('restore everything else, and say so, with the wrong passphrase', async () => {
@@ -593,11 +641,6 @@ describe('credentials', () => {
 		);
 	});
 });
-
-async function settings_get(key: string) {
-	const row = await db.settings.get(key);
-	return row ? JSON.parse(row.value) : null;
-}
 
 describe('device section', () => {
 	beforeEach(async () => {
@@ -879,7 +922,9 @@ describe('every credential', () => {
 		for (const [key, value] of whole) expect(await deviceSettings.get(key)).toEqual(value);
 		expect(await deviceSettings.get(DeviceSettingKeys.proxy)).toEqual(proxy);
 		expect(await s3Stored()).toEqual(s3);
-		expect(await settings_get(SettingKeys.webdavSettings)).toMatchObject({ password: 'dav-pass' });
+		expect(await deviceSettings.get(DeviceSettingKeys.webdavSettings)).toMatchObject({
+			password: 'dav-pass'
+		});
 		// Nothing but the credentials.
 		expect(await deviceSettings.get(DeviceSettingKeys.peerName)).toBeNull();
 	});

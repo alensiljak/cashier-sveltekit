@@ -6,7 +6,7 @@
  * (`QUOTE:source/SYMBOL`); it maps to a registered provider id.
  */
 
-import { settings, SettingKeys } from '#lib/settings';
+import { deviceSettings, DeviceSettingKeys, settings, SettingKeys } from '#lib/settings';
 import fullLedgerService from '#lib/services/ledgerWorkerClient';
 import { parsePriceMeta } from './bookPricePlan';
 
@@ -62,7 +62,7 @@ export async function setProviderEnabled(providerId: string, enabled: boolean): 
 
 /** Provider ids unticked on the Price Download page (left out of the download, not switched off). */
 export async function getSkippedProviders(): Promise<string[]> {
-	const stored = await settings.get<unknown>(SettingKeys.priceSkippedProviders);
+	const stored = await deviceSettings.get<unknown>(DeviceSettingKeys.priceSkippedProviders);
 	return Array.isArray(stored) ? stored.filter((s): s is string => typeof s === 'string') : [];
 }
 
@@ -70,7 +70,7 @@ export async function setProviderSkipped(providerId: string, skipped: boolean): 
 	const set = new Set(await getSkippedProviders());
 	if (skipped) set.add(providerId);
 	else set.delete(providerId);
-	await settings.set(SettingKeys.priceSkippedProviders, [...set].sort());
+	await deviceSettings.set(DeviceSettingKeys.priceSkippedProviders, [...set].sort());
 }
 
 export interface BookSource {

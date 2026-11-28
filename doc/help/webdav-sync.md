@@ -2,7 +2,7 @@
 
 WebDAV Sync exchanges your data with a folder on a WebDAV server, so that several Cashier devices can share it. It is [sync](/help/sync), not a backup: to keep a copy of your data as it is now, use [Backup](/help/backup).
 
-Before using it, open **WebDAV Config** from the toolbar menu (also under Settings) and set the folder URL, username, and password/app token.
+Before using it, open **WebDAV Config** from the toolbar menu (also under Settings) and set the folder URL, username, and password/app token. They are kept on this device and are not synced, so set them on each device.
 
 ## Files
 
@@ -24,7 +24,7 @@ The uploaded changes pile up in the folder. **Compact now** (next to the refresh
 
 ## Encryption
 
-**Settings and credentials:** the shared settings are sent without the WebDAV password, and comparison and preview views do not show it. A password in a copy that an older version uploaded is ignored. Taking settings from elsewhere keeps the password on this device, as long as the server URL and user name are the same; otherwise enter it again in **WebDAV Config**. An empty settings list is not uploaded, and a list that is empty or damaged is not applied: your settings stay as they are, and an error is shown.
+**Settings and credentials:** the shared settings hold no passwords or keys. The WebDAV connection is not part of them, so taking settings from elsewhere never changes it. A connection in a copy that an older version uploaded is ignored. An empty settings list is not uploaded, and a list that is empty or damaged is not applied: your settings stay as they are, and an error is shown.
 
 In **WebDAV Config** you can switch on **Encrypt synced transactions**. The files of the working set and the scheduled transactions are then encrypted with a passphrase before they leave the device (the shared settings are not). Use the same passphrase on every device; it is kept on the device only.
 

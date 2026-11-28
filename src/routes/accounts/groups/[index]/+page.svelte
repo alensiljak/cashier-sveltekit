@@ -8,6 +8,7 @@
 	import { selectionMetadata } from '#lib/data/mainStore';
 	import { SelectionType } from '#lib/enums';
 	import { SelectionModeMetadata, SettingKeys, settings, type AccountGroup } from '#lib/settings';
+	import { renameCollapsedGroup, setGroupCollapsed } from '#lib/services/collapsedGroups';
 	import Notifier from '#lib/utils/notifier';
 	import DragReorderList from '#lib/components/DragReorderList.svelte';
 	import CheckIcon from '@lucide/svelte/icons/check';
@@ -78,8 +79,9 @@
 	async function onDeleteGroupConfirmed() {
 		isDeleteGroupConfirmationOpen = false;
 		const currentGroups = (await settings.get<AccountGroup[]>(SettingKeys.accountGroups)) ?? [];
-		currentGroups.splice(groupIndex, 1);
+		const [deleted] = currentGroups.splice(groupIndex, 1);
 		settings.set(SettingKeys.accountGroups, currentGroups);
+		if (deleted) await setGroupCollapsed(deleted.title, false);
 		Notifier.success('Group deleted');
 		history.back();
 	}
@@ -118,8 +120,10 @@
 		}
 		const currentGroups = (await settings.get<AccountGroup[]>(SettingKeys.accountGroups)) ?? [];
 		if (currentGroups[groupIndex]) {
+			const previous = currentGroups[groupIndex].title;
 			currentGroups[groupIndex].title = trimmed;
 			await settings.set(SettingKeys.accountGroups, currentGroups);
+			await renameCollapsedGroup(previous, trimmed);
 			groupTitle = trimmed;
 			Notifier.success('Group renamed');
 		}
@@ -239,13 +243,17 @@
 			<button
 				type="button"
 				class="btn btn-ghost"
-				onclick={() => (isDeleteGroupConfirmationOpen = false)}>Cancel</button
+				onclick={() => (isDeleteGroupConfirmationOpen = false)}
 			>
+				Cancel
+			</button>
 			<button
 				type="button"
 				class="btn btn-error text-error-content"
-				onclick={onDeleteGroupConfirmed}>Delete</button
+				onclick={onDeleteGroupConfirmed}
 			>
+				Delete
+			</button>
 		</footer>
 	</div>
 </dialog>
@@ -269,9 +277,13 @@
 		</article>
 		<footer class="flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={closeModal}>Cancel</button>
-			<button type="button" class="btn btn-primary text-primary-content" onclick={onDeleteConfirmed}
-				>OK</button
+			<button
+				type="button"
+				class="btn btn-primary text-primary-content"
+				onclick={onDeleteConfirmed}
 			>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>

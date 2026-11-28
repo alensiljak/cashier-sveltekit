@@ -86,7 +86,7 @@ A user who wants old values to stay current uses a partial restore.
 The shared settings are a CRDT document with one entry for each setting, like the two transaction stores. They then use the same sync, upload queue, history and browser.
 
 - Changes to different settings merge. If two devices change the same setting before they sync, one value wins without a question, and not necessarily the newer one. A compound value, such as the account groups, is one setting.
-- Settings that belong to one device move out of the shared ones, to make this less likely. Collapsed account groups are saved on the device. Other preferences, such as report filters and card periods, are reviewed during planning.
+- Settings that belong to one device are device settings, which makes this less likely: which account groups are collapsed (by title), the periods of the Expenses and Net Worth cards, and the price providers unticked on the Price Download page. The report filters stay shared, as choosing what to hide is work worth doing once. So do the other preferences, such as the date formats and the forecast.
 - **Shared settings hold no secrets.** The whole WebDAV connection moves to the device settings, like the S3 one. A secret that enters the document would stay in uploaded changes and snapshots.
 - **Moving the existing settings.** Each device converts its own settings, and the documents are then merged, as for transactions. The devices are assumed to have been synced before: where the values are equal, it does not matter which one wins. When two separately made documents first meet, the differences are shown before they are merged, as in [Initialize](#initialize), and the chosen values are written as new changes.
 - Writing a value that is already there makes no change.
@@ -97,7 +97,7 @@ The shared settings are a CRDT document with one entry for each setting, like th
 
 This device is not synced, and a new device creates its own. A saved file can still hold it, which helps with a full restore. The device settings are not a CRDT document, as nothing merges them: a restore overwrites the ones the file has.
 
-In a saved file it holds the portable device settings (home cards, device name, notifications, sync options, speech engine, speech language, voice mode, Mistral model and stale-sync days), the sync setup, the trusted and removed devices and the source device ID.
+In a saved file it holds the portable device settings (home cards and their periods, collapsed account groups, skipped price providers, device name, notifications, sync options, speech engine, speech language, voice mode, Mistral model and stale-sync days), the sync setup, the trusted and removed devices and the source device ID.
 
 Folder names are not included. A folder has to be picked again, so showing its old name would be misleading. This also applies when an older file holds them. Notifications are restored as enabled only if the browser permission is already granted. The reminder time is always restored.
 
@@ -411,6 +411,8 @@ services/backup/
 
 - Without the passphrase, or with a wrong one, the rest of a file that encrypts only its credentials can still be restored, and the result says so.
 - An empty settings list is not restored.
+- Formats 1 and 2 hold the WebDAV connection, the card periods and the skipped price providers among the shared settings. Their readers move these to This device, the WebDAV password with its connection. A file without This device then has one with only these, from no known device.
+- The same keys are left out of a list of shared settings that sync brings in, as one from an older version may hold them.
 - Trusted devices are added: none is overwritten, and a removed device is not brought back. `fileSyncInitializedAt` is removed from added ones, as the file-sync baseline it refers to is not restored. With it, pairing would never create the baseline again.
 - An old file can trust a device that was removed later. A new device does not know until it receives the removal.
 - Missing tracked secrets are recorded, and the configuration pages mark them as required.
@@ -445,5 +447,6 @@ These belong in the help pages too.
 | pairing by invitation with approval; introductions; remove and evict                      | sending connections at joining, and the QR code                   |
 | the script that reads files of the built formats                                          | the security key, the Devices page, removal and sign-out as above |
 | keeping sync complete after a removal, without screens                                    |                                                                   |
+| shared settings without secrets or the settings of one device                             |                                                                   |
 
 Until the new parts are built, the app behaves as the help pages describe.

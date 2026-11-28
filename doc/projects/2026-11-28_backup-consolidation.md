@@ -126,10 +126,14 @@ Done. First, as it was the one part of the design that had only been tried with 
 
 ## Step 10: shared and device settings
 
-- [ ] Move the WebDAV connection to the device settings, with a migration; change the backup rules. Formats 1 and 2 still restore it
-- [ ] Move which account groups are collapsed to the device settings
-- [ ] Review the other shared settings that may belong to a device, such as report filters, card periods and skipped price providers. Ask about each candidate
-- [ ] Tests: the migration, and that no shared setting holds a secret
+Done.
+
+- [x] Move the WebDAV connection to the device settings, with a migration; change the backup rules. Formats 1 and 2 still restore it
+- [x] Move which account groups are collapsed to the device settings
+- [x] Review the other shared settings that may belong to a device. Moved: the card periods and the skipped price providers. Kept shared: the report filters and all the rest
+- [x] Leave the moved keys out of a settings list that sync brings in
+- [x] Tests: the migration (`tests/unit/deviceSettingsMigration.test.ts`), and that no shared setting holds a secret. The v3 sample was changed to match, as format 3 is not released
+- [ ] By hand: on a device with data, check after the update that WebDAV still syncs and that collapsed groups and card periods are unchanged
 
 ## Step 11: shared settings as a CRDT document
 
@@ -266,8 +270,6 @@ From reading the code; not reproduced. The step that deals with each is in brack
 - S3's check includes shared settings and Beancount files, which **Sync now** does not transfer. WebDAV's check and **Sync now** leave settings out (11, 14)
 - WebDAV uploads shared settings without asking, also over newer ones (11)
 - The automatic upload skips its run when offline and schedules no retry (14)
-- Which account groups are collapsed is saved in the shared settings (10)
-- The WebDAV password is stored in the shared settings; the export for sync and backup blanks it (10)
 - On Trusted Devices, **Remove** and **Evict** clean up a device's data in S3 only. WebDAV has its own clean-up on its sync page. Removing unseen devices leaves their data in both (18)
 - An eviction is accepted only from a device that the receiver trusts (`sync/revocations.ts`), so a replacement device that the lost one never trusted cannot evict it there. Eviction removes no data or secrets (18)
-- A backup with credentials, under a passphrase chosen at that moment, gives whoever can use the app all its secrets. The settings JSON editor shows the WebDAV password (10, 12)
+- A backup with credentials, under a passphrase chosen at that moment, gives whoever can use the app all its secrets (12)

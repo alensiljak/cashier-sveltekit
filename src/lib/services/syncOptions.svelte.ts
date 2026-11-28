@@ -2,13 +2,7 @@
 	Which backup/sync options the user has enabled on this device.
 	Drives the menu entries and the Sync card in Settings.
 */
-import {
-	DeviceSettingKeys,
-	SettingKeys,
-	deviceSettings,
-	settings,
-	type DeviceSettingKey
-} from '#lib/settings';
+import { DeviceSettingKeys, deviceSettings, type DeviceSettingKey } from '#lib/settings';
 
 export type SyncOption = 'webdav' | 's3' | 'peer';
 
@@ -22,7 +16,7 @@ const enabledKeys: Record<SyncOption, DeviceSettingKey> = {
 async function isConfigured(option: SyncOption): Promise<boolean> {
 	switch (option) {
 		case 'webdav':
-			return !!(await settings.get<{ url?: string }>(SettingKeys.webdavSettings))?.url;
+			return !!(await deviceSettings.get<{ url?: string }>(DeviceSettingKeys.webdavSettings))?.url;
 		case 's3':
 			return !!(await deviceSettings.get(DeviceSettingKeys.s3Settings));
 		case 'peer':

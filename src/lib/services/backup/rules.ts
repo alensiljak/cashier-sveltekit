@@ -37,11 +37,12 @@ export type BackupRule = 'plain' | 'excluded' | WholeSecretRule | SecretFieldsRu
 type ValueOf<T> = T[keyof T];
 
 /**
- * Shared settings. The whole table is backed up and synced, so none can be excluded. Besides
- * these keys it holds the importer configs (`importer.<id>`), which are plain: they must not
- * contain secrets (see importers/config.ts).
+ * Shared settings. The whole table is backed up and synced, so none can be excluded, and none may
+ * hold a secret: a setting that does has to be a device setting. Besides these keys the table
+ * holds the importer configs (`importer.<id>`), which must not contain secrets either (see
+ * importers/config.ts).
  */
-export const SHARED_RULES: Record<ValueOf<typeof SettingKeys>, 'plain' | SecretFieldsRule> = {
+export const SHARED_RULES: Record<ValueOf<typeof SettingKeys>, 'plain'> = {
 	[SettingKeys.assetAllocationDefinition]: 'plain',
 	[SettingKeys.rootInvestmentAccount]: 'plain',
 	[SettingKeys.currency]: 'plain',
@@ -52,15 +53,8 @@ export const SHARED_RULES: Record<ValueOf<typeof SettingKeys>, 'plain' | SecretF
 	[SettingKeys.syncAaValues]: 'plain',
 	[SettingKeys.syncPayees]: 'plain',
 	[SettingKeys.syncOpeningBalances]: 'plain',
-	[SettingKeys.netWorthPeriod]: 'plain',
 	[SettingKeys.peerRelayStrategy]: 'plain',
 	[SettingKeys.accountGroups]: 'plain',
-	[SettingKeys.webdavSettings]: {
-		secretFields: ['password'],
-		identity: ['url', 'username'],
-		label: 'webdav',
-		track: true
-	},
 	[SettingKeys.dateFormat]: 'plain',
 	[SettingKeys.shortDateFormat]: 'plain',
 	[SettingKeys.importBookFileSpec]: 'plain',
@@ -69,8 +63,6 @@ export const SHARED_RULES: Record<ValueOf<typeof SettingKeys>, 'plain' | SecretF
 	[SettingKeys.expenseTrendHiddenAccounts]: 'plain',
 	[SettingKeys.budgetDefinition]: 'plain',
 	[SettingKeys.taxReportConfig]: 'plain',
-	[SettingKeys.expensesCardPeriodType]: 'plain',
-	[SettingKeys.expensesCardRollingDays]: 'plain',
 	[SettingKeys.priceProvider]: 'plain',
 	[SettingKeys.priceTargetFile]: 'plain',
 	[SettingKeys.priceWriteMode]: 'plain',
@@ -78,8 +70,7 @@ export const SHARED_RULES: Record<ValueOf<typeof SettingKeys>, 'plain' | SecretF
 	[SettingKeys.priceCatalogueSelection]: 'plain',
 	[SettingKeys.priceNicknames]: 'plain',
 	[SettingKeys.priceIgnored]: 'plain',
-	[SettingKeys.priceDisabledProviders]: 'plain',
-	[SettingKeys.priceSkippedProviders]: 'plain'
+	[SettingKeys.priceDisabledProviders]: 'plain'
 };
 
 /**
@@ -90,6 +81,17 @@ export const SHARED_RULES: Record<ValueOf<typeof SettingKeys>, 'plain' | SecretF
 export const DEVICE_RULES: Record<ValueOf<typeof DeviceSettingKeys>, BackupRule> = {
 	[DeviceSettingKeys.priceCatalogues]: 'excluded',
 	[DeviceSettingKeys.visibleCards]: 'plain',
+	[DeviceSettingKeys.collapsedAccountGroups]: 'plain',
+	[DeviceSettingKeys.netWorthPeriod]: 'plain',
+	[DeviceSettingKeys.expensesCardPeriodType]: 'plain',
+	[DeviceSettingKeys.expensesCardRollingDays]: 'plain',
+	[DeviceSettingKeys.priceSkippedProviders]: 'plain',
+	[DeviceSettingKeys.webdavSettings]: {
+		secretFields: ['password'],
+		identity: ['url', 'username'],
+		label: 'webdav',
+		track: true
+	},
 	[DeviceSettingKeys.peerId]: 'excluded',
 	[DeviceSettingKeys.peerName]: 'plain',
 	[DeviceSettingKeys.previousDeviceId]: 'excluded',
@@ -191,10 +193,7 @@ const specsOf = (store: SettingStore, rules: Record<string, BackupRule>): Secret
 	);
 
 /** The settings with secret fields. */
-export const SECRET_SPECS: SecretSpec[] = [
-	...specsOf('settings', SHARED_RULES),
-	...specsOf('device', DEVICE_RULES)
-];
+export const SECRET_SPECS: SecretSpec[] = specsOf('device', DEVICE_RULES);
 
 /** Every setting that holds a secret. A restore writes no other setting from the credentials. */
 export const CREDENTIAL_SETTINGS: CredentialSetting[] = [

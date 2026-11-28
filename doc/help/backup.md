@@ -11,14 +11,14 @@ Tick what the backup should include:
 - **Shared settings** — accounts, groups, budget, formats, forecast and the other settings your devices share. On at first.
 - **Working set** — the new transactions you entered. On at first.
 - **Scheduled transactions** — on at first.
-- **This device** — the device settings (home cards, device name, notifications, the WebDAV, S3 and Peer Sync options, HTTP proxy, speech settings, the stale-sync warning) and the trusted Peer Sync devices, so you do not have to pair every device again. On at first. The device's own signing key and sync progress are not included, and neither are the names of the import and export folders.
+- **This device** — the device settings (home cards and their periods, collapsed account groups, skipped price providers, device name, notifications, the WebDAV connection, the WebDAV, S3 and Peer Sync options, HTTP proxy, speech settings, the stale-sync warning) and the trusted Peer Sync devices, so you do not have to pair every device again. On at first. The device's own signing key and sync progress are not included, and neither are the names of the import and export folders.
 - **Credentials** — off at first, see below.
 
 Click **Backup** to download a compressed file (`.json.gz`) named with the current date and time, or **Share** to send it via your device's share sheet (where supported by the browser). Where the browser cannot share a compressed file, Share sends it as plain JSON, which can be restored the same way.
 
 ### Credentials
 
-Without **Credentials**, the file contains none: no passwords, keys or tokens. The rest of a connection (server URL, bucket, user name, proxy URL) is in **Shared settings** (WebDAV) or **This device**, so after a restore you only fill in the blanks, for instance by copying the values from your password manager. The pages mark the missing WebDAV and S3 fields as **required**.
+Without **Credentials**, the file contains none: no passwords, keys or tokens. The rest of a connection (server URL, bucket, user name, proxy URL) is in **This device**, so after a restore you only fill in the blanks, for instance by copying the values from your password manager. The pages mark the missing WebDAV and S3 fields as **required**.
 
 With **Credentials** switched on, the file also holds all of these, whatever else you ticked:
 
@@ -101,5 +101,7 @@ On a device that has already synced, the backup's device is not taken over: it s
 ## Older backup files
 
 Files made before the format version existed (settings and scheduled transactions only) can still be restored.
+
+Files of backup format 1 and 2 keep the WebDAV connection, the card periods and the skipped price providers with the shared settings. These are device settings now, so they are restored with **This device**, which such a file then offers even if it holds nothing else for it.
 
 Files of backup format 1 and 2 hold the scheduled transactions as a list, without their history. Restoring them **adds** the entries this device does not have; existing ones stay as they are and nothing is deleted. Without history, sync cannot tell that the restored entries are older. After a sync, deleted entries can come back, or old versions can replace newer edits, also on other devices. This applies even if you destroyed the store first. If sync has your current scheduled transactions, leave them out of the restore and sync instead.

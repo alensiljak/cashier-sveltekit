@@ -2,7 +2,7 @@
 	import Fab from '#lib/components/FAB.svelte';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import PeriodPicker, { type Period } from '#lib/components/PeriodPicker.svelte';
-	import { SettingKeys, settings } from '#lib/settings';
+	import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import { onMount } from 'svelte';
 
@@ -11,12 +11,12 @@
 	let period = $state<Period>({ ...DEFAULT_PERIOD });
 
 	onMount(async () => {
-		const saved = await settings.get<Period>(SettingKeys.netWorthPeriod);
+		const saved = await deviceSettings.get<Period>(DeviceSettingKeys.netWorthPeriod);
 		if (saved?.n && saved?.unit) period = saved;
 	});
 
 	async function onFabClicked() {
-		await settings.set(SettingKeys.netWorthPeriod, period);
+		await deviceSettings.set(DeviceSettingKeys.netWorthPeriod, period);
 		history.back();
 	}
 </script>

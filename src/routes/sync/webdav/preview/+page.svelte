@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import { exportSettingsJson, readableSettingsJson } from '#lib/services/backup';
-	import { settings, SettingKeys } from '#lib/settings';
+	import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 	import { WebDavClient } from '#lib/utils/webdav';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import CopyIcon from '@lucide/svelte/icons/copy';
@@ -31,8 +31,8 @@
 
 		let dav: WebDavClient | null = null;
 		if (source === 'remote') {
-			const saved = await settings.get<{ url: string; username: string; password: string }>(
-				SettingKeys.webdavSettings
+			const saved = await deviceSettings.get<{ url: string; username: string; password: string }>(
+				DeviceSettingKeys.webdavSettings
 			);
 			if (!saved?.url) {
 				error = 'WebDAV not configured.';

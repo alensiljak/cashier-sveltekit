@@ -4,7 +4,8 @@
 
     Never regenerate or edit a sample: it stands for files people already have. v1.json
     was written by the last release of format 1 (the code before commit 23bfd8b2), v2.json
-    by format 2, and v3.json.gz by format 3 when it was completed.
+    by format 2, and v3.json.gz by format 3 when it was completed. Format 3 is not released yet,
+    so its sample changes with the format (see doc/projects/2026-11-28_backup-consolidation.md).
 */
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -48,14 +49,16 @@ async function stored(table: typeof db.settings): Promise<Record<string, unknown
 	return Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value)]));
 }
 
-const shared = (webdavPassword: string) => ({
+const shared = {
 	currency: 'EUR',
-	'importer.ibkr': { cashAccount: 'Assets:IB:Cash-{currency}' },
-	'webdav-settings': {
-		url: 'https://dav.example.com',
-		username: 'alice',
-		password: webdavPassword
-	}
+	'importer.ibkr': { cashAccount: 'Assets:IB:Cash-{currency}' }
+};
+
+/** A device setting. In the files of formats 1 and 2 it is among the shared ones. */
+const webdav = (password: string) => ({
+	url: 'https://dav.example.com',
+	username: 'alice',
+	password
 });
 
 const payees = async () => (await scxStore.list()).map((s) => s.transaction?.payee);
@@ -64,11 +67,11 @@ describe('version 1 sample', () => {
 	it('is described', () => {
 		expect(inspectBackup(sample('v1'))).toEqual({
 			version: 1,
-			sections: ['settings', 'scx'],
+			sections: ['settings', 'scx', 'device'],
 			hasSecrets: false,
 			credentials: [],
 			scxIsList: true,
-			counts: { settings: 3, peers: 0 }
+			counts: { settings: 2, peers: 0 }
 		});
 	});
 
@@ -76,15 +79,18 @@ describe('version 1 sample', () => {
 		const result = await restoreBackup(sample('v1'));
 
 		expect(result).toEqual({
-			restored: ['settings', 'scx'],
+			restored: ['settings', 'scx', 'device'],
 			secrets: 'none',
 			missing: [],
 			stores: { scx: { added: 2, changed: 0, deleted: 0 } }
 		});
-		expect(await stored(db.settings)).toEqual(shared(''));
+		expect(await stored(db.settings)).toEqual(shared);
 		expect(await payees()).toEqual(['Sample Rent', 'Sample Gym']);
-		// Only the (empty) list of fields to fill in.
-		expect(await stored(db.deviceSettings)).toEqual({ restoreMissing: [] });
+		// The WebDAV connection, and the (empty) list of fields to fill in.
+		expect(await stored(db.deviceSettings)).toEqual({
+			'webdav-settings': webdav(''),
+			restoreMissing: []
+		});
 	});
 });
 
@@ -110,7 +116,8 @@ describe('version 2 sample', () => {
 			secretAccessKey: secret('sample-secret-key'),
 			passphrase: secret('sample-s3-passphrase')
 		},
-		'webdav-encryption': { enabled: true, passphrase: secret('sample-dav-passphrase') }
+		'webdav-encryption': { enabled: true, passphrase: secret('sample-dav-passphrase') },
+		'webdav-settings': webdav(secret('sample-dav-password'))
 	});
 	const bookkeeping = ['previousDeviceId', 'previousDeviceHeld', 'restoreMissing'];
 	const storedDevice = async () =>
@@ -133,7 +140,7 @@ describe('version 2 sample', () => {
 			hasSecrets: true,
 			credentials: [],
 			scxIsList: true,
-			counts: { settings: 3, peers: 1 }
+			counts: { settings: 2, peers: 1 }
 		});
 	});
 
@@ -150,7 +157,7 @@ describe('version 2 sample', () => {
 			},
 			predecessor: 'sample-old-device'
 		});
-		expect(await stored(db.settings)).toEqual(shared('sample-dav-password'));
+		expect(await stored(db.settings)).toEqual(shared);
 		expect(await storedDevice()).toEqual(device((value) => value));
 		await expectOtherData();
 	});
@@ -166,7 +173,7 @@ describe('version 2 sample', () => {
 			's3.passphrase',
 			'webdavEncryption.passphrase'
 		]);
-		expect(await stored(db.settings)).toEqual(shared(''));
+		expect(await stored(db.settings)).toEqual(shared);
 		expect(await storedDevice()).toEqual(device(() => ''));
 		await expectOtherData();
 	});
@@ -197,7 +204,7 @@ describe('version 3 sample', () => {
 			hasSecrets: true,
 			credentials: CREDENTIALS,
 			scxIsList: false,
-			counts: { settings: 3, peers: 1 }
+			counts: { settings: 2, peers: 1 }
 		});
 	});
 
@@ -210,8 +217,9 @@ describe('version 3 sample', () => {
 			scx: { added: 2, changed: 0, deleted: 0 },
 			workingSet: { added: 1, changed: 0, deleted: 0 }
 		});
-		expect(await stored(db.settings)).toEqual(shared('sample-dav-password'));
+		expect(await stored(db.settings)).toEqual(shared);
 		expect(await stored(db.deviceSettings)).toMatchObject({
+			'webdav-settings': webdav('sample-dav-password'),
 			peerName: 'Sample phone',
 			proxy: { url: 'https://proxy.example.com/api/proxy', key: 'sample-proxy-key' },
 			's3-settings': { bucket: 'sample-bucket', secretAccessKey: 'sample-secret-key' },

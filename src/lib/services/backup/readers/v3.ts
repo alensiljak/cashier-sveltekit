@@ -29,6 +29,12 @@ import {
 
 const DEVICE_KEYS = [
 	'homeCardNames',
+	'accountGroups.collapsed',
+	'netWorth.period',
+	'expensesCard.periodType',
+	'expensesCard.rollingDays',
+	'prices.skippedProviders',
+	'webdav-settings',
 	'peerName',
 	'peerAutoReload',
 	'peerIceServers',
@@ -52,7 +58,7 @@ const DEVICE_KEYS = [
 ];
 
 const SECRET_SETTINGS: SecretSetting[] = [
-	{ label: 'webdav', store: 'settings', key: 'webdav-settings' },
+	{ label: 'webdav', store: 'device', key: 'webdav-settings' },
 	{ label: 's3', store: 'device', key: 's3-settings' },
 	{ label: 'webdavEncryption', store: 'device', key: 'webdav-encryption' },
 	{ label: 'ice', store: 'device', key: 'peerIceServers' },

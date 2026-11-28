@@ -10,12 +10,12 @@
  */
 
 import { WebDavClient } from '#lib/utils/webdav';
-import { settings, deviceSettings, SettingKeys, DeviceSettingKeys } from '#lib/settings';
+import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import type { DocKind } from '#lib/sync/ydocDevices';
 import { writable } from 'svelte/store';
 import Notifier from '#lib/utils/notifier';
 
-/** Shape of the webdavSettings user setting. */
+/** Shape of the webdavSettings device setting. */
 export interface WebDavSettings {
 	url: string;
 	username: string;
@@ -102,7 +102,7 @@ async function doWebDavBackup(kinds: DocKind[]): Promise<void> {
 	const { isSyncOptionEnabled } = await import('#lib/services/syncOptions.svelte');
 	if (!(await isSyncOptionEnabled('webdav'))) return;
 
-	const cfg = await settings.get<WebDavSettings>(SettingKeys.webdavSettings);
+	const cfg = await deviceSettings.get<WebDavSettings>(DeviceSettingKeys.webdavSettings);
 	if (!cfg?.url) return;
 
 	if (!navigator.onLine) return;

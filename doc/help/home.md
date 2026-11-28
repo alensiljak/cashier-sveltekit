@@ -36,7 +36,7 @@ Projects the balance trend for a chosen set of accounts over a chosen period, us
 
 ### Expenses card
 
-Shows the top 5 Expense categories for the current period as bars sized by amount, with the overall total shown alongside a trend arrow (red for a rise, green for a drop) and the prior period's total for comparison. Amounts are converted to your base currency. Accounts hidden in the Expenses report filter are excluded here too. Configure the period — current calendar month or a rolling number of days — from the cog icon on the card. Tap the card to open the full Expenses report.
+Shows the top 5 Expense categories for the current period as bars sized by amount, with the overall total shown alongside a trend arrow (red for a rise, green for a drop) and the prior period's total for comparison. Amounts are converted to your base currency. Accounts hidden in the Expenses report filter are excluded here too. Configure the period — current calendar month or a rolling number of days — from the cog icon on the card. Each device keeps its own period. Tap the card to open the full Expenses report.
 
 ## Quick entry
 

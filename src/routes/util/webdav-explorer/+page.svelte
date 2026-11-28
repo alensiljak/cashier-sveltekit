@@ -3,7 +3,7 @@
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import ToolbarMenuItem from '#lib/components/ToolbarMenuItem.svelte';
 	import Notifier from '#lib/utils/notifier';
-	import { settings, SettingKeys } from '#lib/settings';
+	import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 	import { WebDavClient, type WebDavEntry } from '#lib/utils/webdav';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
@@ -38,8 +38,8 @@
 	);
 
 	onMount(async () => {
-		const saved = await settings.get<{ url: string; username: string; password: string }>(
-			SettingKeys.webdavSettings
+		const saved = await deviceSettings.get<{ url: string; username: string; password: string }>(
+			DeviceSettingKeys.webdavSettings
 		);
 		url = saved?.url ?? '';
 		username = saved?.username ?? '';

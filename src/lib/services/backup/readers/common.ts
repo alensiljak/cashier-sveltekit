@@ -76,6 +76,40 @@ export function readState(value: unknown, what: string): Uint8Array | undefined 
 	}
 }
 
+/** Shared settings of formats 1 and 2 that have since become device settings. */
+const NOW_DEVICE_KEYS = [
+	'webdav-settings',
+	'netWorth.period',
+	'expensesCard.periodType',
+	'expensesCard.rollingDays',
+	'prices.skippedProviders'
+];
+
+/**
+ * Puts the shared settings of an older file that are device settings now where a restore expects
+ * them: into This device, with their blanked fields and credentials. A file without This device
+ * gets one that holds only these, from no known device.
+ */
+export function moveToDeviceSettings(data: BackupData): BackupData {
+	const isMoved = (key: string) => NOW_DEVICE_KEYS.includes(key);
+	const moved = data.settings?.filter((s) => isMoved(s.key)) ?? [];
+	const rest = data.settings?.filter((s) => !isMoved(s.key));
+	const open = data.openSecrets;
+	const relocate = <T extends { store: SecretSpec['store']; key: string }>(entry: T): T =>
+		isMoved(entry.key) ? { ...entry, store: 'device' } : entry;
+	return {
+		...data,
+		// A list that held nothing else is no list of shared settings any more.
+		settings: moved.length > 0 && rest?.length === 0 ? undefined : rest,
+		device:
+			moved.length > 0
+				? { id: data.device?.id ?? '', settings: [...(data.device?.settings ?? []), ...moved] }
+				: data.device,
+		withheld: data.withheld.map(relocate),
+		openSecrets: open && (async (passphrase) => (await open(passphrase)).map(relocate))
+	};
+}
+
 export function readDevice(value: unknown, keys: string[]): DeviceData | undefined {
 	if (value === undefined) return undefined;
 	if (!isObject(value) || typeof value.id !== 'string' || !Array.isArray(value.settings)) {

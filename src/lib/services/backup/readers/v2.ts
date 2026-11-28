@@ -14,6 +14,7 @@
  */
 import type { BackupData } from '../model';
 import {
+	moveToDeviceSettings,
 	readDevice,
 	readPeers,
 	readScxList,
@@ -53,7 +54,7 @@ const SECRET_SETTINGS: SecretSetting[] = [
 
 export function readV2(file: Record<string, unknown>): BackupData {
 	const scx = readScxList(file.scx);
-	return {
+	return moveToDeviceSettings({
 		version: 2,
 		settings: readSettings(file.settings),
 		scx: scx && { list: scx },
@@ -66,5 +67,5 @@ export function readV2(file: Record<string, unknown>): BackupData {
 			key,
 			fields
 		}))
-	};
+	});
 }

@@ -219,8 +219,7 @@ export async function configuredRemoteIds(): Promise<string[]> {
 		if (isS3Configured(cfg)) remoteIds.push(s3RemoteId(cfg));
 	}
 	if (await isSyncOptionEnabled('webdav')) {
-		const { settings, SettingKeys } = await import('#lib/settings');
-		const cfg = await settings.get<{ url?: string }>(SettingKeys.webdavSettings);
+		const cfg = await deviceSettings.get<{ url?: string }>(DeviceSettingKeys.webdavSettings);
 		if (cfg?.url) remoteIds.push(webDavRemoteId(cfg.url));
 	}
 	return remoteIds;
