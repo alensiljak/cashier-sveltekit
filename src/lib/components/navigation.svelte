@@ -48,6 +48,7 @@
 	import CloudIcon from '@lucide/svelte/icons/cloud';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
 	import TrendingDownIcon from '@lucide/svelte/icons/trending-down';
+	import TagIcon from '@lucide/svelte/icons/tag';
 
 	function closeDrawer(): void {
 		// the new drawer
@@ -328,6 +329,18 @@
 							>
 								<ListTreeIcon />
 								<span>Full Journal</span>
+							</a>
+						</li>
+						<li>
+							<a
+								href="/ledger/prices"
+								class="flex w-full items-center gap-2 py-2 {page.url.pathname === '/ledger/prices'
+									? 'active bg-secondary text-secondary-content'
+									: ''}"
+								onclick={closeDrawer}
+							>
+								<TagIcon />
+								<span>Prices</span>
 							</a>
 						</li>
 					</ul>
