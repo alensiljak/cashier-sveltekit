@@ -48,7 +48,10 @@ class DaisyUIToaster {
 				break;
 		}
 
-		toast.innerHTML = `<span>${options.message}</span>`;
+		// As text, never as HTML: messages can quote a server, a file or a record.
+		const text = document.createElement('span');
+		text.textContent = options.message;
+		toast.appendChild(text);
 		if (options.action) {
 			const { label, onclick } = options.action;
 			const button = document.createElement('button');
