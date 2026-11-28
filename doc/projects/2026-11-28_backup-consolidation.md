@@ -6,17 +6,12 @@ Each step includes its tests, and the help pages for what it changes.
 
 ## Decisions needed
 
-- [ ] **This device in sync** (step 8). Proposed: not synced.
+- [x] **This device in sync** (step 8): not synced.
+- [x] The design of sync, history and restore (step 8).
 
 ## Release and format version
 
 Nothing is deployed until the project is done. So there is **one new format, version 3**. Step 3 starts it and step 6 completes it. Until the release it may change freely, and files made with unfinished versions need not stay readable. Only the released versions, 1 and 2, must still restore.
-
-## Known problems
-
-Each is removed from this list when its step is done.
-
-None at the moment.
 
 ## Step 1: destroy and the delta sync fix
 
@@ -101,12 +96,176 @@ Done, except for the test on a phone.
 - [x] Shared settings can be left out of a backup and of a restore, like the other groups
 - [ ] By hand: restore from onboarding on a phone
 
-## Step 8: align sync with backup
+## Step 8: design of sync, history and restore
 
-After backup is consolidated.
+Done. After backup was consolidated, the scope grew from aligning sync with backup to combining sync, history and restore. The goals and the decisions are in the design, [backup.md](../backup.md). Steps 9 to 20 build it.
 
-- [x] Wording: backup and sync are told apart, and the data has the same names everywhere, with a help page for Sync. The order of the options is not aligned yet
-- [ ] Define the distinction in more detail
-- [ ] Review what each channel offers and where wording, options and behaviour differ. The WebDAV sync page, for example, offers settings and the two transaction stores, and no Beancount files were found there
-- [ ] Settle whether This device is synced
-- [ ] Plan the changes from the review
+- [x] Wording: backup and sync are told apart, and the data has the same names everywhere, with a help page for Sync
+- [x] The design in backup.md
+- [x] A script that reads a saved file on the computer (`scripts/read_backup.py`). Run by hand on the sample files of formats 1 to 3, with a right and a wrong passphrase. It has no automated test
+- [x] The steps below
+
+## Building the design
+
+- Each step is meant for a conversation of its own: "Read `doc/backup.md` and this plan, then do step N."
+- A step leaves the app working. It includes its tests, the help pages for what it changes, and the table "What is built" in the design.
+- The order follows what each step needs. A step lists what it depends on when that is more than the step before it.
+- Nothing is deployed until all steps are done (see [Release and format version](#release-and-format-version)). Until then fixes reach nobody, so releasing earlier would need a decision on the unfinished format.
+- Some tests by hand in steps 1 to 7 concern screens that these steps replace. Do them only where the screen stays.
+- If building shows that the design is wrong or incomplete, ask, then change the design.
+
+## Step 9: removal keeps sync complete
+
+First, as it is the one part of the design that has only been tried with Yjs alone ([design](../backup.md#keeping-sync-complete)). If it fails with delta sync, the design of removal changes before more is built on it. No screens change.
+
+- [ ] Remove a device's objects without merging them: first publish a snapshot of what this device holds
+- [ ] On learning of a removal, upload the whole state once as an ordinary delta, once for each removal, store and remote, also after a restart
+- [ ] Tests with the in-memory remote store (as in `tests/unit/destroyStore.test.ts`): a new device gets everything a remaining device had merged, including an edit of a removed device's record and the changes made after it
+- [ ] Tests: the new device downloads before the remaining one has uploaded, restarts, and still ends complete; two remaining devices that merged different things; compaction and a rebuild after destroy in between
+
+## Step 10: shared and device settings
+
+- [ ] Move the WebDAV connection to the device settings, with a migration; change the backup rules. Formats 1 and 2 still restore it
+- [ ] Move which account groups are collapsed to the device settings
+- [ ] Review the other shared settings that may belong to a device, such as report filters, card periods and skipped price providers. Ask about each candidate
+- [ ] Tests: the migration, and that no shared setting holds a secret
+
+## Step 11: shared settings as a CRDT document
+
+[Design](../backup.md#shared-settings).
+
+- [ ] A settings store with one record for each setting; writing the same value makes no change
+- [ ] Each device converts its settings. The checks on incoming settings stay
+- [ ] Delta sync (S3 and WebDAV, including object names), Peer Sync, destroy and the record preview cover it
+- [ ] When two separately made documents first meet, show the differences before merging, and write the chosen values as new changes
+- [ ] Remove the file sync of `settings.json`: S3 conflict handling for it, WebDAV upload and download, and the Peer Sync pull
+- [ ] Backup, restore and onboarding work with the new store
+- [ ] Tests: migration of two devices with equal and with different settings, over a remote store and a peer; no secret in the document; an empty or invalid list changes nothing
+
+## Step 12: security key
+
+[Design](../backup.md#security-key).
+
+- [ ] Set and enter the key, with a minimum of 12 characters; save the key as a credential and a slow, salted hash of it
+- [ ] One dialog that asks for it, used before exporting credentials, changing a connection's address and changing the key. Sending credentials and removing a device use it in steps 18 and 19
+- [ ] The notice when it is set or changed
+- [ ] A forgotten key: erase the device, credentials included
+- [ ] The settings JSON editor and other screens show no secrets
+- [ ] Tests: the hash, the gate, replacing a key needs the current one, erasing
+
+## Step 13: one library for the folders
+
+[Design](../backup.md#channels). A large step; split it if it does not fit one conversation.
+
+- [ ] A folder interface (list, get, put, delete) for S3, WebDAV and OPFS, from `RemoteStore`
+- [ ] WebDAV has the layout of S3, in directories, with signed objects. Decide with the user whether existing WebDAV folders need to be read
+- [ ] File sync of Beancount files works on the interface, also over WebDAV
+- [ ] The encryption choice for each channel, on by default, with the security key; the marker in the folder; the header that makes each file tell how it is stored
+- [ ] Storage made earlier with its own passphrase; remove the separate passphrase settings
+- [ ] Changing the choice or the key converts the files, and goes on after an interruption. Other devices follow the marker, and ask before writing readable data
+- [ ] Lost, replaced or empty storage: pause, ask, and discard the channel's saved progress when initializing it again
+- [ ] Tests: both providers through the same tests; conversion, interrupted and with two keys; a device with an old key or choice; lost storage
+- [ ] By hand, with a real S3 bucket and WebDAV server
+
+## Step 14: status, Sync now and the upload queue
+
+[Design](../backup.md#upload-queue).
+
+- [ ] A channel's status and **Sync now** cover all it carries. This includes the scheduled transactions over Peer Sync, which are missing now
+- [ ] The same options, names and order on the channel pages
+- [ ] Waiting changes are shown and can be previewed and uploaded. Find out what a preview of deletions needs
+- [ ] An automatic upload setting for each channel; the delay of 2 minutes, which can be set; tries when leaving the app, on reconnect and at start; retry
+- [ ] The notice of a successful upload, which clears itself
+- [ ] Tests: status for each kind of data; the queue across a restart and while offline
+
+## Step 15: saved files
+
+[Design](../backup.md#saved-files). This completes format 3.
+
+- [ ] Encryption of the whole file; credentials need it; the security key by default, or another passphrase
+- [ ] The shared settings as Yjs state; the security key among the credentials; **This device** stays optional
+- [ ] The names `.json`, `.json.gz` and `.json.gz.enc`; the app goes by the content
+- [ ] Formats 1 and 2 still restore. Make the sample of format 3 again, as the format was not released
+- [ ] Update `scripts/read_backup.py`, and add an automated test of it against the samples
+- [ ] By hand: save and share each kind of file on a phone
+
+## Step 16: history
+
+[Design](../backup.md#history). Needs steps 13 and 15.
+
+- [ ] The history store in `.cashier/`: shared settings and both transaction stores, named by time and device
+- [ ] Automatic snapshots by changes and age, safety snapshots before the operations listed in the design, and **Save snapshot now**; the values and the two switches in the settings
+- [ ] Copying to the channels: own snapshots only, each once; download another device's when opened
+- [ ] Removal of old own snapshots, and **Keep**
+- [ ] The History screen
+- [ ] Tests: the rules, offline safety snapshots, a deleted copy does not come back, history survives destroy
+
+## Step 17: sources, the browser and restore
+
+[Design](../backup.md#the-operations).
+
+- [ ] One way to open a source: snapshot, saved file, remote storage, peer
+- [ ] The browser: the content of a source and its differences from this device
+- [ ] Partial restore, writing the chosen records as new changes
+- [ ] Full restore, with a safety snapshot; the warning for lists without history
+- [ ] Initialize, including the case where both sides have data
+- [ ] Replace the restore page with these
+- [ ] Tests: bring back a deleted and an edited record and sync it to a second device; a full restore followed by a sync; sources from before and after a store reset; files of formats 1 and 2
+
+## Step 18: devices, removal and signing out
+
+[Design](../backup.md#devices). Needs steps 9, 12, 13 and 16.
+
+- [ ] One Devices page for all channels, with last activity and where each device has data
+- [ ] **Remove**: the security key, the confirmation about unmerged records and snapshots, deletion in all storage, pending when unreachable. It replaces Remove, Evict, removing unseen devices and the clean-up on the WebDAV page
+- [ ] Signing out, checked before every upload and download
+- [ ] Joining again after a removal
+- [ ] Review what becomes of the notice about the previous device after a restore
+- [ ] Tests: each row of the table in the design; a removal by a device that the removed one never trusted; no sign-out for missing data; joining again
+
+## Step 19: joining a device
+
+[Design](../backup.md#joining-a-device).
+
+- [ ] After approval, send the chosen connections, the security key, the trusted devices and the sync group secret
+- [ ] The QR code, with a small library; agree on the library first
+- [ ] Initialize the new device from storage or from the peer
+- [ ] The way without another device, from onboarding
+- [ ] Tests: nothing is sent before approval or in the link; what is not chosen is not sent
+- [ ] By hand: join a phone by scanning the code
+
+## Step 20: documentation and release
+
+- [ ] Help pages in the new terms; the limits of history in them
+- [ ] Replace the outdated `doc/s3-sync.md`; update `doc/architecture.md`
+- [ ] Remove names in the code that call sync a backup, but keep stored keys that released files hold
+- [ ] Compare the design with what was built
+- [ ] The tests by hand that are still open and still apply
+
+## Step 21: notification bell
+
+A task of its own. Needs the state of the upload queue (step 14).
+
+- [ ] A bell in the toolbar that opens one list, instead of an icon for each kind of notice
+- [ ] The bell is hidden when there is nothing to show
+- [ ] Proposed: a badge counts what needs attention, such as failed uploads, conflicts, device approvals, book validation errors and due reminders. A small up arrow shows waiting uploads, which can be previewed and uploaded from the list
+- [ ] Proposed: the entries follow the current state and disappear once resolved
+
+## Later
+
+- A directory on the computer's disk as a sync channel
+- Scanning the QR code inside the app
+
+## Found in the current code
+
+From reading the code; not reproduced. The step that deals with each is in brackets.
+
+- Peer Sync's check and **Sync now** on the Sync page cover only the working set, not the scheduled transactions, `sync/channels.ts` (14)
+- S3's check includes shared settings and Beancount files, which **Sync now** does not transfer. WebDAV's check and **Sync now** leave settings out (11, 14)
+- WebDAV uploads shared settings without asking, also over newer ones (11)
+- The automatic upload skips its run when offline and schedules no retry (14)
+- Which account groups are collapsed is saved in the shared settings (10)
+- The WebDAV password is stored in the shared settings; the export for sync and backup blanks it (10)
+- On Trusted Devices, **Remove** and **Evict** clean up a device's data in S3 only. WebDAV has its own clean-up on its sync page. Removing unseen devices leaves their data in both (18)
+- An eviction is accepted only from a device that the receiver trusts (`sync/revocations.ts`), so a replacement device that the lost one never trusted cannot evict it there. Eviction removes no data or secrets (18)
+- A backup with credentials, under a passphrase chosen at that moment, gives whoever can use the app all its secrets. The settings JSON editor shows the WebDAV password (10, 12)

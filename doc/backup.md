@@ -1,198 +1,316 @@
-# Backup, Restore, Destroy and Sync
+# Sync, History and Restore
 
-How Cashier handles its data in these operations: what happens to which data, and why.
+How Cashier keeps its data safe and the same across devices: what happens to which data, and why.
 
-This is the intended design. It is built, except for aligning sync with backup ([Backup and sync](#backup-and-sync)): the [project plan](projects/2026-11-28_backup-consolidation.md) has the tasks and the progress. The user-facing explanation is in the [help pages](help/backup.md). The format that preceded this design is described in [Backup and Restore of a Whole Device](completed-projects/2026-11-12_backup-restore.md).
+This is the intended design. Most of what is new in it is **not built yet**: see [What is built](#what-is-built). The [project plan](projects/2026-11-28_backup-consolidation.md) has the tasks and the progress. The [help pages](help/backup.md) explain the app as it works now. The format that preceded this work is described in [Backup and Restore of a Whole Device](completed-projects/2026-11-12_backup-restore.md).
+
+## Goals
+
+- One solution covers setting up a new device, getting back a deleted record, and insurance against a lost, reset or broken device. It is simple to understand and to build.
+- The safety net is several copies: devices, remote storage and saved files. For important transactions, the Beancount files in Git are the final history.
+- Wiping a device and setting it up again is simple.
+
+## Concepts
+
+| Term           | Meaning                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| Current data   | what the data is now. Sync exchanges it                                                  |
+| Snapshot       | the data as it was at one moment. It never changes. Sync does not merge it               |
+| History        | the snapshots Cashier manages                                                            |
+| Saved file     | a snapshot the user keeps outside Cashier                                                |
+| Source         | anything that can be opened and read: remote storage, another device, a snapshot, a file |
+| Channel        | a way to sync: S3, WebDAV or Peer Sync                                                   |
+| Remote storage | an S3 bucket or a WebDAV folder                                                          |
+| Security key   | the user's one key for sensitive operations and encryption ([below](#security-key))      |
+
+Current data answers "what is true now", and carries deletions and overwrites to every device. History answers "what did I have before".
+
+Where data is kept does not decide whether it is current data or a snapshot. A synced bucket holds current data, and snapshots kept in it are still snapshots.
 
 ## Principles
 
-- Each operation is explicit and can be done by hand: back up, destroy, restore, sync. Combined flows can come later.
-- Each group of data has its own toggle. Nothing optional is packed or restored automatically.
+- Operations that remove or replace data are explicit. Only syncing and making snapshots can be automatic.
+- The user chooses what is included. An option is not locked without a real need.
+- One mechanism for each job. The same operation looks the same whatever the source or channel.
+- Screens hold little text: short reasons next to disabled options, results, and short warnings where data can be destroyed or spread. Explanations go to the help pages, behind `?`.
 - Destroying and restoring act on this device only. They send no reset or deletion marker to other devices. A later sync shares whatever this device holds that the others have not seen.
-- Sync brings a device up to date with the changes still available from other devices or remote storage. A mistake that has already been synced is part of that history and comes back. Rolling it back on all devices is out of scope.
+- A mistake that has already been synced is part of the current data. It is undone by bringing back the earlier values, which is a new change.
 
-## Backup contents
+## The operations
 
-| Group           | Contents                                                                            | Control                          |
-| --------------- | ----------------------------------------------------------------------------------- | -------------------------------- |
-| Shared settings | the shared settings table                                                           | on by default                    |
-| Transactions    | working set; scheduled transactions                                                 | one toggle each, on by default   |
-| This device     | portable device settings, sync setup, trusted and evicted devices, source device ID | on by default                    |
-| Credentials     | every secret, whichever other groups are chosen                                     | off by default, always encrypted |
+| Operation       | What it does                                  | Sources                        |
+| --------------- | --------------------------------------------- | ------------------------------ |
+| Initialize      | loads a source into a device that has no data | any                            |
+| Sync            | merges the changes made since the last sync   | remote storage, another device |
+| Partial restore | makes selected records of a source current    | any                            |
+| Full restore    | destroys, then loads a source                 | any                            |
+
+Sync is never done with a snapshot: merging an older state does not bring back what was deleted or changed since.
+
+### Partial restore
+
+One browser serves every source. It shows what the source holds, such as the working set at that time, and how it differs from this device. The user selects records, or all of them, and brings them back.
+
+A record brought back is written as a **new change**. It is the current value from then on, and sync carries it like any other. Records added after the snapshot stay. This takes the place of merge-restore on a device that has data.
+
+Writing a record as a new change is not the same as merging the snapshot's saved state. Initialize and full restore load the state, with its history. Writing every record as new there could bring back records that other devices have deleted.
+
+### Full restore
+
+A full restore repairs one device. It destroys the local data and loads the source. Later syncs go on as usual, so they bring the changes made after the snapshot, deletions included. A snapshot is saved first. The history is kept.
+
+A user who wants old values to stay current uses a partial restore.
+
+### Initialize
+
+| This device | Source or remote storage | What happens                                                     |
+| ----------- | ------------------------ | ---------------------------------------------------------------- |
+| empty       | has data                 | the data is loaded                                               |
+| has data    | empty                    | this device's data is uploaded                                   |
+| has data    | has data                 | the differences are shown first, and the user chooses what to do |
+
+## Data
+
+| Data                     | Synced                   | In history | In a saved file                     |
+| ------------------------ | ------------------------ | ---------- | ----------------------------------- |
+| Shared settings          | yes                      | yes        | optional, on by default             |
+| Working set              | yes                      | yes        | optional, on by default             |
+| Scheduled transactions   | yes                      | yes        | optional, on by default             |
+| Beancount files          | S3, WebDAV and Peer Sync | no         | no, they come from Git              |
+| This device              | no                       | no         | optional, on by default             |
+| Credentials              | no, only sent at joining | no         | off by default, only when encrypted |
+| Trusted, removed devices | have their own exchange  | no         | with This device                    |
+
+### Shared settings
+
+The shared settings are a CRDT document with one entry for each setting, like the two transaction stores. They then use the same sync, upload queue, history and browser.
+
+- Changes to different settings merge. If two devices change the same setting before they sync, one value wins without a question, and not necessarily the newer one. A compound value, such as the account groups, is one setting.
+- Settings that belong to one device move out of the shared ones, to make this less likely. Collapsed account groups are saved on the device. Other preferences, such as report filters and card periods, are reviewed during planning.
+- **Shared settings hold no secrets.** The whole WebDAV connection moves to the device settings, like the S3 one. A secret that enters the document would stay in uploaded changes and snapshots.
+- **Moving the existing settings.** Each device converts its own settings, and the documents are then merged, as for transactions. The devices are assumed to have been synced before: where the values are equal, it does not matter which one wins. When two separately made documents first meet, the differences are shown before they are merged, as in [Initialize](#initialize), and the chosen values are written as new changes.
+- Writing a value that is already there makes no change.
+- What comes in is checked as imported settings are now. An empty list never replaces or erases the settings.
+- Beancount files stay files, with conflict detection. A conflict or a deletion waits for the user.
 
 ### This device
 
-The portable device settings include the home cards, device name, notifications, sync options, speech engine, speech language, voice mode, Mistral model and stale-sync days.
+This device is not synced, and a new device creates its own. A saved file can still hold it, which helps with a full restore. The device settings are not a CRDT document, as nothing merges them: a restore overwrites the ones the file has.
 
-Folder names are not included. A folder has to be picked again, so showing its old name would be misleading. This also applies when an older file holds them.
+In a saved file it holds the portable device settings (home cards, device name, notifications, sync options, speech engine, speech language, voice mode, Mistral model and stale-sync days), the sync setup, the trusted and removed devices and the source device ID.
 
-Notifications are restored as enabled only if the browser permission is already granted. The reminder time is always restored.
+Folder names are not included. A folder has to be picked again, so showing its old name would be misleading. This also applies when an older file holds them. Notifications are restored as enabled only if the browser permission is already granted. The reminder time is always restored.
 
 ### Credentials
 
-- WebDAV connection (the password is the secret; it belongs to the shared settings)
-- S3 connection: endpoint, region, bucket, prefix, access key ID, secret access key, encryption passphrase
-- WebDAV encryption passphrase
+- WebDAV connection
+- S3 connection: endpoint, region, bucket, prefix, access key ID, secret access key
 - TURN servers
 - proxy connection: URL and key
-- Mistral API key
-- Aware Super API key
+- Mistral and Aware Super API keys
 - Scalable Capital tokens
 - Enable Banking application ID, private key and sessions
+- the security key and its hash
 
-Credentials are never synced. They leave the device only in this encrypted group. An old token or an expired bank session can still require signing in again.
+**A connection is kept as one unit,** URL and secrets together, so that a secret cannot be paired with another URL. Secrets that are plain strings are whole values. Without credentials, the rest of a connection is kept as plain fields, and a local secret survives only when the connection details match.
 
-**A connection is kept as one unit.** The Credentials group holds the whole connection, URL and secrets together, encrypted. The plain group (This device, or Shared settings for WebDAV) holds the same connection with its secrets blanked.
+Credentials are not synced. They leave the device only in an encrypted file, or when a device the user approves [joins](#joining-a-device). An old token or an expired bank session can still require signing in again.
 
-- Restoring Credentials overwrites each connection in the file as a whole, so a secret cannot be paired with another URL. This also works when Credentials is the only group restored.
-- Restoring without Credentials fills in the plain fields, and keeps a local secret only when the connection details match.
+**Credentials are never saved unencrypted in OPFS.**
 
-The proxy URL and key are one `{ url, key }` setting. Secrets that are plain strings, such as the proxy, Mistral and Aware keys, are encrypted as whole values.
+### Not saved
 
-### Not backed up
-
-- OPFS files. The book is imported from a Git repository.
-- The device signing key (not extractable), the peer ID, the sync group secret
-- Sync progress, last-sync times, S3 hashes, file-sync baselines, pending introductions
+- The device signing key (not extractable) and the peer ID. The sync group secret is sent at joining only
+- Sync progress, last-sync times, hashes, file-sync baselines, pending introductions
 - Folder names and folder handles
 - Caches, price download status, bank balances, pending bank authorizations
 - Reconciliation drafts and layout state in `localStorage`
 
-### Peer Sync data
+## Channels
 
-| Data                                                   | Backed up | Reason                                                                        |
-| ------------------------------------------------------ | --------- | ----------------------------------------------------------------------------- |
-| Trusted devices                                        | yes       | S3 and WebDAV use the list to accept other devices' data and check signatures |
-| Evicted devices                                        | yes       | kept together with trusted devices                                            |
-| Device name, relay choice, TURN servers, sync switches | yes       | configuration                                                                 |
-| Source device ID                                       | yes       | its uploads are recognized after a restore                                    |
-| Signing key, group secret, introductions, baselines    | no        | tied to the old device, or supplied again by pairing                          |
+S3, WebDAV and a later channel that keeps files differ only in where the files are. One library does the rest, built on what works well in S3 and WebDAV sync now.
 
-A restored new device still has to be paired: the others do not trust its key. After pairing with one, it can introduce the rest for approval.
+- It reads and writes a **folder** through four operations: list, get, put and delete. S3, WebDAV and `.cashier/` in OPFS are folders.
+- WebDAV works like S3: the same layout, in directories, with the same objects, signatures and encryption.
+- Current data is synced with delta sync: each device's changes as deltas, and compaction snapshots that fold them together. These compaction snapshots are internal and are **not** the history. A reset removes older ones, and only the newest two are normally kept.
+- Opening a source and reading its records works the same for remote storage, a peer, a snapshot and a file.
+- **Peer Sync** keeps no files. It exchanges current data directly, and both devices have to be online. To a new device, a peer is a source like the others.
+- Later: a directory on the computer's disk, holding what a bucket holds. It could be carried by a tool such as Syncthing. It is not `.cashier/`, which is private to the app.
 
-## Preventing omissions
+### Status and Sync now
 
-1. **Every key has a backup rule**: plain, whole-value secret, secret fields, or excluded. Both backup lists are generated from the rules. The rules are typed against all declared keys, so `npm run check` fails when a key has none.
-2. **Only declared keys can be written.** `set()` accepts the declared key types, plus `importer.${string}` for shared settings. Shared `set()` refuses declared device keys, as some of those also start with `importer.` and hold credentials.
-3. **Unsafe reads are obvious.** The read that returns everything is named `getAllWithSecrets()`: it is not used unless the secrets are needed. Backup and sync use the safe export.
+A channel's status and **Sync now** cover all the data the channel carries. "In sync" means all of it matches. Sync now transfers what changed on one side and lists what the user has to decide.
 
-The types cannot detect a new secret inside an existing object. The importer configs need a comment and tests.
+### Upload queue
 
-## File format
+Changes wait in a saved queue for each channel. Several channels can be on.
 
-- The whole file is gzipped with `CompressionStream` (`.json.gz`).
-- Only the Credentials block is encrypted (PBKDF2 and AES-GCM). It is encrypted before the file is compressed. Everything else can be read without a passphrase.
-- Both transaction stores are saved as Yjs state, which includes their history.
-- The file lists its contents without encryption, including which credentials the block holds, so they can be shown before a passphrase is entered. A file with no secrets to hold has no block.
-- A store backup offered when destroying holds that store only. A file with nothing in it is not made.
-- This device is two parts of the file, `device` and `peers`.
-- Where a browser cannot share gzip files, Share sends plain JSON.
-- The file records its format version. A file from a newer app is refused.
+- The app shows that changes are waiting. They can be previewed, and uploaded at once with **Upload now**.
+- Each channel has its own automatic upload setting. The upload starts 2 minutes after the last change, and the time can be set.
+- An upload is also tried when the app is left, when the connection returns and when the app starts. A phone may not let the first one finish. The queue survives closing the app.
+- A successful upload is reported by a notice that clears itself. A failed one can be repeated.
+- The queue covers the shared settings too.
 
-### Version modules
+The automatic upload is the main insurance: a second copy off the device soon after a change. The queue holds only changes, and is not a copy of the data.
 
-Each format version is read by its own module, which keeps the history visible and avoids version checks spread through the code. Writing and applying exist once.
+A preview that needs no connection cannot show what a deletion removes without extra tracking.
 
-```text
-services/backup/
-  index.ts       decompress, detect the version, choose the reader
-  model.ts       the data a restore works with
-  secrets.ts     secret fields, and the encrypted credentials block
-  readers/       one module per format version: validate and convert (shared checks in common.ts)
-  rules.ts       what a backup does with each setting
-  write.ts       writes the latest version only
-  apply.ts       restore logic for all versions
-  sharedSettings.ts  the safe export and checked import that sync uses
-```
+If remote storage is lost, replaced or empty, the app pauses and asks. The user reconnects or chooses other storage and initializes it from this device. This **discards the saved sync and upload progress** of the channel, or the app would think the data is already there. The user reenters secrets as needed.
 
-- A reader keeps its own definition of its format and does not depend on the current key lists.
-- The model holds both the individual secret fields of version 2 and whole connections. Version 2 secrets keep the connection-matching rule: they go into the plain settings being restored or, when those are left out, into a local connection that matches the one in the file. The result reports those that fit nowhere.
-- Only settings that are credentials by the current rules are written from the block.
-- Current safety rules apply to all versions.
-- Each version has a fixed sample file in the tests (`tests/data/backup/`). A sample is never edited or regenerated.
+### Encryption in remote storage
 
-## Restore
+Cashier encrypts its files before uploading them, so that whoever can read the storage, its provider included, cannot read them. File names, sizes and times stay visible. HTTPS protects only the transfer.
 
-### Screen text
+It is a choice for each channel, **on by default**, and covers all the app's files there. It uses the [security key](#security-key). The encryption key is derived from it with PBKDF2, and every object is encrypted with AES-GCM and a fresh IV. More files do not make the security key noticeably easier to guess: its strength is what matters.
 
-The screen stays uncluttered. Explanations go to the help page, opened with the `?` button. The screen shows only:
+**The storage tells the devices.** Whether a file is encrypted, and compressed, can be told from the file itself. A marker in the folder records the choice, and checks a key. Every device reads it before it uploads:
 
-- short reasons next to disabled options
-- the result of the restore
-- short warnings where data can be destroyed or spread
+- If encryption has been turned on, or the key changed, the device asks for the key.
+- If encryption appears to have been turned off, the device asks before it uploads readable data, as anyone who can write to the storage could remove the marker.
 
-### Reading the file
+**Changing it.** The device that makes the change converts the files in the storage, those of other devices included, without changing their content. Their signatures stay valid. A conversion that is interrupted goes on later, as each file says how it is encrypted. Until it is done, the converting device keeps the previous key.
 
-- Compression is detected from the content (gzip magic bytes), not the file name. Plain JSON is accepted.
-- The page shows the format version, whether the file is compressed, and whether it has encrypted credentials.
-- All groups are always listed. A group the file does not contain is greyed out. For older files this includes everything their format cannot hold.
-- The whole file is validated before anything is written or destroyed. This includes every settings entry; a key that is there twice is an error.
-- An empty settings list is not restored, as it would erase the settings. The rest of such a file can be restored.
-- The passphrase is only needed for Credentials. With a missing or wrong passphrase, the other groups can still be restored, and the result says so.
+## History
 
-### What restore does
+A snapshot holds the shared settings and both transaction stores, the stores as saved state with their history.
 
-Each group has its own toggle, so the user restores only what they want. Every group the file holds is selected at first.
+### When one is made
 
-| Data                                | Effect                                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Shared settings                     | replaced; without Credentials, a local WebDAV password is kept for the same server                |
-| Device settings                     | settings in the file overwrite local ones; others stay                                            |
-| Credentials                         | connections and keys in the file overwrite local ones; others stay                                |
-| Trusted and evicted devices         | missing entries are added; evictions apply; `fileSyncInitializedAt` is removed from added devices |
-| Working set, scheduled transactions | **merged** into the store; restore never replaces or clears a store                               |
-| Identity and signing key            | unchanged                                                                                         |
+| Kind      | Rule                                                                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Automatic | 30 records changed since the last snapshot, or any change once it is 7 days old                                                                 |
+| Safety    | before clearing or deleting many records, importing over data, a partial or full restore, destroying, and a reset, also one from another device |
+| By hand   | **Save snapshot now**                                                                                                                           |
 
-A restore of Shared settings or This device records which tracked secret fields the backup had and the device still lacks. The WebDAV and S3 pages mark them as required, and the result lists them.
+The numbers of changes and days, and of snapshots kept, can be set, and the settings are shared. Automatic and safety snapshots can each be turned off. The rules are checked after changes and when the app starts, not on a timer. A safety snapshot is saved on the device before the operation, so it works offline.
 
-`fileSyncInitializedAt` is removed because the file-sync baseline it refers to is not restored. With it, pairing would never create the baseline again.
+History does not hold every record that was ever there: one created and deleted between two snapshots is not in it.
 
-The source device ID is recorded as the previous device only if this device has never synced. A restored transaction store does not count against that, so the order of manual steps does not matter. What counts is what only a sync leaves behind: a last-sync time, S3 hashes, delta-sync progress beyond waiting changes, or a Peer Sync file baseline.
+### Where they are
 
-### Transaction scenarios
+The history is a store of its own in `.cashier/` in OPFS, and works without remote storage. It is not encrypted there: it holds no credentials, and the same data is in the databases and on the screens. Losing the app's data loses it, with the databases. It protects against loss of the device only once copied elsewhere. Beancount files are not copied into it.
 
-There is one import operation: merge. The scenarios differ only in what the store holds beforehand.
+Snapshots are copied to the channels that are on:
 
-| Scenario                    | Steps                 | Result                                                      |
-| --------------------------- | --------------------- | ----------------------------------------------------------- |
-| New device                  | restore               | the backup's state, ready to use; sync brings newer changes |
-| Existing device, start over | destroy, then restore | the backup's state; sync brings newer changes               |
-| Existing device, combine    | restore               | the backup's changes merged into local data                 |
+- A snapshot has a unique name with its time and device ID, and never changes, so copying has no conflicts. Copies are matched by name, as a channel may encrypt its own.
+- **A device uploads and removes only its own snapshots.** It uploads each one once to each channel and remembers that, so a copy deleted there does not come back.
+- Another device's snapshot is downloaded when it is opened.
+- Each device keeps its newest 20 automatic and safety snapshots.
 
-The user chooses per store, so one store can be destroyed and the other merged.
+### History screen
 
-### What merge does and does not do
+It lists the snapshots. Each entry shows why it was made, its device and date, and where its copies are. Opening one opens the [browser](#partial-restore).
 
-- It adds what the store has not seen.
-- It does **not** undo later deletions or edits. Merging an older backup of this same device may change nothing. To return to the backup's state, destroy first.
-- It can change or delete local records, if the backup holds changes made elsewhere. Concurrent edits of one record are not resolved by time.
-- A backup made before a store reset is ignored.
-- A backup made after a reset on another device replaces the local document. Records the resetting device had not seen are kept. If that would drop records while changes are waiting to be uploaded, the user is asked first. Waiting leaves the store unchanged, and the result says so.
+**Keep** exempts a snapshot from automatic removal, and is initially on for those made by hand. Only the device that made a snapshot can set it, on its own entries. That is enough, as no other device removes the snapshot automatically. It is saved on the device, beside the history, as the snapshot itself never changes.
 
-Before restoring, the page shows how many records would be added, changed and deleted in each store (`previewImport`). If a backup is ignored, the result says so and points to Destroy. A restore that added nothing is never reported as a plain success.
+There is one term, snapshot. A saved file is a snapshot kept outside Cashier, and is not another kind of thing.
 
-### Lists without history
+## Saved files
 
-Version 1 and 2 files hold scheduled transactions as a list. Merging such a list adds the missing IDs, keeps existing records and deletes nothing. An entry without a store ID (a legacy numeric one) gets a new ID when added, so it counts as present when a record has the same content.
+The user saves a snapshot to a file, with the groups of [Data](#data), and opens one to browse it, initialize from it or restore it.
 
-Without history, sync cannot tell that the restored entries are older. Even into an empty store, a later sync can bring back deleted entries, or let the old versions replace newer edits, also on other devices. The page warns about this. If current data is available through sync, the old list is better left out.
+- Each file is either **unencrypted or encrypted as a whole**, as the user chooses. **Including credentials requires encryption.**
+- Whole-file encryption keeps transactions, settings, trusted devices and connection addresses private, and stops unnoticed changes by someone who cannot open the file. Without the security key or passphrase that locked it, nothing in the file can be recovered.
+- An encrypted file carries what is needed to open it besides that key or passphrase, the key derivation parameters, and **never the key** itself.
+- A snapshot in encrypted remote storage has the same form. Downloaded, it opens as a saved file with the security key. A single delta cannot rebuild anything.
+- The names end in `.json` (plain), `.json.gz` (compressed) or `.json.gz.enc` (compressed and encrypted). The app goes by the content, not the name. Sharing an encrypted file from a phone has to be tested.
+- Automatic snapshots do not hold **This device**.
+- An unencrypted file can be edited by anyone who gets it. Restore trusted devices only from a file you trust.
 
-Saved state does not have this problem, which is why the transaction stores are backed up as state.
+### Reading a file outside Cashier
 
-### Other warnings
+`scripts/read_backup.py` writes a file's content as readable JSON on the user's computer (`uv run scripts/read_backup.py <file>`). Decrypting alone is not enough, as the stores are saved as encoded Yjs state. It asks for the passphrase, decrypts credentials only when told to, and its output is not protected. It follows the file format, and has to change with it. Today it reads the formats as built: 1 to 3, with a separately encrypted credentials block.
 
-- Restore trusted devices only from a file you trust. The page shows how many the file holds and how many would be added.
-- An old backup can trust a device that was evicted later. A new device does not know until it receives the eviction.
+## Security key
 
-### Onboarding
+One key of the user's, shared by their devices. It unlocks sensitive operations, and encrypts remote storage and saved files. The devices are the locks. It takes the place of a separate passphrase for each channel.
 
-A new device can restore from onboarding. **Restore from backup** initializes empty stores, as **Start empty** does, and opens the Backup page, which holds the restore.
+**When it is needed.** The user sets or enters it when it first protects something: connecting storage, joining devices, saving a credential or encrypting a file. Using the app on one device without these does not need it. It has at least 12 characters, as an encrypted file can be copied and guessed at offline. It belongs in a password manager.
 
-Demo data gives the stores a history. Destroy them before restoring over it.
+**What the device saves.** The key itself, as a credential, because automatic uploads are encrypted without asking. It is never displayed. A salted, deliberately slow hash is saved too, which checks what the user types and stays when the credentials are removed. Neither is in the shared settings or their history.
 
-## Destroy a transaction store
+It is asked **each time**, before:
 
-Destroy deletes one store's local data **and history**, and leaves an empty, initialized store. It exists because merge cannot return a store to an earlier state.
+- exporting credentials, or sending them to another device
+- removing another device
+- changing the address of a storage connection, as WebDAV sends its password to the configured server
+- changing the security key
+
+**Encryption.** Encrypted remote storage uses it. So does an encrypted saved file, unless the user types another passphrase for that file, for example to share it. Opening a file asks for whatever locked it.
+
+**On other devices.** A device that [joins](#joining-a-device) receives it, or the user enters it. It is changed on one device, which converts the storage. A device that finds its key no longer opens the storage asks for the new one. Replacing a saved key needs the current one too. Without encrypted storage, as with Peer Sync only, devices do not learn of a change, and each is changed by hand. A saved file with credentials can carry the key; restoring does not replace a key that is set without the current one.
+
+**A forgotten key** cannot be recovered. The device can be erased, **credentials included**, and set up again. The key is never just cleared.
+
+It protects against someone using the app on an unlocked device. It does not protect against someone who reads or changes the browser's storage: the data and credentials there are not encrypted. Whoever learns the key can decrypt everything it locked, if they get the files.
+
+**Storage made earlier** has a passphrase of its own. The user sets the security key to it, if it is long enough, or the storage is converted.
+
+### Changing the key
+
+When the security key is set or changed, a notice says that files saved earlier may still be locked with a previous key or passphrase, and that the user has to keep it to restore them. Changing it does not relock saved files.
+
+## Joining a device
+
+### By invitation
+
+1. On a device of the group, **Add a device** shows a link, also as a QR code. The phone's camera app can scan it. The code is made in the app, with a small library, and no online service sees it. If the link opens in the wrong browser, it can be pasted into the right one. Scanning inside the app can come later.
+2. The new device opens it. The link only establishes the connection and holds no credentials. It works once and expires, so a leaked one only lets someone ask.
+3. The existing device shows the new one's name and fingerprint. The user chooses what to send, and approves. Sync connections are selected; other credentials are not. Approving asks for the security key.
+4. The existing device sends the choice, the security key, the trusted devices and the sync group secret.
+5. The new device initializes from remote storage or from the peer.
+
+Approving the wrong device gives it what was chosen, so the fingerprint matters. A short code typed by hand would add nothing while a long link still has to be transferred.
+
+### Without another device
+
+The user enters the connection details and secrets, which come from outside the app, for example from a password manager, or opens a saved file. Other devices still approve the newcomer before they accept its changes.
+
+## Devices
+
+One page lists the devices, their trust, their last activity and where each has data. A listed device is also a source, which shows whether it has changes to merge. Devices are told apart by ID and fingerprint, **never by name**, as two can have the same one. Each browser installation is a device of its own, also on the same phone, and restoring does not give a device the old identity.
+
+A device can be marked read-only: its data is ignored.
+
+### Removing a device
+
+One action, for a lost, stolen, replaced or abandoned device, separate from merging. Any listed device can be removed, also one that no longer syncs. This replaces removing unseen devices in bulk, and the separate remove and evict.
+
+- It asks for the security key.
+- If the device has records that are not merged, it says so and asks for confirmation. It does not block the removal, and does not merge them. It also reminds the user of the device's snapshots, which are deleted. If this cannot be checked, it says that.
+- It deletes the device's data in remote storage, its snapshots included, removes it from sync here, and tells the other devices with a signed record. Storage that cannot be reached is cleaned up later, and shown as pending.
+
+### Signing out
+
+A removed device removes its saved credentials, the security key and the sync group secret among them, when it learns of the removal. It keeps its data and the security key's hash, and says what happened. It checks for removals **before** it uploads or downloads.
+
+| What a device finds                                                        | What it does                          |
+| -------------------------------------------------------------------------- | ------------------------------------- |
+| in its remote storage, a signed removal that names itself, from any signer | signs out                             |
+| a removal that names another device                                        | applies it only from a trusted device |
+| expected data missing, or storage empty or replaced                        | pauses and asks; keeps the secrets    |
+| storage not reachable                                                      | keeps the queue and secrets; retries  |
+
+An unfamiliar signer has to be enough for the device itself: a user whose only device is lost removes it from a new one, which the lost one has never trusted. So anyone who can write to the storage can sign a device out. The user can enter the secrets again, and such a person could already damage the stored data. Missing data never counts, as a wrong folder or a failure could cause it, and clean-up deletes deltas.
+
+**Joining again.** A removal older than the moment the user entered the secrets again does not sign the device out. The other devices accept it once it is approved again.
+
+**What this is for.** It cuts off an ordinary thief. It does not erase data, and does not stop someone who keeps the device offline, copies its secrets or deletes the record. The reliable way is to change the storage access credentials at the provider; new data may then also need a new security key. That is for a suspected targeted attack. A device that can no longer reach the storage cannot read the record, so changing the credentials first prevents the sign-out. Cashier stores no administrator credentials, only access to the storage.
+
+### Keeping sync complete
+
+Removal does not merge, yet the storage must not lose what the remaining devices hold. A device's later changes can build on changes of the removed one. Without those, a new device gets neither them **nor anything that device changed afterwards**, as Yjs applies a device's changes in order.
+
+For each synced document:
+
+1. Before it deletes anything, the removing device publishes a compaction snapshot of what it holds.
+2. Every other device that learns of the removal uploads its **whole state** once, as an ordinary delta. A delta, not a snapshot: a new device reads only the newest snapshot, but applies every device's deltas.
+
+What a remaining device had merged is in the storage again once it has synced. Until then a new device can lack some of it, and gets it afterwards. Records that no remaining device had merged are gone. The confirmation says that records already merged elsewhere stay. Peer Sync keeps no files, so needs none of this.
+
+## Destroy
+
+Destroy deletes one store's local data **and history**, and leaves an empty, initialized store. It starts a full restore, and repairs a device that is set up again from sync.
 
 It is not a reset:
 
@@ -203,39 +321,24 @@ It is not a reset:
 | other devices adopt it                    | affects this device only |
 | publishes a snapshot, removes old objects | touches nothing remote   |
 
-### Where it is offered
-
-- In Settings, for starting over from sync without a backup file.
-- On the restore page, for the **selected** stores that have a history, in a box with a red border and warning icons.
-
-It is its own button with its own confirmation, separate from Restore. It is never a side effect of restoring. On the restore page, the chosen file and selections stay in place afterwards.
+It is never a hidden side effect.
 
 ### The confirmation
 
-- It says what is deleted, with the record count, that only this device is affected, and that only data in a backup or another copy can be recovered.
-- It says what is set up to recover from: S3 or WebDAV, Peer Sync only, or nothing. With nothing, it says that the data is permanently lost without a backup. A configured sync is never presented as a guarantee.
-- It offers a backup of the store. The app cannot tell whether the file was saved.
-- Destroy stays disabled until the user picks **I have checked that I have a usable backup** or **I accept permanent loss**.
+- It says what is deleted, with the record count, that only this device is affected, and that only data in a snapshot or another copy can be recovered.
+- It says what is set up to recover from. With nothing, it says that the data is permanently lost without a copy. A configured sync is never presented as a guarantee.
+- It offers to save a file. The app cannot tell whether the file was saved.
+- Destroy stays disabled until the user says that they have checked for a usable copy, or accept permanent loss.
 - It does not require a working sync, so a store can be destroyed offline.
 
 ### Safety
 
 - Live Peer Sync is disconnected. No sync starts as a side effect of destroying.
 - No other app tab may be open, as it could write the old data back. Open tabs are detected with the Web Locks API (`utils/appTabs.ts`). A tab opened while a destroy is running is not blocked.
-- Destroy does not schedule an automatic backup.
+- Destroy does not schedule an automatic upload.
 - The document is swapped in place, without a reload.
 
-### Getting data back
-
-| After destroy                                | Result after sync                                                             |
-| -------------------------------------------- | ----------------------------------------------------------------------------- |
-| sync only                                    | what the source still holds                                                   |
-| restore of saved state, then sync            | current                                                                       |
-| restore of a list without history, then sync | **not reliable**: old versions can replace newer ones, deleted entries return |
-
-Without sync and without a backup, destroyed data cannot be recovered. With Peer Sync only, another device can send back just what it has, when it is online.
-
-## Delta sync after destroy
+### Delta sync after destroy
 
 A destroyed store keeps the device ID. Without special handling:
 
@@ -256,51 +359,86 @@ The entry point is `destroyLocalStore(kind, store)` in `sync/deltaSyncRegistry.t
 7. The rebuild ends after a download with no errors, no gaps and no postponement. It raises no warning about unsent changes.
 8. Destroy reports its own replace reason, `destroy`. With `reset`, delta sync would publish it and remove this device's remote deltas and older snapshots.
 
-Peer Sync compares the documents themselves, so it needs no special handling.
+Peer Sync compares the documents themselves, so it needs no special handling. A rebuild cannot recover data that no source holds any more.
 
-A rebuild cannot recover data that no source holds any more.
+## Loading saved state
 
-## Shared settings in sync
+- Loading adds what the store has not seen. It does not undo later deletions or edits, which is why going back uses a partial restore or destroys first.
+- A state made before a store reset is ignored by a store that has the reset.
+- A state made after a reset on another device replaces the local document. Records the resetting device had not seen are kept. If that would drop records while changes are waiting to be uploaded, the user is asked first.
 
-- S3, WebDAV and Peer Sync use the safe settings export and import, including their merge, preview and comparison views. The import keeps the local WebDAV password for the same server.
-- An empty settings list is not uploaded.
-- Credentials in an incoming list are ignored. An older version may have sent them.
-- Before an import changes anything, it rejects an empty list, invalid entries and duplicate keys. On failure, the local settings stay and an error is shown.
-- In S3, `data/settings.json` holds the whole shared table, with the WebDAV password blanked, so no shared keys are missing. Device settings are not part of it.
+### Lists without history
 
-## Backup and sync
+Files of formats 1 and 2 hold scheduled transactions as a list. A partial restore from such a list is like any other: the chosen records are written as new changes.
 
-The two look and behave the same wherever they do the same thing, so that nobody has to learn two sets of options.
+A full restore from a list is **not reliable** with sync. Without history, sync cannot tell that the entries are older, so deleted entries can return and old versions can replace newer edits, also on other devices. The app warns about this. If current data is available through sync, the list is better left out.
 
-### Two questions, not one
+## File format
 
-- **Where** the data goes: a local file, remote storage (S3, WebDAV) or another device (Peer Sync).
-- **What happens** to it: a backup is a copy from one point in time; sync is an ongoing exchange of changes.
+- The file is gzipped with `CompressionStream` (`.json.gz`), before it is encrypted. Compression is detected from the content (gzip magic bytes), not the file name. Plain JSON is accepted.
+- Both transaction stores, and the shared settings, are saved as Yjs state.
+- It says what it holds, so that a screen can show it. A group that is not in the file is greyed out.
+- The whole file is checked before anything is written or destroyed.
+- It records its format version. A file from a newer app is refused. Where a browser cannot share gzip files, Share sends plain JSON.
+- Formats 1 and 2 are released and stay readable. Format 3 is not released, and may change until it is. It changes to hold whole-file encryption and the settings as Yjs state.
 
-Storage does not decide the second. A backup file kept in S3 would still be a backup, and a synced bucket is not a backup: mistakes and deletions spread through it, and clean-up removes old history. Backup and sync therefore stay two clearly named actions. Another device is also not storage: it has to be online.
+### Version modules
 
-### Wording
+Each format version is read by its own module, which keeps the history visible and avoids version checks spread through the code. Writing and applying exist once.
 
-- **Backup** and **restore** are used only for the file. Sync **uploads**, **downloads**, **pulls** and **merges**; what it sends automatically is an "automatic upload", never a backup.
-- The data is called the same everywhere: **Shared settings**, **Working set**, **Scheduled transactions**, **Beancount files**.
-- The help pages explain the difference: `help/sync.md` and `help/backup.md`.
-- Some names in the code predate this (`webdavAutoBackupService`, `scheduleBackup`). The stored keys `webdav-auto-backup` and `s3-auto-backup` are part of the backup file formats and stay.
+```text
+services/backup/
+  index.ts       decompress, detect the version, choose the reader
+  model.ts       the data a restore works with
+  secrets.ts     secret fields, and the encrypted credentials
+  readers/       one module per format version: validate and convert (shared checks in common.ts)
+  rules.ts       what a backup does with each setting
+  write.ts       writes the latest version only
+  apply.ts       restore logic for all versions
+  sharedSettings.ts  the safe export and checked import that sync uses
+```
 
-### What they share
+- A reader keeps its own definition of its format and does not depend on the current key lists.
+- The model holds both the individual secret fields of version 2 and whole connections. Version 2 secrets keep the connection-matching rule.
+- Only settings that are credentials by the current rules are restored as credentials. Current safety rules apply to all versions.
+- Each version has a fixed sample file in the tests (`tests/data/backup/`). A released version's sample is never edited or regenerated.
 
-- The same names, grouping and order for the data options: Shared settings, Working set, Scheduled transactions, This device, Credentials, Beancount files.
-- The same presentation: every option is listed, and one that does not apply is greyed out with a short reason.
-- The same safety rules: the safe settings export, the checks before an import, previews of what would change, and the warnings.
-- Destroy followed by sync or restore, described the same way everywhere.
-- Explanations on the help pages, behind `?`.
+### Restoring older files
 
-### Where they differ
+- Without the passphrase, or with a wrong one, the rest of a file that encrypts only its credentials can still be restored, and the result says so.
+- An empty settings list is not restored.
+- Trusted devices are added: none is overwritten, and a removed device is not brought back. `fileSyncInitializedAt` is removed from added ones, as the file-sync baseline it refers to is not restored. With it, pairing would never create the baseline again.
+- An old file can trust a device that was removed later. A new device does not know until it receives the removal.
+- Missing tracked secrets are recorded, and the configuration pages mark them as required.
 
-| Data                        | Backup                  | Sync                                                                |
-| --------------------------- | ----------------------- | ------------------------------------------------------------------- |
-| Shared settings             | yes                     | yes                                                                 |
-| Both transaction stores     | yes                     | yes                                                                 |
-| Beancount files             | no (they come from Git) | S3 and Peer Sync                                                    |
-| This device                 | yes                     | proposed: no, so that one device does not overwrite another's setup |
-| Credentials                 | yes, encrypted          | no, so that secrets are not spread                                  |
-| Trusted and evicted devices | yes, with This device   | have their own exchange (introductions, evictions)                  |
+## Preventing omissions
+
+1. **Every key has a backup rule**: plain, whole-value secret, secret fields, or excluded. The lists are generated from the rules. The rules are typed against all declared keys, so `npm run check` fails when a key has none.
+2. **Only declared keys can be written.** `set()` accepts the declared key types, plus `importer.${string}` for shared settings. Shared `set()` refuses declared device keys, as some of those also start with `importer.` and hold credentials.
+3. **Unsafe reads are obvious.** The read that returns everything is named `getAllWithSecrets()`: it is not used unless the secrets are needed.
+
+The types cannot detect a new secret inside an existing object. The importer configs need a comment and tests.
+
+## Limits
+
+These belong in the help pages too.
+
+- History misses what was created and deleted between two snapshots. For important transactions, the Beancount files in Git are the final history.
+- Copies in one storage account are lost with the account or the security key, and whoever can delete in the storage can delete the history. Several devices, channels and saved files are the safety net.
+- Without sync, history elsewhere or a saved file, destroyed or lost data cannot be recovered. With Peer Sync only, another device can send back just what it has, when it is online.
+- Data and credentials on a device are not encrypted.
+
+## What is built
+
+| Built                                                                                     | Not built                                                         |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| delta sync for the two transaction stores, with S3 and WebDAV                             | shared settings as a CRDT document                                |
+| destroy, and delta sync after it                                                          | one library for the channels; WebDAV like S3                      |
+| backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read | whole-file encryption, and the choice of encryption for a channel |
+| restore that merges the stores and replaces shared settings                               | history, the History screen, the browser and partial restore      |
+| the safe shared settings export and import                                                | the upload queue's indicator, preview, timer and retries          |
+| S3 conflict detection for shared settings and Beancount files                             | status and Sync now for all data                                  |
+| pairing by invitation with approval; introductions; remove and evict                      | sending connections at joining, and the QR code                   |
+| the script that reads files of the built formats                                          | the security key, the Devices page, removal and sign-out as above |
+
+Until the new parts are built, the app behaves as the help pages describe.
