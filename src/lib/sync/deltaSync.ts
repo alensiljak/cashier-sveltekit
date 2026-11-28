@@ -12,7 +12,7 @@
  * commutative, so applying one twice or out of order is harmless.
  */
 import * as Y from 'yjs';
-import { ulid } from 'ulid';
+import { decodeTime, ulid } from 'ulid';
 import {
 	AdoptDeclinedError,
 	BUCKET_ORIGIN,
@@ -60,6 +60,8 @@ export interface DeltaState {
 	rebuilding?: boolean;
 	/** Which destroy of the local store this progress was started after. */
 	epoch?: string;
+	/** Removals of devices for which this device has uploaded its whole state (see `removals`). */
+	republished?: string[];
 }
 
 /** What this device tells the others it has applied, so they can compact. Own deltas not included. */
@@ -237,6 +239,7 @@ export function stateAfterDestroy(previous: DeltaState | null, epoch: string): D
 		nextSeq: previous?.nextSeq ?? 1,
 		owner: previous?.owner,
 		retired: previous?.retired,
+		republished: previous?.republished,
 		rebuilding: true,
 		epoch
 	};
@@ -339,6 +342,13 @@ export interface DeltaSyncOptions {
 	storage: DeltaStateStorage;
 	/** Why a device's data is not applied here (not trusted, read-only), or null to apply it. */
 	ignore?: (deviceId: string) => string | null;
+	/**
+	 * The removals of devices that this device knows of, each named by a value of its own, so that
+	 * removing a device again counts anew. For each, the next upload sends the whole state once: a
+	 * removal deletes the removed device's objects, and what others changed afterwards can build on
+	 * changes that were only in those.
+	 */
+	removals?: () => Promise<string[]>;
 	/** Checks a record that came in from another device: a reason when it is not valid, else null. */
 	validate?: (record: unknown) => string | null;
 	/** Told what every listing of the bucket found, e.g. to note when each device was last seen. */
@@ -362,6 +372,8 @@ export class DeltaSync {
 	private closing = false;
 	/** `close` has finished: the saved progress belongs to someone else now. */
 	private closed = false;
+	/** The device that `removeDevice` is removing now: nothing more of it is merged. */
+	private removing: string | null = null;
 	/** Objects fetched for a review, by key. They never change; dropped once applied. */
 	private fetched = new Map<string, Uint8Array>();
 
@@ -703,6 +715,11 @@ export class DeltaSync {
 		}
 	}
 
+	/** Why another device's data is not applied now, or null (or nothing) to apply it. */
+	private ignored(device: string): string | null | undefined {
+		return device === this.removing ? 'Device is being removed' : this.o.ignore?.(device);
+	}
+
 	/**
 	 * Per other device that is not ignored: the deltas a download would apply next (up to the first
 	 * missing number), and the gap that stops it, if any.
@@ -712,7 +729,7 @@ export class DeltaSync {
 	): { device: string; seqs: number[]; gap?: DeltaGap }[] {
 		const runs: { device: string; seqs: number[]; gap?: DeltaGap }[] = [];
 		for (const [device, seqs] of deltas) {
-			if (device === this.o.deviceId ? !this.state.rebuilding : this.o.ignore?.(device)) continue;
+			if (device === this.o.deviceId ? !this.state.rebuilding : this.ignored(device)) continue;
 			let next = (this.state.applied[device] ?? 0) + 1;
 			const run: number[] = [];
 			let gap: DeltaGap | undefined;
@@ -730,13 +747,32 @@ export class DeltaSync {
 		return runs;
 	}
 
-	/** Whether the document has changes the bucket lacks. Local only. */
-	async hasUpload(): Promise<boolean> {
-		await this.load();
-		return this.serial(() => this.hasUnsent());
+	/**
+	 * The removals this device still owes its whole state for. None while rebuilding, as the state
+	 * is not whole then.
+	 */
+	private async removalsDue(): Promise<string[]> {
+		if (this.state.rebuilding || !this.o.removals) return [];
+		const done = new Set(this.state.republished);
+		return (await this.o.removals()).filter((id) => !done.has(id));
 	}
 
-	/** `hasUpload` without waiting in the queue, for use from inside a task that already holds it. */
+	/** Whether the whole state is waiting to be uploaded because of a removal. */
+	private async owesState(): Promise<boolean> {
+		if (!(await this.removalsDue()).length) return false;
+		return holdsOperations(await this.o.doc.exportState());
+	}
+
+	/** Whether the next upload would send something. Local only. */
+	async hasUpload(): Promise<boolean> {
+		await this.load();
+		return this.serial(async () => (await this.hasUnsent()) || (await this.owesState()));
+	}
+
+	/**
+	 * Whether the document has changes the bucket lacks. Does not wait in the queue, for use from
+	 * inside a task that already holds it.
+	 */
 	private async hasUnsent(): Promise<boolean> {
 		if (this.state.pendingSnapshot) return true;
 		const before = this.pending.length;
@@ -749,7 +785,10 @@ export class DeltaSync {
 		return needed;
 	}
 
-	/** Uploads the changes made since the last upload as one delta. `seq` is null when there are none. */
+	/**
+	 * Uploads the changes made since the last upload as one delta, or the whole state when a
+	 * removal asks for it. `seq` is null when there is nothing to send.
+	 */
 	async upload(): Promise<{ seq: number | null; bytes: number }> {
 		await this.load();
 		return this.serial(() => this.uploadLocked());
@@ -760,12 +799,15 @@ export class DeltaSync {
 		if (this.state.pendingSnapshot && !this.state.rebuilding) await this.publishReset();
 		await this.learnBucket().catch(() => undefined);
 		await this.healOutbox();
-		const sent = this.outgoing();
-		if (!sent) {
+		// Read before the state is exported: a removal learned later is not covered by that export.
+		const removals = await this.removalsDue();
+		const changes = this.outgoing();
+		if (!changes && !(removals.length && (await this.owesState()))) {
 			// Nothing, or only what the bucket holds already (operations merged from a peer that
 			// another device uploaded first).
-			if (this.pending.length) {
+			if (this.pending.length || removals.length) {
 				this.pending = [];
+				this.noteRepublished(removals);
 				await this.persist();
 			}
 			return { seq: null, bytes: 0 };
@@ -773,7 +815,10 @@ export class DeltaSync {
 		const held = this.pending;
 		this.pending = [];
 		try {
-			const { kind, deviceId, remote } = this.o;
+			const { kind, deviceId, doc, remote } = this.o;
+			// For a removal, the whole state as it is, not trimmed by `bucketSV`: what the bucket
+			// held may have gone with the removed device. It includes what was in the outbox.
+			const sent = removals.length ? await doc.exportState() : changes!;
 			// The counter is local state; the bucket is the truth when that was lost.
 			let seq = this.state.nextSeq;
 			for (const info of await remote.list(deviceDeltaPrefix(kind, deviceId))) {
@@ -793,6 +838,7 @@ export class DeltaSync {
 			}
 			this.state.nextSeq = seq + 1;
 			raise(this.state.bucketSV, vectorOf(sent));
+			this.noteRepublished(removals);
 			await this.persist();
 			return { seq, bytes: sent.length };
 		} catch (e) {
@@ -800,6 +846,12 @@ export class DeltaSync {
 			this.pending = [...held, ...this.pending];
 			await this.persist();
 			throw e;
+		}
+	}
+
+	private noteRepublished(removals: string[]): void {
+		if (removals.length) {
+			this.state.republished = [...(this.state.republished ?? []), ...removals];
 		}
 	}
 
@@ -825,13 +877,16 @@ export class DeltaSync {
 		try {
 			const update = await doc.exportState();
 			const body = encodeSnapshot({ coverage, update });
-			let id = ulid();
+			// Only the newest snapshot is read, by name. It must sort after those there are, also
+			// when one was named by a device whose clock is ahead.
+			const after = this.scan(await this.objects()).snapshotId;
+			let id = snapshotIdAfter(after);
 			for (
 				let attempt = 0;
 				!(await remote.put(snapshotKey(kind, id), body, { onlyIfAbsent: true }));
 			) {
 				if (++attempt >= 5) throw new Error('Could not name the snapshot');
-				id = ulid();
+				id = snapshotIdAfter(after);
 			}
 			this.state.snapId = id;
 			raise(this.state.bucketSV, vectorOf(update));
@@ -924,17 +979,7 @@ export class DeltaSync {
 			}
 			await this.uploadLocked();
 			await this.writeSnapshot(this.coverageNow());
-
-			let deleted = 0;
-			for (const o of await this.objects()) {
-				if (o.deviceId !== device) continue;
-				await this.o.remote.delete(o.key);
-				deleted++;
-			}
-			delete this.state.applied[device];
-			delete this.state.legacy?.[device];
-			await this.persist();
-			return { deleted };
+			return { deleted: await this.deleteObjectsOf(device) };
 		});
 	}
 
@@ -954,6 +999,56 @@ export class DeltaSync {
 			await this.persist();
 		});
 		return result;
+	}
+
+	/**
+	 * Removes everything a device wrote from the bucket, without merging what of it is not merged
+	 * here (see "Keeping sync complete" in doc/backup.md). First publishes a snapshot of what this
+	 * device holds. That needs the newest snapshot merged, or the new one would hide what only it
+	 * holds. What the remaining devices hold gets back to the bucket as each learns of the removal
+	 * (see `removals`).
+	 */
+	async removeDevice(device: string): Promise<{ deleted: number }> {
+		await this.load();
+		if (device === this.o.deviceId) throw new Error('A device cannot remove itself.');
+		return this.serial(async () => {
+			this.removing = device;
+			try {
+				const down = await this.downloadRetry();
+				if (down.declined) {
+					throw new Error('Another device reset the store. Download and accept that first.');
+				}
+				if (this.state.rebuilding) {
+					throw new Error(
+						'This device has not got back everything from the bucket yet. Download first.'
+					);
+				}
+				const { snapshotId } = this.scan(await this.objects());
+				if (snapshotId && (!this.state.snapId || snapshotId > this.state.snapId)) {
+					const why = down.errors[0] ? `: ${down.errors[0].message}` : '';
+					throw new Error(`Could not merge the newest snapshot${why}`);
+				}
+				await this.uploadLocked();
+				await this.writeSnapshot(this.coverageNow());
+				return { deleted: await this.deleteObjectsOf(device) };
+			} finally {
+				this.removing = null;
+			}
+		});
+	}
+
+	/** Deletes what a device wrote, and forgets what of it was applied here. */
+	private async deleteObjectsOf(device: string): Promise<number> {
+		let deleted = 0;
+		for (const o of await this.objects()) {
+			if (o.deviceId !== device) continue;
+			await this.o.remote.delete(o.key);
+			deleted++;
+		}
+		delete this.state.applied[device];
+		delete this.state.legacy?.[device];
+		await this.persist();
+		return deleted;
 	}
 
 	// --- download ---
@@ -1008,7 +1103,7 @@ export class DeltaSync {
 		}
 		/** Whether the objects of `device` are left alone as this device's own. */
 		const isOwn = (device: string) => !rebuilding && device === deviceId;
-		const ignoreReason = (device: string) => (device === deviceId ? null : this.o.ignore?.(device));
+		const ignoreReason = (device: string) => (device === deviceId ? null : this.ignored(device));
 		result.foreign = objects.filter(
 			(o) => o.type !== 'ack' && !(o.deviceId && isOwn(o.deviceId))
 		).length;
@@ -1362,8 +1457,10 @@ export class DeltaSync {
 			await this.learnBucket().catch(() => undefined);
 			const before = this.pending.length;
 			await this.healOutbox();
-			const upload = !!this.state.pendingSnapshot || this.outgoing() !== null; // A dry run: drop what healing added.
+			const unsent = !!this.state.pendingSnapshot || this.outgoing() !== null;
+			// A dry run: drop what healing added.
 			this.pending.length = before;
+			const upload = unsent || (await this.owesState());
 
 			this.pruneFetched();
 			await this.persist();
@@ -1423,6 +1520,23 @@ const importOpts = { backup: false, origin: BUCKET_ORIGIN };
 
 /** Whether the bucket holds anything of the store besides acknowledgements. */
 const holdsData = (objects: BucketObject[]) => objects.some((o) => o.type !== 'ack');
+
+/** Whether an update carries anything at all; the state of an untouched document does not. */
+function holdsOperations(update: Uint8Array): boolean {
+	const { structs, ds } = Y.decodeUpdate(update);
+	return structs.length > 0 || ds.clients.size > 0;
+}
+
+/** A new snapshot id that sorts after `newest`. */
+function snapshotIdAfter(newest: string | null): string {
+	const id = ulid();
+	if (!newest || id > newest) return id;
+	try {
+		return ulid(decodeTime(newest) + 1);
+	} catch {
+		return id; // Not a ULID, or at the end of its range: nothing the app wrote.
+	}
+}
 
 /** A message when an object is larger than anything the app writes, which is a sign of damage or abuse. */
 function oversize(bytes: number | undefined): string | null {

@@ -303,8 +303,12 @@ Removal does not merge, yet the storage must not lose what the remaining devices
 
 For each synced document:
 
-1. Before it deletes anything, the removing device publishes a compaction snapshot of what it holds.
-2. Every other device that learns of the removal uploads its **whole state** once, as an ordinary delta. A delta, not a snapshot: a new device reads only the newest snapshot, but applies every device's deltas.
+1. Before it deletes anything, the removing device publishes a compaction snapshot of what it holds. It first merges what the others have in the storage, but nothing more of the removed device. If the newest snapshot cannot be merged, nothing is removed, as the new one would take its place.
+2. Every remaining device that knows of the removal, **the removing one included**, uploads its **whole state** once to each channel, as an ordinary delta, with its next upload. A delta, not a snapshot: a new device reads only the newest snapshot, but applies every device's deltas. The removing device is no exception, as another device that compacts at the same moment can write a newer snapshot without what the removing one had merged.
+
+- A removal still counts if the device has been approved again since, as its objects may have been deleted before that. A removal of the device itself does not count.
+- A device that is [rebuilding after destroy](#delta-sync-after-destroy) uploads the state once it has finished.
+- A new compaction snapshot is named to sort after those in the storage, even if one was named by a device whose clock is ahead. Only the newest is read, so it could otherwise stay unread.
 
 What a remaining device had merged is in the storage again once it has synced. Until then a new device can lack some of it, and gets it afterwards. Records that no remaining device had merged are gone. The confirmation says that records already merged elsewhere stay. Peer Sync keeps no files, so needs none of this.
 
@@ -351,7 +355,7 @@ The entry point is `destroyLocalStore(kind, store)` in `sync/deltaSyncRegistry.t
 1. **Syncs under way are finished and closed.** A closed sync takes no more work and cannot save its old progress. No new sync is set up while a destroy runs.
 2. **The destroy is marked before it happens**, with one value per store (`delta-sync-epoch:<kind>`). Saved progress from before the mark does not count. This covers every remote, including ones with no saved progress or not currently configured. If the app stops before the store is deleted, the next sync merely applies everything again.
    - Cleared: `snapId`, `applied`, `bucketSV`, `outbox`, `legacy`, `acked`, `pendingSnapshot`.
-   - Kept: `nextSeq`, `owner`, `retired`.
+   - Kept: `nextSeq`, `owner`, `retired`, `republished` (the removals the whole state was uploaded for).
 3. **The remote is then `rebuilding`.** This device's own deltas and legacy state files are applied like any other.
 4. **Each download starts from the beginning** until one succeeds. Yjs keeps an update that waits for another one in memory only. Progress from an unfinished download would count it as applied, and a restart would lose it. A remote with a permanent gap or rejected object is therefore downloaded in full every time.
 5. **The numbering goes on.** It also follows this device's entry in the newest snapshot, in case there is no saved progress and the deltas are compacted.
@@ -440,5 +444,6 @@ These belong in the help pages too.
 | S3 conflict detection for shared settings and Beancount files                             | status and Sync now for all data                                  |
 | pairing by invitation with approval; introductions; remove and evict                      | sending connections at joining, and the QR code                   |
 | the script that reads files of the built formats                                          | the security key, the Devices page, removal and sign-out as above |
+| keeping sync complete after a removal, without screens                                    |                                                                   |
 
 Until the new parts are built, the app behaves as the help pages describe.

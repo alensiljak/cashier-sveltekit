@@ -52,6 +52,23 @@ setAdoptConfirm(({ kind, carried, dropped }) => {
 });
 
 /**
+ * The removals of other devices that this device knows of, named by their signatures. One that was
+ * paired with again still counts: its objects may have been deleted before that. A removal of this
+ * device itself does not count.
+ */
+export async function loadRemovals(deviceId: string): Promise<string[]> {
+	const previous = await deviceSettings.get<string>(DeviceSettingKeys.previousDeviceId);
+	const rows = await db.revocations.toArray();
+	return [
+		...new Set(
+			rows
+				.filter((r) => r.record.revoked !== deviceId && r.record.revoked !== previous)
+				.map((r) => r.record.sig)
+		)
+	];
+}
+
+/**
  * The IDs of the devices on the Trusted Devices list. Legacy IDs are left out on purpose: a
  * device that switched has nothing more to say under them, so they must not hold back compaction
  * or the reset (see `ignore` for what is still read).
@@ -114,6 +131,7 @@ export async function getDeltaSync(target: DeltaSyncTarget): Promise<DeltaSync> 
 				remote,
 				storage: deviceSettingsStateStorage(kind, remoteId),
 				ignore,
+				removals: () => loadRemovals(deviceId),
 				validate: kind === 'xacts' ? validateXact : validateScx,
 				// Whatever a sync lists also tells when the devices last wrote to the bucket.
 				onListed: (objects) => void noteBucketActivity(objects).catch(() => undefined)

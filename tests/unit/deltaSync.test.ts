@@ -790,7 +790,8 @@ describe('acknowledgements', () => {
 			await b.sync.publishAck();
 
 			await a.sync.forget('B');
-			expect([...remote.objects.keys()].some((k) => k.includes('B.'))).toBe(false);
+			// Not by `includes('B.')`: a snapshot's random name can end in B.
+			expect([...remote.objects.keys()].some((k) => deviceOfKey('xacts', k) === 'B')).toBe(false);
 		});
 	});
 });

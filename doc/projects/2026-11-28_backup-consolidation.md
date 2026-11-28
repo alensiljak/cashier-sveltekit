@@ -55,7 +55,7 @@ Done.
 - [x] Comments on the importer configs about secrets, with tests (`tests/unit/importerConfigSecrets.test.ts`)
 - [ ] By hand: upload, diff, preview and download settings over WebDAV, and pull and merge them over Peer Sync
 
-## Step 5: ✅ restore fixes
+## Step 5: restore fixes
 
 Done. For older files too.
 
@@ -116,12 +116,13 @@ Done. After backup was consolidated, the scope grew from aligning sync with back
 
 ## Step 9: removal keeps sync complete
 
-First, as it is the one part of the design that has only been tried with Yjs alone ([design](../backup.md#keeping-sync-complete)). If it fails with delta sync, the design of removal changes before more is built on it. No screens change.
+Done. First, as it was the one part of the design that had only been tried with Yjs alone ([design](../backup.md#keeping-sync-complete)). It works with delta sync, with two changes: the removing device uploads its whole state too, and a new snapshot is always named after the newest one. No screens change.
 
-- [ ] Remove a device's objects without merging them: first publish a snapshot of what this device holds
-- [ ] On learning of a removal, upload the whole state once as an ordinary delta, once for each removal, store and remote, also after a restart
-- [ ] Tests with the in-memory remote store (as in `tests/unit/destroyStore.test.ts`): a new device gets everything a remaining device had merged, including an edit of a removed device's record and the changes made after it
-- [ ] Tests: the new device downloads before the remaining one has uploaded, restarts, and still ends complete; two remaining devices that merged different things; compaction and a rebuild after destroy in between
+- [x] Remove a device's objects without merging them: first publish a snapshot of what this device holds (`DeltaSync.removeDevice`). Nothing calls it yet; step 18 does
+- [x] On learning of a removal, upload the whole state once as an ordinary delta, once for each removal, store and remote, also after a restart. The removals are those of the `revocations` table, so the current eviction causes it too
+- [x] Tests with the in-memory remote store (`tests/unit/removeDevice.test.ts`): a new device gets everything a remaining device had merged, including an edit of a removed device's record and the changes made after it
+- [x] Tests: the new device downloads before the remaining one has uploaded, restarts, and still ends complete; two remaining devices that merged different things; compaction and a rebuild after destroy in between
+- [x] Fixed a test in `tests/unit/deltaSync.test.ts` that failed at random
 
 ## Step 10: shared and device settings
 
@@ -219,7 +220,8 @@ First, as it is the one part of the design that has only been tried with Yjs alo
 - [ ] One Devices page for all channels, with last activity and where each device has data
 - [ ] **Remove**: the security key, the confirmation about unmerged records and snapshots, deletion in all storage, pending when unreachable. It replaces Remove, Evict, removing unseen devices and the clean-up on the WebDAV page
 - [ ] Signing out, checked before every upload and download
-- [ ] Joining again after a removal
+- [ ] Joining again after a removal. The device's saved progress says the storage holds what was deleted with its objects, so it has to send its whole state again
+- [ ] Removing when the newest snapshot is signed by the removed device and this device does not trust it. `removeDevice` refuses then
 - [ ] Review what becomes of the notice about the previous device after a restore
 - [ ] Tests: each row of the table in the design; a removal by a device that the removed one never trusted; no sign-out for missing data; joining again
 
