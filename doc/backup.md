@@ -88,8 +88,10 @@ The shared settings are a CRDT document with one entry for each setting, like th
 - Changes to different settings merge. If two devices change the same setting before they sync, one value wins without a question, and not necessarily the newer one. A compound value, such as the account groups, is one setting.
 - Settings that belong to one device are device settings, which makes this less likely: which account groups are collapsed (by title), the periods of the Expenses and Net Worth cards, and the price providers unticked on the Price Download page. The report filters stay shared, as choosing what to hide is work worth doing once. So do the other preferences, such as the date formats and the forecast.
 - **Shared settings hold no secrets.** The whole WebDAV connection moves to the device settings, like the S3 one. A secret that enters the document would stay in uploaded changes and snapshots.
-- **Moving the existing settings.** Each device converts its own settings, and the documents are then merged, as for transactions. The devices are assumed to have been synced before: where the values are equal, it does not matter which one wins. When two separately made documents first meet, the differences are shown before they are merged, as in [Initialize](#initialize), and the chosen values are written as new changes.
+- **Moving the existing settings.** Each device converts its own settings, and the documents are then merged, as for transactions. The devices are assumed to have been synced before: where the values are equal, it does not matter which one wins.
+- **When two separately made documents first meet**, the user is asked about the settings that both have with different values, before they are merged. The chosen values are written as new changes. Settings that only one side has are added. Until the user decides, the settings are not synced; the other data syncs as usual. A device checks for this before its first upload, as well as when it downloads. A document is given a name of its own with its first change, which is how two made separately are told apart.
 - Writing a value that is already there makes no change.
+- Until [partial restore](#partial-restore) is built, restoring a saved list writes its values as new changes and deletes nothing. To get only what the file holds, the shared settings are destroyed first, as the other stores can be.
 - What comes in is checked as imported settings are now. An empty list never replaces or erases the settings.
 - Beancount files stay files, with conflict detection. A conflict or a deletion waits for the user.
 
@@ -314,7 +316,7 @@ What a remaining device had merged is in the storage again once it has synced. U
 
 ## Destroy
 
-Destroy deletes one store's local data **and history**, and leaves an empty, initialized store. It starts a full restore, and repairs a device that is set up again from sync.
+Destroy deletes one store's local data **and history**, and leaves an empty, initialized store. It starts a full restore, and repairs a device that is set up again from sync. It is offered for both transaction stores and the shared settings.
 
 It is not a reset:
 
@@ -438,7 +440,7 @@ These belong in the help pages too.
 
 | Built                                                                                     | Not built                                                         |
 | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| delta sync for the two transaction stores, with S3 and WebDAV                             | shared settings as a CRDT document                                |
+| delta sync for the two transaction stores, with S3 and WebDAV                             | sync of the shared settings document, which still syncs as a file |
 | destroy, and delta sync after it                                                          | one library for the channels; WebDAV like S3                      |
 | backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read | whole-file encryption, and the choice of encryption for a channel |
 | restore that merges the stores and replaces shared settings                               | history, the History screen, the browser and partial restore      |
@@ -448,5 +450,6 @@ These belong in the help pages too.
 | the script that reads files of the built formats                                          | the security key, the Devices page, removal and sign-out as above |
 | keeping sync complete after a removal, without screens                                    |                                                                   |
 | shared settings without secrets or the settings of one device                             |                                                                   |
+| shared settings as a CRDT document on the device, and destroying it                       |                                                                   |
 
 Until the new parts are built, the app behaves as the help pages describe.

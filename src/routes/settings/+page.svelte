@@ -102,12 +102,14 @@
 	let demoBusy = $state(false);
 	let resetTarget = $state<'xacts' | 'scx' | null>(null);
 	let resetBusy = $state(false);
-	let destroyTarget = $state<'xacts' | 'scx' | null>(null);
+	let destroyTarget = $state<'xacts' | 'scx' | 'settings' | null>(null);
 
 	const STORE_ROWS = [
 		{ target: 'xacts', label: 'Working set' },
 		{ target: 'scx', label: 'Scheduled transactions' }
 	] as const;
+	/** The shared settings can be destroyed too, but are never reset. */
+	const DESTROY_ROWS = [{ target: 'settings', label: 'Shared settings' }, ...STORE_ROWS] as const;
 
 	const RESET_LABELS = { xacts: 'transaction', scx: 'scheduled transaction' } as const;
 
@@ -179,6 +181,17 @@
 		} finally {
 			resetBusy = false;
 		}
+	}
+
+	async function onDestroyClosed(destroyed: boolean) {
+		const target = destroyTarget;
+		destroyTarget = null;
+		if (!destroyed || target !== 'settings') return;
+		// The form still shows what was destroyed, and saving it would bring that back.
+		PendingSettingsStore.set(undefined);
+		bookFilename = null;
+		assetAllocationDefinition = null;
+		await loadData();
 	}
 
 	// Saved (DB) values for revert comparison
@@ -857,14 +870,14 @@
 				from sync or a backup.
 			{/snippet}
 
-			{#each STORE_ROWS as row (row.target)}
+			{#each DESTROY_ROWS as row (row.target)}
 				<div class="flex items-center gap-3">
 					<p class="min-w-0 flex-1 text-sm font-medium">{row.label}</p>
 					<button
 						class="btn btn-error btn-xs shrink-0 rounded"
 						type="button"
 						aria-label="Destroy {row.label.toLowerCase()}"
-						disabled={!storeStats[row.target]}
+						disabled={row.target !== 'settings' && !storeStats[row.target]}
 						onclick={() => (destroyTarget = row.target)}
 					>
 						<TriangleAlert size={14} /> Destroy
@@ -877,7 +890,7 @@
 	<Fab Icon={Check} onclick={saveSettings} />
 
 	{#if destroyTarget}
-		<DestroyStoreDialog target={destroyTarget} onclose={() => (destroyTarget = null)} />
+		<DestroyStoreDialog target={destroyTarget} onclose={onDestroyClosed} />
 	{/if}
 
 	<!-- Reset Store Confirmation Modal -->

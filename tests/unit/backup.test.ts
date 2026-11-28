@@ -19,6 +19,8 @@ import { Setting } from '#lib/data/model';
 import { DeviceSettingKeys, deviceSettings, SettingKeys } from '#lib/settings';
 import { CrdtScxStore } from '#lib/storage/crdtScxStore';
 import { setScxStore } from '#lib/storage/scxStoreRegistry';
+import { CrdtSettingsStore } from '#lib/storage/crdtSettingsStore';
+import { setSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { setXactStore } from '#lib/storage/xactStoreRegistry';
 import {
 	BACKUP_VERSION,
@@ -52,13 +54,17 @@ const scx = (payee: string, nextDate = '2026-01-01') => ({
 
 let scxCounter = 0;
 let scxStore: CrdtScxStore;
+let settingsStore: CrdtSettingsStore;
+
+const settingKeys = async () => (await settingsStore.entries()).map((s) => s.key);
 
 async function seed() {
 	// A fresh store per test, so tests never share records.
 	scxStore = new CrdtScxStore(`backup-test-${scxCounter++}`);
 	setScxStore(scxStore);
-	await db.settings.clear();
-	await db.settings.bulkAdd([new Setting('currency', '"EUR"'), new Setting('theme', '"dark"')]);
+	settingsStore = new CrdtSettingsStore(`backup-test-settings-${scxCounter}`);
+	setSettingsStore(settingsStore);
+	await settingsStore.put([new Setting('currency', '"EUR"'), new Setting('theme', '"dark"')]);
 	await scxStore.addMany([scx('Rent'), scx('Gym', '2026-02-01')]);
 }
 
@@ -93,12 +99,12 @@ describe('importer configs', () => {
 
 describe('display settings', () => {
 	it('apply right after a restore, without a reload', async () => {
-		await db.settings.bulkPut([
+		await settingsStore.put([
 			new Setting(SettingKeys.dateFormat, '"D.M.YYYY"'),
 			new Setting(SettingKeys.shortDateFormat, '"D.M."')
 		]);
 		const backup = await createBackup(basic);
-		await db.settings.clear();
+		await settingsStore.destroy();
 		DefaultCurrencyStore.set('USD');
 
 		await restoreBackup(backup, basic);
@@ -133,7 +139,7 @@ describe('createBackup', () => {
 	});
 
 	it('produces an empty but valid backup for an empty database', async () => {
-		await db.settings.clear();
+		await settingsStore.destroy();
 		await scxStore.clear();
 
 		expect(JSON.parse(await createBackup(basic))).toEqual({
@@ -151,17 +157,26 @@ describe('createBackup', () => {
 });
 
 describe('restoreBackup', () => {
-	it('round-trips: restoring a backup brings back exactly what it saved', async () => {
+	it('round-trips: destroying and restoring a backup brings back exactly what it saved', async () => {
 		const backup = await createBackup(basic);
-		await db.settings.clear();
+		await settingsStore.destroy();
 		await scxStore.destroy();
-		await db.settings.put(new Setting('other', '"x"'));
 
 		await restoreBackup(backup);
 
-		expect((await db.settings.toArray()).map((s: Setting) => s.key)).toEqual(['currency', 'theme']);
+		expect(await settingKeys()).toEqual(['currency', 'theme']);
 		expect(await payees()).toEqual(['Rent', 'Gym']);
 		expect(await createBackup(basic)).toBe(backup);
+	});
+
+	it('overwrites shared settings and deletes none', async () => {
+		const backup = await createBackup({ sections: ['settings'] });
+		await settingsStore.put([new Setting('currency', '"USD"'), new Setting('other', '"x"')]);
+
+		await restoreBackup(backup);
+
+		expect(await settingKeys()).toEqual(['currency', 'other', 'theme']);
+		expect(await settingsStore.value('currency')).toBe('"EUR"');
 	});
 
 	it('restores a version 1 file (settings and scheduled transactions only)', async () => {
@@ -175,12 +190,12 @@ describe('restoreBackup', () => {
 
 	it('restores only the sections asked for', async () => {
 		const backup = await createBackup(basic);
-		await db.settings.clear();
+		await settingsStore.destroy();
 		await scxStore.destroy();
 
 		await restoreBackup(backup, { sections: ['scx'] });
 
-		expect(await db.settings.count()).toBe(0);
+		expect(await settingKeys()).toEqual([]);
 		expect(await payees()).toEqual(['Rent', 'Gym']);
 	});
 
@@ -234,7 +249,7 @@ describe('restoreBackup', () => {
 
 		await expect(restoreBackup(file)).rejects.toThrow('empty');
 
-		expect(await db.settings.count()).toBe(2);
+		expect(await settingKeys()).toEqual(['currency', 'theme']);
 		expect(await payees()).toEqual(['Rent', 'Gym']);
 		await restoreBackup(file, { sections: ['scx'] });
 		expect(await payees()).toEqual(['Rent', 'New', 'Gym']);
@@ -266,18 +281,17 @@ describe('restoreBackup', () => {
 	])('rejects %s and keeps the existing data', async (_name, content) => {
 		await expect(restoreBackup(content)).rejects.toThrow();
 
-		expect((await db.settings.toArray()).map((s: Setting) => s.key)).toEqual(['currency', 'theme']);
+		expect(await settingKeys()).toEqual(['currency', 'theme']);
 		expect(await payees()).toEqual(['Rent', 'Gym']);
 	});
 
-	it('rolls everything back when a write fails part-way', async () => {
-		// Fails after the settings table was cleared.
-		vi.spyOn(db.settings, 'bulkAdd').mockRejectedValueOnce(new Error('disk full'));
+	it('goes no further when writing the shared settings fails', async () => {
+		vi.spyOn(settingsStore, 'put').mockRejectedValueOnce(new Error('disk full'));
 		const file = JSON.stringify({ settings: [new Setting('a', '1')], scx: [scx('New')] });
 
 		await expect(restoreBackup(file)).rejects.toThrow('disk full');
 
-		expect((await db.settings.toArray()).map((s: Setting) => s.key)).toEqual(['currency', 'theme']);
+		expect(await settingKeys()).toEqual(['currency', 'theme']);
 		expect(await payees()).toEqual(['Rent', 'Gym']);
 	});
 });
@@ -433,7 +447,8 @@ describe('settings of an older file that are device settings now', () => {
 		const result = await restoreBackup(text);
 
 		expect(result.predecessor).toBeUndefined();
-		expect((await db.settings.toArray()).map((s: Setting) => s.key)).toEqual(['currency']);
+		expect(await settingKeys()).toEqual(['currency', 'theme']);
+		expect(await settingsStore.value('currency')).toBe('"USD"');
 		for (const { key, value } of moved) {
 			expect((await db.deviceSettings.get(key))?.value).toBe(value);
 		}
@@ -443,7 +458,7 @@ describe('settings of an older file that are device settings now', () => {
 		const result = await restoreBackup(file(moved));
 
 		expect(result.restored).toEqual(['device']);
-		expect(await db.settings.count()).toBe(2);
+		expect(await settingKeys()).toEqual(['currency', 'theme']);
 	});
 
 	it('stay out when This device is not restored', async () => {
@@ -452,7 +467,7 @@ describe('settings of an older file that are device settings now', () => {
 		});
 
 		expect(await db.deviceSettings.get('webdav-settings')).toBeUndefined();
-		expect(await db.settings.get('webdav-settings')).toBeUndefined();
+		expect(await settingsStore.value('webdav-settings')).toBeUndefined();
 	});
 });
 
@@ -511,7 +526,7 @@ const s3Stored = async () => (await deviceSettings.get<typeof s3>(DeviceSettingK
 
 /** Simulates a clean device: nothing stored. */
 async function wipe() {
-	await db.settings.clear();
+	await settingsStore.destroy();
 	await db.deviceSettings.clear();
 	await db.peers.clear();
 	await db.revocations.clear();

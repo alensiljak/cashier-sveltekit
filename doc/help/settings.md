@@ -39,7 +39,7 @@ Resets an **empty** transaction store, which discards the traces of deleted reco
 
 ## Destroy Stores
 
-Deletes a transaction store's records **and history** on this device only, so that you can start over from sync or from a [Backup](/help/backup). It works also when the store is not empty. The [Backup](/help/backup) page offers the same when you restore a file. It deletes nothing on other devices or in remote storage. Live Peer Sync is disconnected, and every other Cashier tab or window has to be closed first.
+Deletes the records **and history** of the shared settings or of a transaction store on this device only, so that you can start over from sync or from a [Backup](/help/backup). It works also when the store is not empty. The [Backup](/help/backup) page offers the same when you restore a file. It deletes nothing on other devices or in remote storage. Live Peer Sync is disconnected, and every other Cashier tab or window has to be closed first.
 
 **Only data in a backup or another copy can be recovered.** Without sync and without a backup, the data is permanently lost. The dialog offers a backup of the store first. Check that the file was saved: the app cannot tell.
 
@@ -50,6 +50,8 @@ What you can get back:
 - **A backup** — what was in it when it was made. If you then sync, anything in the backup that was never synced reaches your other devices too.
 
 A mistake that was already synced comes back with the next sync, because it is part of the shared history.
+
+**Shared settings:** the choice of the book file is one of them, so the ledger is not loaded until you choose it again, or restore or download the settings. Restore them from a [Backup](/help/backup), or download the copy you uploaded on the S3 or WebDAV page. S3 may show the settings as differing: keep the copy in the bucket. With Peer Sync, pull them from another device.
 
 **Scheduled transactions in older backup files:** these files (backup format 1 or 2, shown when you choose the file) hold them as a list, without their history. After restoring such a list, a sync can bring back deleted entries, or let old versions replace newer edits, also on other devices. If sync has your current data, don't restore them from such a file; sync instead. Newer backup files keep the history and do not have this problem.
 

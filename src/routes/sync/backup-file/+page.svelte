@@ -3,6 +3,7 @@
 	import DestroyStoreDialog from '#lib/components/DestroyStoreDialog.svelte';
 	import { getReadyScxStore } from '#lib/services/scxService';
 	import { getXactStore } from '#lib/storage/xactStoreRegistry';
+	import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import RestoredDeviceNotice from '#lib/components/RestoredDeviceNotice.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
@@ -61,20 +62,24 @@
 	let preview = $state<BackupService.StoreOutcomes>();
 	/** How many of the file's trusted devices a restore would add; worked out with `preview`. */
 	let peersToAdd = $state<number>();
+	/** What a restore writes into a store that can be destroyed first. */
+	type DestroySection = BackupService.StoreSection | 'settings';
 	/** The stores that have something to destroy. */
-	let withHistory = $state<BackupService.StoreSection[]>([]);
-	let destroyTarget = $state<'xacts' | 'scx' | null>(null);
+	let withHistory = $state<DestroySection[]>([]);
+	let destroyTarget = $state<'xacts' | 'scx' | 'settings' | null>(null);
 
 	const STORE_SECTIONS: BackupService.StoreSection[] = ['workingSet', 'scx'];
 	const STORE_LABELS: Record<BackupService.StoreSection, string> = {
 		workingSet: 'Working set',
 		scx: 'Scheduled transactions'
 	};
-	const DESTROY_TARGETS = { scx: 'scx', workingSet: 'xacts' } as const;
+	const DESTROY_SECTIONS: DestroySection[] = ['settings', ...STORE_SECTIONS];
+	const DESTROY_TARGETS = { settings: 'settings', scx: 'scx', workingSet: 'xacts' } as const;
+	const DESTROY_SECTION_OF = { settings: 'settings', scx: 'scx', xacts: 'workingSet' } as const;
 
 	/** The selected stores of the file that can be destroyed. */
 	const destroyable = $derived(
-		STORE_SECTIONS.filter((s) => restoreSelected.includes(s) && withHistory.includes(s))
+		DESTROY_SECTIONS.filter((s) => restoreSelected.includes(s) && withHistory.includes(s))
 	);
 
 	Notifier.init();
@@ -88,10 +93,14 @@
 		restorePassphrase = '';
 	}
 
-	async function storesWithHistory(): Promise<BackupService.StoreSection[]> {
-		const stores = { scx: await getReadyScxStore(), workingSet: await getXactStore() };
-		const has = await Promise.all(STORE_SECTIONS.map((s) => stores[s].hasHistory()));
-		return STORE_SECTIONS.filter((_, i) => has[i]);
+	async function storesWithHistory(): Promise<DestroySection[]> {
+		const stores = {
+			settings: await getSettingsStore(),
+			scx: await getReadyScxStore(),
+			workingSet: await getXactStore()
+		};
+		const has = await Promise.all(DESTROY_SECTIONS.map((s) => stores[s].hasHistory()));
+		return DESTROY_SECTIONS.filter((_, i) => has[i]);
 	}
 
 	/** Compares the chosen file with what is on this device now. */
@@ -124,8 +133,8 @@
 		const before = withHistory;
 		await refreshPreview();
 		// What the last restore reported no longer applies to a destroyed store.
-		const section = target === 'xacts' ? 'workingSet' : 'scx';
-		if (before.includes(section) && !withHistory.includes(section)) restoreMessages = [];
+		const section = target && DESTROY_SECTION_OF[target];
+		if (section && before.includes(section) && !withHistory.includes(section)) restoreMessages = [];
 	}
 
 	function describePreview(outcome: BackupService.StoreOutcome | undefined): string {
@@ -466,8 +475,8 @@
 				}}
 			/>
 			<p class="mt-2 text-sm opacity-70">
-				Shared settings replace what is on this device. Both kinds of transactions are merged with
-				it, and trusted devices are added.
+				A restore deletes nothing. Shared settings overwrite those on this device, both kinds of
+				transactions are merged with what is there, and trusted devices are added.
 			</p>
 
 			{#if !restoreInfo}
@@ -526,7 +535,9 @@
 										{:else if emptySettings}
 											<span class="block text-xs opacity-60">the list in this file is empty</span>
 										{:else if section === 'settings'}
-											<span class="block text-xs opacity-60">replaces what is on this device</span>
+											<span class="block text-xs opacity-60">
+												overwrites those on this device; others stay
+											</span>
 										{:else if section === 'device' && restoreInfo.counts.peers > 0}
 											<span class="block text-xs opacity-60">
 												trusted devices: {restoreInfo.counts.peers} in this file, {peersToAdd ??
@@ -581,8 +592,9 @@
 							<p class="flex items-start gap-2 text-sm">
 								<TriangleAlert size={18} class="text-error shrink-0" />
 								<span>
-									Records you deleted or edited after the backup was made stay that way. To get them
-									back as they are in the backup, destroy first, then restore.
+									Records you deleted or edited after the backup was made stay that way, and so do
+									settings the backup does not have. To get only what the backup holds, destroy
+									first, then restore.
 								</span>
 							</p>
 							<div class="flex flex-wrap gap-2">
@@ -594,7 +606,7 @@
 										onclick={() => (destroyTarget = DESTROY_TARGETS[section])}
 									>
 										<TriangleAlert size={16} />
-										Destroy local {STORE_LABELS[section].toLowerCase()}…
+										Destroy local {SECTION_LABELS[section].title.toLowerCase()}…
 									</button>
 								{/each}
 							</div>

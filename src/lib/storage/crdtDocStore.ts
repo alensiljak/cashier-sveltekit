@@ -49,9 +49,12 @@ type UpdateHandler = (update: Uint8Array, origin: unknown) => void;
  */
 export type ReplaceReason = 'reset' | 'adopt' | 'destroy';
 
+/** The documents there are: the two transaction stores, which delta sync carries, and the settings. */
+export type StoreName = DocKind | 'settings';
+
 /** What adopting another device's reset would do to this device's records. */
 export interface AdoptInfo {
-	kind: DocKind;
+	kind: StoreName;
 	/** Records created here that the other device had not seen: they are kept. */
 	carried: number;
 	/** Records here that the other device had deleted before it reset: they are dropped, and so is any edit made to them here. */
@@ -183,7 +186,7 @@ export abstract class CrdtDocStore<R> {
 	private readonly adoptChecks = new Set<() => Promise<boolean>>();
 
 	/** Which document this is; scopes the automatic backup to this store's own file. */
-	protected abstract readonly kind: DocKind;
+	protected abstract readonly kind: StoreName;
 	protected readonly dbName: string;
 	private readonly recordsKey: string;
 
@@ -320,7 +323,7 @@ export abstract class CrdtDocStore<R> {
 		// Merged records reach other devices through this device's own file too,
 		// but a no-op merge leaves nothing new to upload.
 		if (changed) {
-			if (backup) scheduleBackup(this.kind);
+			if (backup) this.uploadChanges();
 			await this.flush();
 		}
 		return changes;
@@ -499,8 +502,14 @@ export abstract class CrdtDocStore<R> {
 		for (const handler of this.replaceListeners) handler(reason);
 	}
 
+	/** Sends this device's changes on, if the automatic upload is on. */
+	protected uploadChanges(): void {
+		// Only the transaction stores are uploaded by themselves; the others override this.
+		scheduleBackup(this.kind as DocKind);
+	}
+
 	/** Runs `task` after every earlier one has finished, so documents are never swapped under a merge. */
-	private serial<T>(task: () => Promise<T>): Promise<T> {
+	protected serial<T>(task: () => Promise<T>): Promise<T> {
 		const run = this.queue.then(task);
 		this.queue = run.catch(() => undefined);
 		return run;
@@ -536,7 +545,7 @@ export abstract class CrdtDocStore<R> {
 				});
 			});
 			this.notifyReplaced('reset');
-			scheduleBackup(this.kind);
+			this.uploadChanges();
 		});
 	}
 
@@ -596,12 +605,16 @@ export abstract class CrdtDocStore<R> {
 		});
 		this.notifyReplaced('adopt');
 		if (unseen.size > 0) {
-			const what = this.kind === 'xacts' ? 'working set was' : 'scheduled transactions were';
+			const what = {
+				xacts: 'working set was',
+				scx: 'scheduled transactions were',
+				settings: 'shared settings were'
+			}[this.kind];
 			notifier.warning(
 				`The ${what} reset on another device. ${unseen.size} record(s) on this device that it had not seen were kept.`
 			);
 		}
-		scheduleBackup(this.kind);
+		this.uploadChanges();
 
 		const changes: RecordChange<R>[] = [];
 		for (const [id, after] of this._records) {
@@ -662,7 +675,7 @@ export abstract class CrdtDocStore<R> {
 	async clear(): Promise<void> {
 		await this.ready();
 		this.doc.transact(() => this.records.clear());
-		scheduleBackup(this.kind);
+		this.uploadChanges();
 		await this.flush();
 	}
 }

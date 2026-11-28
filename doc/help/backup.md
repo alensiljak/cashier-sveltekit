@@ -42,7 +42,7 @@ Click the file chooser and select a backup file, compressed or not. The page sho
 
 Restoring changes this device only. If you sync afterwards, anything in the backup that was never synced reaches your other devices too.
 
-- **Shared settings** replace what is already on the device. Untick them to keep your current settings. An empty settings list is not restored, as it would erase your settings.
+- **Shared settings** overwrite those on the device. Settings that the backup does not have stay, and nothing is deleted. Untick them to keep your current settings. To get only the backup's settings, destroy the shared settings first (see below). An empty settings list is not restored.
 - **Working set** and **scheduled transactions** are merged with what is there. Before you restore, the page shows how many records of each would be added, changed and deleted.
 - **This device** overwrites the device settings the file has; others stay. **Trusted devices** are added: none is overwritten, and a device you evicted is not brought back. Notifications are turned on only if the browser already allows them here. Otherwise turn them on in [Settings](/help/settings). The reminder time is always restored.
 - **Credentials** need the file's passphrase. Each connection and key in the file replaces the local one as a whole; the others stay. Leave the passphrase empty, or enter a wrong one, and everything else is still restored; restore the file again to get the credentials. Without credentials, a secret already on this device is kept only if it belongs to the same connection.
@@ -66,7 +66,7 @@ An old backup can trust a device that you evicted later. A new device does not k
 
 ### Merging and starting over
 
-The working set and the scheduled transactions are never replaced by a restore. What you get depends on what the device holds beforehand:
+A restore deletes nothing. Shared settings in the backup overwrite yours, and the working set and the scheduled transactions are merged with what is there. For those two, what you get depends on what the device holds beforehand:
 
 | You want to                                 | Do this               | Result                                                  |
 | ------------------------------------------- | --------------------- | ------------------------------------------------------- |
@@ -74,7 +74,7 @@ The working set and the scheduled transactions are never replaced by a restore. 
 | start over on a device that has data        | destroy, then restore | the backup's data; a sync brings newer changes          |
 | combine the backup with what is on a device | restore               | the backup's changes are merged into this device's data |
 
-You choose for each of the two, so you can destroy one and merge the other.
+You choose for each of the two, so you can destroy one and merge the other. The shared settings can be destroyed too, before you restore them.
 
 Merging adds only what this device has not seen. A record you deleted after the backup was made does not come back, and a record you edited since keeps the newer version: the device remembers both changes. So restoring an older backup of this same device may change nothing. A backup that holds changes made on another device can change or delete records here. If the same record was edited in both places, the newer edit does not necessarily win.
 
@@ -85,7 +85,7 @@ Resets (see [Settings](/help/settings)) also affect merging:
 
 If you tried the demo data, its records are merged with the restored ones. Destroy the stores before restoring over it.
 
-To return to the backup's state, destroy the store first, then restore. For each selected store that holds data or history, the page has a **Destroy** button in a box with a red border. It asks for its own confirmation (see [Settings](/help/settings) for what destroying does), and the chosen file stays selected. If you sync afterwards, a mistake that was already synced comes back.
+To return to the backup's state, destroy the store first, then restore. For each selected store that holds data or history, the shared settings included, the page has a **Destroy** button in a box with a red border. It asks for its own confirmation (see [Settings](/help/settings) for what destroying does), and the chosen file stays selected. If you sync afterwards, a mistake that was already synced comes back.
 
 If a restore adds nothing to a store, the page says so and keeps the file selected.
 

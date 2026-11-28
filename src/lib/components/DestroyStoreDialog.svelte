@@ -1,30 +1,41 @@
 <script lang="ts">
 	/**
-	 * Confirmation for destroying this device's copy of a transaction store: records and history.
-	 * See `destroyLocalStore()` and doc/backup.md.
+	 * Confirmation for destroying this device's copy of a transaction store or of the shared
+	 * settings: records and history. See `destroyLocalStore()`, `destroySharedSettings()` and
+	 * doc/backup.md.
 	 */
 	import { onMount } from 'svelte';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import FileDownIcon from '@lucide/svelte/icons/file-down';
 	import { createBackupFile, getBackupFilename } from '#lib/services/backup';
+	import { destroySharedSettings } from '#lib/services/destroySettings';
 	import { reloadLedgerFromOpfs } from '#lib/services/ledgerReload';
 	import { syncOptions } from '#lib/services/syncOptions.svelte';
 	import { getXactStore } from '#lib/storage/xactStoreRegistry';
 	import { getScxStore } from '#lib/storage/scxStoreRegistry';
+	import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
 	import { configuredRemoteIds, destroyLocalStore } from '#lib/sync/deltaSyncRegistry';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
 	import { otherTabsOpen } from '#lib/utils/appTabs';
 	import Notifier from '#lib/utils/notifier';
 
 	interface Props {
-		target: 'xacts' | 'scx';
-		onclose: () => void;
+		target: 'xacts' | 'scx' | 'settings';
+		onclose: (destroyed: boolean) => void;
 	}
 
 	let { target, onclose }: Props = $props();
 
-	const label = $derived(target === 'xacts' ? 'working set' : 'scheduled transactions');
-	const getStore = () => (target === 'xacts' ? getXactStore() : getScxStore());
+	const TARGETS = {
+		xacts: { label: 'working set', section: 'workingSet' },
+		scx: { label: 'scheduled transactions', section: 'scx' },
+		settings: { label: 'shared settings', section: 'settings' }
+	} as const;
+	const label = $derived(TARGETS[target].label);
+	const countRecords = async () => {
+		if (target === 'settings') return (await getSettingsStore()).recordCount();
+		return (await (target === 'xacts' ? getXactStore() : getScxStore())).recordCount();
+	};
 
 	let records = $state<number>();
 	/** What is set up to get data back from; undefined until known. */
@@ -39,7 +50,7 @@
 	}
 
 	onMount(async () => {
-		records = (await (await getStore()).list()).length;
+		records = await countRecords();
 		await syncOptions.load();
 		if ((await configuredRemoteIds()).length > 0) sources = 'remote';
 		else sources = syncOptions.peer ? 'peer' : 'none';
@@ -49,7 +60,7 @@
 	async function downloadBackup() {
 		try {
 			await createBackupFile(getBackupFilename(), {
-				sections: [target === 'xacts' ? 'workingSet' : 'scx']
+				sections: [TARGETS[target].section]
 			});
 		} catch (e) {
 			Notifier.error(`Backup failed: ${e instanceof Error ? e.message : e}`);
@@ -63,7 +74,9 @@
 			if (await checkTabs()) return;
 			// Live sync would bring the data straight back, or send what happens next.
 			if (peerConnection.presence.isInRoom) await peerConnection.disconnect();
-			await destroyLocalStore(target, await getStore());
+			if (target === 'settings') await destroySharedSettings();
+			else if (target === 'xacts') await destroyLocalStore(target, await getXactStore());
+			else await destroyLocalStore(target, await getScxStore());
 		} catch (e) {
 			Notifier.error(`Could not destroy the store: ${e instanceof Error ? e.message : e}`);
 			return;
@@ -72,8 +85,9 @@
 		}
 
 		Notifier.success(`Destroyed on this device: ${label}.`);
-		onclose();
-		if (target === 'xacts') {
+		onclose(true);
+		// The book file is a shared setting.
+		if (target !== 'scx') {
 			try {
 				await reloadLedgerFromOpfs();
 			} catch (e) {
@@ -105,7 +119,22 @@
 				<strong>Only data in a backup or another copy can be recovered.</strong> What was never synced
 				exists nowhere else, unless a backup has it.
 			</li>
-			{#if sources === 'remote'}
+			{#if target === 'settings'}
+				<li>
+					The choice of the book file is one of these settings, so the ledger is not loaded until it
+					is chosen again, restored or downloaded.
+				</li>
+				{#if sources === 'remote'}
+					<li>
+						Settings that were uploaded can be downloaded again on the S3 or WebDAV page. This
+						cannot be guaranteed to be everything.
+					</li>
+				{:else if sources === 'peer'}
+					<li>
+						Only Peer Sync is set up: another device's settings can be pulled when it is online.
+					</li>
+				{/if}
+			{:else if sources === 'remote'}
 				<li>
 					The next S3 or WebDAV sync downloads what the storage still holds, including this device's
 					own uploads. This cannot be guaranteed to be everything.
@@ -116,15 +145,17 @@
 					online.
 				</li>
 			{/if}
-			<li>
-				Restoring a backup and then syncing also sends whatever in the backup was never synced to
-				your other devices.
-			</li>
+			{#if target !== 'settings'}
+				<li>
+					Restoring a backup and then syncing also sends whatever in the backup was never synced to
+					your other devices.
+				</li>
+			{/if}
 			{#if target === 'scx'}
 				<li class="text-error">
 					Older backup files hold scheduled transactions without their history. Restoring them from
-					such a file and then syncing can bring back deleted entries or replace newer edits, also on
-					other devices. If sync has your current data, don't restore them from an older file.
+					such a file and then syncing can bring back deleted entries or replace newer edits, also
+					on other devices. If sync has your current data, don't restore them from an older file.
 				</li>
 			{/if}
 		</ul>
@@ -169,7 +200,9 @@
 		{/if}
 
 		<div class="modal-action">
-			<button type="button" class="btn" onclick={onclose} disabled={busy}>Cancel</button>
+			<button type="button" class="btn" onclick={() => onclose(false)} disabled={busy}>
+				Cancel
+			</button>
 			<button
 				type="button"
 				class="btn btn-error"

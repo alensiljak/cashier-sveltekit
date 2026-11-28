@@ -1,6 +1,6 @@
 /**
  * The shared settings the app keeps a copy of in memory, for showing amounts and dates. Load them
- * again whenever the settings table is written as a whole (startup, restore, sync).
+ * again whenever many settings may have changed (startup, restore, sync, destroy).
  */
 import { DATE_FORMAT_DEFAULT, SHORT_DATE_FORMAT_DEFAULT } from '#lib/constants';
 import { DateFormatStore, DefaultCurrencyStore, ShortDateFormatStore } from '#lib/data/mainStore';

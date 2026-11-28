@@ -137,15 +137,31 @@ Done.
 
 ## Step 11: shared settings as a CRDT document
 
-[Design](../backup.md#shared-settings).
+[Design](../backup.md#shared-settings). Split in two, each leaving the app working.
 
-- [ ] A settings store with one record for each setting; writing the same value makes no change
-- [ ] Each device converts its settings. The checks on incoming settings stay
-- [ ] Delta sync (S3 and WebDAV, including object names), Peer Sync, destroy and the record preview cover it
-- [ ] When two separately made documents first meet, show the differences before merging, and write the chosen values as new changes
+### Step 11a: the document
+
+Done. The settings still sync as a file, as before.
+
+- [x] A settings store with one record for each setting; writing the same value makes no change. It passes changes to other open tabs, and takes no device setting
+- [x] Each device converts its settings, at first use (`storage/settingsStoreRegistry.ts`)
+- [x] Backup, restore and onboarding work with the new store. A restore overwrites and deletes nothing
+- [x] Destroy of the shared settings, in Settings and on the restore page (decided while building: it is how to get a clean restore)
+- [x] Tests: the store, the conversion, restore and destroy (`tests/unit/crdtSettingsStore.test.ts`)
+- [ ] By hand: on a device with data, check after the update that the settings are all there, also after a restart
+- [ ] By hand: change a setting with two tabs open; destroy the shared settings, then restore them
+
+### Step 11b: sync
+
+- [ ] Delta sync (S3 and WebDAV, including object names), Peer Sync and the record preview cover it. The automatic upload too (`uploadChanges` in the store does nothing now)
+- [ ] Delta sync never resets the settings document. The checks on incoming settings stay: an empty or invalid list changes nothing, and no device setting is taken
+- [ ] When two separately made documents first meet (`origins()`), ask about the settings with different values and write the chosen ones as new changes. Settings sync waits until then, also the first upload: delta sync uploads without downloading first, so it needs a check of its own
+- [ ] The app should not write settings by itself, or a new device has data of its own and is asked: the Account Groups page saves the default groups, and the Settings page a currency from the book
+- [ ] Destroy goes through `destroyLocalStore()`. Check the dialog's texts, and what its sources say for the settings
+- [ ] After a destroy and a restore from a list, the document is a separately made one: check that the question then makes sense
 - [ ] Remove the file sync of `settings.json`: S3 conflict handling for it, WebDAV upload and download, and the Peer Sync pull
-- [ ] Backup, restore and onboarding work with the new store
-- [ ] Tests: migration of two devices with equal and with different settings, over a remote store and a peer; no secret in the document; an empty or invalid list changes nothing
+- [ ] Reload the display settings when changes come in
+- [ ] Tests: two devices with equal and with different settings, over a remote store and a peer; no secret in the document; an empty or invalid list changes nothing
 
 ## Step 12: security key
 

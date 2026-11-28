@@ -300,17 +300,22 @@ export type DeviceSettingKey =
 	| (typeof DeviceSettingKeys)[keyof typeof DeviceSettingKeys]
 	| `${typeof DeviceSettingKeys.deltaSyncState | typeof DeviceSettingKeys.deltaSyncEpoch}:${string}`;
 
+/** Imported on demand: the store's modules import this one. */
+const settingsStore = async () =>
+	(await import('#lib/storage/settingsStoreRegistry')).getSettingsStore();
+
+/** The shared settings, kept in a CRDT document (see storage/crdtSettingsStore.ts). */
 class UserSettings {
 	async get<T>(key: unknown): Promise<T | null> {
-		const setting = await db.settings.get(key);
+		const stored = await (await settingsStore()).value(key as string);
 
-		if (!setting) return null;
+		if (stored === undefined) return null;
 
 		let value = null;
 		try {
-			value = JSON.parse(setting.value);
+			value = JSON.parse(stored);
 		} catch {
-			value = setting.value;
+			value = stored;
 		}
 
 		return value;
@@ -318,19 +323,18 @@ class UserSettings {
 
 	/** Every setting as stored. To sync, use `exportSettingsJson()`, which checks the list. */
 	async getAllWithSecrets() {
-		return db.settings.toArray();
+		return (await settingsStore()).entries();
 	}
 
 	async set<K extends SettingKey>(key: NotDeviceKey<K>, value: unknown) {
 		// `undefined` has no JSON form; stored as `null`, which reads the same.
 		const jsonValue = JSON.stringify(value ?? null);
-		const setting = new Setting(key, jsonValue);
 
-		await db.settings.put(setting);
+		await (await settingsStore()).put([{ key, value: jsonValue }]);
 	}
 
 	async delete(key: string) {
-		await db.settings.delete(key);
+		await (await settingsStore()).remove(key);
 	}
 }
 

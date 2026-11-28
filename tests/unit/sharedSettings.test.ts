@@ -22,6 +22,8 @@ import {
 import { CREDENTIAL_SETTINGS, SHARED_RULES } from '#lib/services/backup/rules';
 import { settingsFile } from '#lib/services/s3Files';
 import { getLocalData } from '#lib/sync/peerConnection.svelte';
+import { CrdtSettingsStore } from '#lib/storage/crdtSettingsStore';
+import { setSettingsStore } from '#lib/storage/settingsStoreRegistry';
 
 const connection = { url: 'https://dav.example.com', username: 'alice', password: 'local-secret' };
 const currency = new Setting('currency', '"EUR"');
@@ -31,13 +33,16 @@ const oldWebdav = new Setting(
 	JSON.stringify({ ...connection, password: 'their-secret' })
 );
 
-const stored = async () => (await db.settings.toArray()) as Setting[];
+let counter = 0;
+let store: CrdtSettingsStore;
+const stored = () => store.entries();
 const webdav = () => deviceSettings.get(DeviceSettingKeys.webdavSettings);
 
 beforeEach(async () => {
-	await db.settings.clear();
+	store = new CrdtSettingsStore(`shared-settings-test-${counter++}`);
+	setSettingsStore(store);
 	await db.deviceSettings.clear();
-	await db.settings.add(currency);
+	await store.put([currency]);
 	await deviceSettings.set(DeviceSettingKeys.webdavSettings, connection);
 });
 
@@ -81,7 +86,7 @@ describe('exportSettingsJson', () => {
 
 describe('upload', () => {
 	it('is refused by S3 for an empty list', async () => {
-		await db.settings.clear();
+		await store.destroy();
 		const file = settingsFile();
 		const bytes = (await file.read())!;
 
@@ -98,6 +103,14 @@ describe('upload', () => {
 });
 
 describe('importSettingsJson', () => {
+	it('deletes what the list does not have, as the settings file replaces them', async () => {
+		await settings.set(SettingKeys.forecastDays, 14);
+
+		await importSettingsJson(JSON.stringify([currency]));
+
+		expect((await stored()).map((s) => s.key)).toEqual(['currency']);
+	});
+
 	const entry = { key: 'currency', value: '"USD"' };
 
 	it.each([

@@ -20,6 +20,8 @@ import db from '#lib/data/db';
 import { CrdtScxStore } from '#lib/storage/crdtScxStore';
 import { CrdtXactStore } from '#lib/storage/crdtXactStore';
 import { setScxStore } from '#lib/storage/scxStoreRegistry';
+import { CrdtSettingsStore } from '#lib/storage/crdtSettingsStore';
+import { setSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { setXactStore } from '#lib/storage/xactStoreRegistry';
 import { decodeBackup, inspectBackup, restoreBackup } from '#lib/services/backup';
 
@@ -30,6 +32,7 @@ const PASSPHRASE = 'sample backup passphrase';
 let counter = 0;
 let scxStore: CrdtScxStore;
 let xactStore: CrdtXactStore;
+let settingsStore: CrdtSettingsStore;
 
 beforeEach(async () => {
 	counter++;
@@ -38,16 +41,18 @@ beforeEach(async () => {
 	xactStore = new CrdtXactStore(`sample-xacts-${counter}`, async () => 'this-device');
 	setXactStore(xactStore);
 	await xactStore.initialize();
-	await Promise.all(
-		[db.settings, db.deviceSettings, db.peers, db.revocations].map((table) => table.clear())
-	);
+	settingsStore = new CrdtSettingsStore(`sample-settings-${counter}`);
+	setSettingsStore(settingsStore);
+	await Promise.all([db.deviceSettings, db.peers, db.revocations].map((table) => table.clear()));
 });
 
+const parsed = (rows: { key: string; value: string }[]): Record<string, unknown> =>
+	Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value)]));
+
 /** A stored table as `{ key: parsed value }`. */
-async function stored(table: typeof db.settings): Promise<Record<string, unknown>> {
-	const rows = (await table.toArray()) as { key: string; value: string }[];
-	return Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value)]));
-}
+const stored = async (table: typeof db.deviceSettings) => parsed(await table.toArray());
+
+const storedShared = async () => parsed(await settingsStore.entries());
 
 const shared = {
 	currency: 'EUR',
@@ -84,7 +89,7 @@ describe('version 1 sample', () => {
 			missing: [],
 			stores: { scx: { added: 2, changed: 0, deleted: 0 } }
 		});
-		expect(await stored(db.settings)).toEqual(shared);
+		expect(await storedShared()).toEqual(shared);
 		expect(await payees()).toEqual(['Sample Rent', 'Sample Gym']);
 		// The WebDAV connection, and the (empty) list of fields to fill in.
 		expect(await stored(db.deviceSettings)).toEqual({
@@ -157,7 +162,7 @@ describe('version 2 sample', () => {
 			},
 			predecessor: 'sample-old-device'
 		});
-		expect(await stored(db.settings)).toEqual(shared);
+		expect(await storedShared()).toEqual(shared);
 		expect(await storedDevice()).toEqual(device((value) => value));
 		await expectOtherData();
 	});
@@ -173,7 +178,7 @@ describe('version 2 sample', () => {
 			's3.passphrase',
 			'webdavEncryption.passphrase'
 		]);
-		expect(await stored(db.settings)).toEqual(shared);
+		expect(await storedShared()).toEqual(shared);
 		expect(await storedDevice()).toEqual(device(() => ''));
 		await expectOtherData();
 	});
@@ -217,7 +222,7 @@ describe('version 3 sample', () => {
 			scx: { added: 2, changed: 0, deleted: 0 },
 			workingSet: { added: 1, changed: 0, deleted: 0 }
 		});
-		expect(await stored(db.settings)).toEqual(shared);
+		expect(await storedShared()).toEqual(shared);
 		expect(await stored(db.deviceSettings)).toMatchObject({
 			'webdav-settings': webdav('sample-dav-password'),
 			peerName: 'Sample phone',

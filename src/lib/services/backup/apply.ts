@@ -10,8 +10,9 @@ import { hasEverSynced, recordRestoredDevice } from '#lib/services/restoredDevic
 import { getRestoreMissing, setRestoreMissing } from '#lib/services/restoreMissing';
 import { WrongPassphraseError } from '#lib/services/s3Crypto';
 import { getReadyScxStore } from '#lib/services/scxService';
-import { DeviceSettingKeys, deviceSettings, settings } from '#lib/settings';
+import { DeviceSettingKeys, deviceSettings } from '#lib/settings';
 import { AdoptDeclinedError } from '#lib/storage/crdtDocStore';
+import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { getXactStore } from '#lib/storage/xactStoreRegistry';
 import { getDeviceId } from '#lib/sync/ydocDevices';
 import { hasNotificationPermission } from '#lib/utils/webNotification';
@@ -26,12 +27,7 @@ import {
 	type StoredSetting,
 	type WithheldField
 } from './model';
-import {
-	CREDENTIAL_SETTINGS,
-	PORTABLE_DEVICE_KEYS,
-	SECRET_SPECS,
-	type SettingStore
-} from './rules';
+import { CREDENTIAL_SETTINGS, PORTABLE_DEVICE_KEYS, SECRET_SPECS } from './rules';
 import {
 	keepExistingSecrets,
 	mergeSecrets,
@@ -133,8 +129,8 @@ async function mergeState(section: StoreSection, state: Uint8Array): Promise<Sto
 }
 
 /**
- * Restores the backup. The shared settings replace what is there; the device settings and the
- * credentials overwrite what they hold; the transaction stores and the trusted devices are merged.
+ * Restores the backup. The shared settings, the device settings and the credentials overwrite
+ * what they hold, and delete nothing; the transaction stores and the trusted devices are merged.
  * A list of scheduled transactions (older files) adds the entries that are missing. `data` comes
  * from a reader, so the file is validated before anything is written here.
  */
@@ -144,7 +140,7 @@ export async function applyBackup(
 ): Promise<RestoreResult> {
 	const wanted = new Set(options.sections ?? ALL_SECTIONS);
 	let sections = sectionsOf(data).filter((s) => wanted.has(s));
-	// An empty list would erase the settings of this device.
+	// A file with an empty list is more likely damaged than meant.
 	if (sections.includes('settings') && data.settings!.length === 0) {
 		throw new Error(
 			'The settings list in the backup is empty. Leave the settings out to restore the rest.'
@@ -178,14 +174,7 @@ export async function applyBackup(
 	};
 	const unmatched: string[] = [];
 
-	unmatched.push(
-		...(await writeSettings(
-			'settings',
-			sections.includes('settings') ? data.settings : undefined,
-			credentials,
-			data.settings
-		))
-	);
+	if (sections.includes('settings')) await restoreSharedSettings(data.settings!);
 	if (sections.includes('scx')) result.stores.scx = await restoreScx(data.scx!);
 	if (sections.includes('workingSet')) {
 		result.stores.workingSet = await mergeState('workingSet', data.workingSet!);
@@ -198,7 +187,7 @@ export async function applyBackup(
 			return { ...s, value: 'false' };
 		});
 	}
-	unmatched.push(...(await writeSettings('device', incoming, credentials, data.device?.settings)));
+	unmatched.push(...(await writeDeviceSettings(incoming, credentials, data.device?.settings)));
 	if (device) {
 		const predecessor = await recordPredecessor(device.id, !synced);
 		if (predecessor) result.predecessor = predecessor;
@@ -221,17 +210,14 @@ async function restoreScx(scx: ScxData): Promise<StoreOutcome> {
 	return { ...NOTHING, added: added.length };
 }
 
-const storedValue = (store: SettingStore, key: string) =>
-	store === 'settings' ? settings.get<unknown>(key) : deviceSettings.get<unknown>(key);
-
 async function missingSecrets(
 	withheld: WithheldField[],
 	restored: BackupSection[]
 ): Promise<string[]> {
 	const missing: string[] = [];
-	for (const { id, store, key } of withheld) {
-		if (!restored.includes(store === 'settings' ? 'settings' : 'device')) continue;
-		if (stillMissing(id, await storedValue(store, key))) missing.push(id);
+	if (!restored.includes('device')) return missing;
+	for (const { id, key } of withheld) {
+		if (stillMissing(id, await deviceSettings.get<unknown>(key))) missing.push(id);
 	}
 	return missing;
 }
@@ -241,19 +227,15 @@ async function dropFilledFields(): Promise<void> {
 	const missing: string[] = [];
 	for (const id of await getRestoreMissing()) {
 		const spec = SECRET_SPECS.find((s) => id.startsWith(`${s.label}.`));
-		if (spec && stillMissing(id, await storedValue(spec.store, spec.key))) missing.push(id);
+		if (spec && stillMissing(id, await deviceSettings.get<unknown>(spec.key))) missing.push(id);
 	}
 	await setRestoreMissing(missing);
 }
 
-/** Puts the secret fields of format 2 back into the settings of `store` in `list`. */
-function withFields(
-	list: StoredSetting[],
-	store: SettingStore,
-	credentials: Credential[]
-): StoredSetting[] {
+/** Puts the secret fields of format 2 back into the device settings in `list`. */
+function withFields(list: StoredSetting[], credentials: Credential[]): StoredSetting[] {
 	return list.map((setting) => {
-		const found = credentials.find((c) => c.store === store && c.key === setting.key);
+		const found = credentials.find((c) => c.key === setting.key);
 		if (!found || !('fields' in found)) return setting;
 		const value = parseJson(setting.value);
 		if (value === undefined) return setting;
@@ -262,13 +244,9 @@ function withFields(
 }
 
 /** Keeps the secrets this device already has for the same server (see `keepExistingSecrets`). */
-function keepExisting(
-	restored: StoredSetting[],
-	store: SettingStore,
-	existing: StoredSetting[]
-): StoredSetting[] {
+function keepExisting(restored: StoredSetting[], existing: StoredSetting[]): StoredSetting[] {
 	return restored.map((setting) => {
-		const spec = specFor(store, setting.key);
+		const spec = specFor('device', setting.key);
 		const current = existing.find((e) => e.key === setting.key);
 		if (!spec || !current) return setting;
 		const value = parseJson(setting.value);
@@ -285,47 +263,43 @@ function keepExisting(
 function addToLocal(
 	fields: unknown,
 	local: StoredSetting | undefined,
-	inFile: StoredSetting | undefined,
-	store: SettingStore
+	inFile: StoredSetting | undefined
 ): StoredSetting | undefined {
 	if (!local || !inFile) return undefined;
-	const spec = specFor(store, local.key);
+	const spec = specFor('device', local.key);
 	const value = parseJson(local.value);
 	if (!spec || !sameConnection(parseJson(inFile.value), value, spec)) return undefined;
 	return { key: local.key, value: JSON.stringify(mergeSecrets(value, fields)) };
 }
 
 /**
- * Writes one of the two settings tables, in one transaction:
+ * Writes the device settings, in one transaction. Each overwrites its key only:
  *
- * - `restored`, the plain settings of the file, when they are being restored. The shared settings
- *   replace the table; device settings overwrite their keys only. A secret this device already has
- *   for the same server is kept where the file has none.
- * - the credentials of this table. A whole one overwrites the setting, whatever else is restored.
- *   Secret fields (format 2) go into the restored setting, or into this device's when it is for
- *   the same connection as the one in the file (`inFile`).
+ * - `restored`, the plain settings of the file, when This device is being restored. A secret this
+ *   device already has for the same server is kept where the file has none.
+ * - the credentials. A whole one overwrites the setting, whatever else is restored. Secret fields
+ *   (format 2) go into the restored setting, or into this device's when it is for the same
+ *   connection as the one in the file (`inFile`).
  *
  * @returns The keys of the secret fields that could not be put anywhere.
  */
-async function writeSettings(
-	store: SettingStore,
+async function writeDeviceSettings(
 	restored: StoredSetting[] | undefined,
 	credentials: Credential[],
 	inFile: StoredSetting[] = []
 ): Promise<string[]> {
 	// Only what is a credential by the current rules, whatever the file holds.
-	const mine = credentials.filter(
-		(c) =>
-			c.store === store && CREDENTIAL_SETTINGS.some((s) => s.store === store && s.key === c.key)
+	const mine = credentials.filter((c) =>
+		CREDENTIAL_SETTINGS.some((s) => s.store === c.store && s.key === c.key)
 	);
 	if (!restored && mine.length === 0) return [];
-	const table = store === 'settings' ? db.settings : db.deviceSettings;
+	const table = db.deviceSettings;
 	const unmatched: string[] = [];
 
 	await db.transaction('rw', table, async () => {
 		const existing = (await table.toArray()) as StoredSetting[];
 		const next = new Map(
-			keepExisting(withFields(restored ?? [], store, mine), store, existing).map((s) => [s.key, s])
+			keepExisting(withFields(restored ?? [], mine), existing).map((s) => [s.key, s])
 		);
 		for (const credential of mine) {
 			const { key } = credential;
@@ -334,32 +308,31 @@ async function writeSettings(
 				const merged = addToLocal(
 					credential.fields,
 					existing.find((s) => s.key === key),
-					inFile.find((s) => s.key === key),
-					store
+					inFile.find((s) => s.key === key)
 				);
 				if (merged) next.set(key, merged);
 				else unmatched.push(key);
 			}
 		}
-		if (restored && store === 'settings') {
-			await table.clear();
-			await table.bulkAdd([...next.values()]);
-		} else {
-			await table.bulkPut([...next.values()]);
-		}
+		await table.bulkPut([...next.values()]);
 	});
-	if (store === 'settings') await loadDisplaySettings();
 	return unmatched;
 }
 
 /**
- * Replaces the shared settings with `restored`. A secret this device already has for the same
- * server is kept where `restored` has none.
+ * Writes the shared settings of a backup as changes to this device's: those the file does not
+ * have stay. For a restore of the file's settings alone, they are destroyed first.
  */
-export async function replaceSettings(restored: StoredSetting[]) {
-	await writeSettings('settings', restored, []);
+async function restoreSharedSettings(restored: StoredSetting[]) {
+	await (await getSettingsStore()).put(restored);
+	await loadDisplaySettings();
 }
 
+/** Replaces the shared settings with `list`, as a sync of the settings file does. */
+export async function replaceSettings(list: StoredSetting[]) {
+	await (await getSettingsStore()).replaceAll(list);
+	await loadDisplaySettings();
+}
 /**
  * With `mayReplace`, a backup made on another device records that one as the device this one
  * replaces, and returns its ID.
