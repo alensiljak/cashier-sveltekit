@@ -300,6 +300,9 @@ describe('pairing by invite', () => {
 	it('lets the inviter turn a device away, and the invite stays open', async () => {
 		const { a, b, invite, join } = await setup();
 		await until(() => invite.candidates.length === 1, 'the joiner to show up');
+		// The joiner must have verified the inviter's hello first: a reject that arrives while
+		// it is still 'connecting' is not applied, so wait until it waits on the inviter.
+		await until(() => join.status === 'waiting', 'the joiner to see the inviter');
 
 		await invite.reject(invite.candidates[0].trysteroId);
 		await until(() => join.status === 'rejected', 'the joiner to be rejected');
