@@ -373,6 +373,11 @@ async function restorePeers(section: PeersData) {
 		await db.revocations.bulkAdd(section.revocations.filter((r) => !known.has(r.id)));
 
 		// The file-sync baseline they speak of is not restored: pairing has to create it again.
-		await db.peers.bulkAdd(added.map(({ fileSyncInitializedAt: _, ...peer }) => peer));
+		await db.peers.bulkAdd(
+			added.map((p) => {
+				const { fileSyncInitializedAt: _, ...peer } = p;
+				return peer;
+			})
+		);
 	});
 }

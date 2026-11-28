@@ -2,7 +2,6 @@
 	importScan tests — pure decisions of the import-ledger page. See src/lib/utils/importScan.ts.
 */
 
-import { isInHiddenDirectory, parseSpecs } from '#lib/utils/fsScan';
 import {
 	classifyFile,
 	countStatuses,
