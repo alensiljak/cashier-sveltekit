@@ -35,7 +35,8 @@
 		aware: 'Aware Super',
 		scalable: 'Scalable Capital',
 		enableBanking: 'Enable Banking',
-		enableBankingSessions: 'Enable Banking sessions'
+		enableBankingSessions: 'Enable Banking sessions',
+		securityKey: 'Security key'
 	};
 	let _filename = $state<string>();
 

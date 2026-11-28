@@ -276,7 +276,13 @@ export const DeviceSettingKeys = {
 	// Bank authorizations in progress (keyed by `state`, expiring), and the last
 	// fetched account balances. Device-only, like the sessions they belong to.
 	enableBankingPendingAuth: 'importer.enablebanking.pendingAuth',
-	enableBankingBalances: 'importer.enablebanking.balances'
+	enableBankingBalances: 'importer.enablebanking.balances',
+	// The user's security key (doc/backup.md#security-key): one key for sensitive operations and,
+	// later, encrypted storage and saved files. Device-only: it is a credential, never displayed.
+	securityKey: 'securityKey',
+	// A salted, deliberately slow hash of the security key, to check what the user types. Not a
+	// credential: it stays when the credentials are removed (see services/securityKey.ts).
+	securityKeyHash: 'securityKeyHash'
 } as const;
 
 /** The keys a shared setting can be written under. The importer configs have one each. */

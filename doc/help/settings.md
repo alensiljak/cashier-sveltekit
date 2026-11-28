@@ -29,6 +29,12 @@ These apply only to this device and aren't included in exports or in the setting
 
 - **HTTP Proxy** — the endpoint used for outgoing requests to sources that block CORS (some [price providers](/help/price-download), the Mistral transcription API in [Voice mode](/help/voice-entry)). Leave the **Proxy URL** empty to use the app's own same-origin `/api/proxy` endpoint; set a full URL (e.g. `https://your-worker.workers.dev/api/proxy`) to use your own deployment. The **API key** is sent as the `X-Proxy-Key` header and is only needed when the proxy is protected. Both values belong to this device and are never synced. A [Backup](/help/backup) can carry them, the key only in its encrypted credentials.
 
+## Security Key
+
+One key for sensitive operations on this device, and later for encrypted storage and saved files. **Set key** asks for it twice, at least 12 characters; **Change** asks for the current key first, then the new one. It belongs in a password manager: it is never shown again, and a forgotten key cannot be recovered.
+
+**Forgotten it?** Erase this device: it deletes the security key and this device's connections (WebDAV, S3, the proxy, and the other settings specific to it), so it can be set up again from sync or a backup. It does not touch the shared settings or the transaction stores, on this device or any other.
+
 ## Sync
 
 Switch on the [sync](/help/sync) channels you use. Each has a **Configure** link.

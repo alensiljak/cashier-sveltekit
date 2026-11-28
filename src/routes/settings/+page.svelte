@@ -46,7 +46,10 @@
 	import { saveFile, fileExists } from '#lib/utils/opfslib';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import DestroyStoreDialog from '#lib/components/DestroyStoreDialog.svelte';
+	import SecurityKeyDialog from '#lib/components/SecurityKeyDialog.svelte';
+	import EraseDeviceDialog from '#lib/components/EraseDeviceDialog.svelte';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import KeyRound from '@lucide/svelte/icons/key-round';
 	import demoDataService from '#lib/services/demoDataService';
 	import { getXactStore } from '#lib/storage/xactStoreRegistry';
 	import { getScxStore } from '#lib/storage/scxStoreRegistry';
@@ -56,6 +59,7 @@
 	} from '#lib/services/notificationService';
 	import { requestNotificationPermission } from '#lib/utils/webNotification';
 	import { loadProxySettings, saveProxySettings } from '#lib/services/prices/proxyFetch';
+	import { hasSecurityKey } from '#lib/services/securityKey';
 
 	Notifier.init();
 
@@ -103,6 +107,10 @@
 	let resetTarget = $state<'xacts' | 'scx' | null>(null);
 	let resetBusy = $state(false);
 	let destroyTarget = $state<'xacts' | 'scx' | 'settings' | null>(null);
+	let keySet = $state(false);
+	let keyDialog = $state<'set' | 'verify-for-change' | 'new' | null>(null);
+	let verifiedCurrentKey = $state<string>();
+	let showEraseDevice = $state(false);
 
 	const STORE_ROWS = [
 		{ target: 'xacts', label: 'Working set' },
@@ -314,6 +322,34 @@
 
 		demoActive = await demoDataService.isDemoActive();
 		await syncOptions.load();
+		keySet = await hasSecurityKey();
+	}
+
+	function onSecurityKeyClick() {
+		keyDialog = keySet ? 'verify-for-change' : 'set';
+	}
+
+	function onSecurityKeyClosed(key: string | undefined) {
+		const step = keyDialog;
+		keyDialog = null;
+		if (!key) return;
+		if (step === 'set') {
+			keySet = true;
+			Notifier.success('Security key set.');
+			return;
+		}
+		if (step === 'verify-for-change') {
+			verifiedCurrentKey = key;
+			keyDialog = 'new';
+		} else if (step === 'new') {
+			verifiedCurrentKey = undefined;
+			Notifier.success('Security key changed.');
+		}
+	}
+
+	function onEraseDeviceClosed(erased: boolean) {
+		showEraseDevice = false;
+		if (erased) keySet = false;
 	}
 
 	async function onNotificationsToggle() {
@@ -661,6 +697,43 @@
 		<p class="text-xs opacity-60">Apply only to this device. Not synced.</p>
 	</section>
 
+	<!-- ── Security key ─────────────────────────────────────── -->
+	<CashierCardTemplate heading="Security Key" Icon={KeyRound} bodyClass="space-y-3 px-3">
+		{#snippet description()}
+			One key for sensitive operations and, later, encrypted storage and saved files. It belongs
+			in a password manager: a forgotten key cannot be recovered.
+		{/snippet}
+
+		<div class="flex items-center gap-3">
+			<div class="min-w-0 flex-1">
+				<p class="text-sm font-medium">{keySet ? 'Set' : 'Not set'}</p>
+			</div>
+			<button
+				type="button"
+				class="btn btn-xs shrink-0 rounded"
+				class:btn-primary={!keySet}
+				onclick={onSecurityKeyClick}
+			>
+				<KeyRound size={14} />
+				{keySet ? 'Change' : 'Set key'}
+			</button>
+		</div>
+
+		{#if keySet}
+			<p class="text-xs opacity-60">
+				Forgotten it? This device's connections and other device-only settings can be erased and
+				set up again.
+			</p>
+			<button
+				type="button"
+				class="btn btn-error btn-xs shrink-0 rounded"
+				onclick={() => (showEraseDevice = true)}
+			>
+				<TriangleAlert size={14} /> Erase this device
+			</button>
+		{/if}
+	</CashierCardTemplate>
+
 	<!-- ── Notifications ───────────────────────────────────── -->
 	<CashierCardTemplate heading="Notifications" Icon={BellIcon} bodyClass="space-y-3 px-3">
 		{#snippet description()}
@@ -899,6 +972,23 @@
 
 	{#if destroyTarget}
 		<DestroyStoreDialog target={destroyTarget} onclose={onDestroyClosed} />
+	{/if}
+
+	{#if keyDialog === 'set'}
+		<SecurityKeyDialog purpose="protect sensitive operations" onclose={onSecurityKeyClosed} />
+	{:else if keyDialog === 'verify-for-change'}
+		<SecurityKeyDialog purpose="change the security key" onclose={onSecurityKeyClosed} />
+	{:else if keyDialog === 'new'}
+		<SecurityKeyDialog
+			purpose="change the security key"
+			requireNew
+			currentKey={verifiedCurrentKey}
+			onclose={onSecurityKeyClosed}
+		/>
+	{/if}
+
+	{#if showEraseDevice}
+		<EraseDeviceDialog onclose={onEraseDeviceClosed} />
 	{/if}
 
 	<!-- Reset Store Confirmation Modal -->

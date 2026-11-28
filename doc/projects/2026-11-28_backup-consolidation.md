@@ -175,12 +175,14 @@ Done. The settings sync like the other two stores, and `settings.json` is no lon
 
 [Design](../backup.md#security-key).
 
-- [ ] Set and enter the key, with a minimum of 12 characters; save the key as a credential and a slow, salted hash of it
-- [ ] One dialog that asks for it, used before exporting credentials, changing a connection's address and changing the key. Sending credentials and removing a device use it in steps 18 and 19
-- [ ] The notice when it is set or changed
-- [ ] A forgotten key: erase the device, credentials included
-- [ ] The settings JSON editor and other screens show no secrets
-- [ ] Tests: the hash, the gate, replacing a key needs the current one, erasing
+- [x] Set and enter the key, with a minimum of 12 characters; save the key as a credential and a slow, salted hash of it (`services/securityKey.ts`)
+- [x] One dialog that asks for it (`SecurityKeyDialog.svelte`), used from the Settings page to set and to change the key (replacing needs the current one, asked first)
+  - [ ] Not yet used before exporting credentials (`sync/backup-file`) or before changing a connection's address (WebDAV, S3): those pages have their own passphrase fields already, and are due for a larger rewrite in step 13 (one folder library) and step 15 (whole-file encryption, where the security key becomes the file's default passphrase). Wiring the gate in now risks being thrown away there; left for whichever of those steps touches each page, or a follow-up once step 13/15's shape is clearer
+  - [ ] Sending credentials and removing a device use it in steps 18 and 19, as planned
+- [x] The notice when it is set or changed (Settings page)
+- [x] A forgotten key: erase the device (`EraseDeviceDialog.svelte`, `services/eraseDevice.ts`) — clears every device setting, credentials included; the shared settings and transaction stores are untouched
+- [x] The settings JSON editor shows no secrets: it only ever read and writes the shared settings (`settings.getAllWithSecrets()`), which hold no credentials by design; the security key and its hash are device settings, so they never appear there
+- [x] Tests: the hash, the gate (wrong current key, no key set yet), replacing a key needs the current one, erasing (`tests/unit/securityKey.test.ts`)
 
 ## Step 13: one library for the folders
 

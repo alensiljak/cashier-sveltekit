@@ -54,7 +54,8 @@ const DEVICE_KEYS = [
 	'speech.engine',
 	'speech.language',
 	'speech.voice-mode',
-	'speech.mistral.model'
+	'speech.mistral.model',
+	'securityKeyHash'
 ];
 
 const SECRET_SETTINGS: SecretSetting[] = [
@@ -67,7 +68,8 @@ const SECRET_SETTINGS: SecretSetting[] = [
 	{ label: 'aware', store: 'device', key: 'prices.aware.api-key' },
 	{ label: 'scalable', store: 'device', key: 'importer.scalable.tokens' },
 	{ label: 'enableBanking', store: 'device', key: 'importer.enablebanking.credentials' },
-	{ label: 'enableBankingSessions', store: 'device', key: 'importer.enablebanking.sessions' }
+	{ label: 'enableBankingSessions', store: 'device', key: 'importer.enablebanking.sessions' },
+	{ label: 'securityKey', store: 'device', key: 'securityKey' }
 ];
 
 export function readV3(file: Record<string, unknown>): BackupData {

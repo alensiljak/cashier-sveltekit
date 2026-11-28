@@ -450,8 +450,9 @@ These belong in the help pages too.
 | restore that merges the stores and replaces shared settings                                 | the upload queue's indicator, preview, timer and retries          |
 | checks on incoming shared settings; the offer to trust, and the question when settings meet | status and Sync now for all data                                  |
 | S3 conflict detection for Beancount files                                                   | sending connections at joining, and the QR code                   |
-| pairing by invitation with approval; introductions; remove and evict                        | the security key, the Devices page, removal and sign-out as above |
+| pairing by invitation with approval; introductions; remove and evict                        | the Devices page, removal and sign-out as above                   |
 | the script that reads files of the built formats                                            |                                                                   |
+| the security key: set, enter, replace, forgotten (erase this device)                        | the gate before exporting credentials and before changing a connection's address; sending it when joining and before removing a device (steps 18, 19) |
 | keeping sync complete after a removal, without screens                                      |                                                                   |
 | shared settings without secrets or the settings of one device                               |                                                                   |
 | shared settings as a CRDT document on the device, and destroying it                         |                                                                   |

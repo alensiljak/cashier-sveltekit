@@ -11,7 +11,7 @@ Tick what the backup should include:
 - **Shared settings** — accounts, groups, budget, formats, forecast and the other settings your devices share. On at first.
 - **Working set** — the new transactions you entered. On at first.
 - **Scheduled transactions** — on at first.
-- **This device** — the device settings (home cards and their periods, collapsed account groups, skipped price providers, device name, notifications, the WebDAV connection, the WebDAV, S3 and Peer Sync options, HTTP proxy, speech settings, the stale-sync warning) and the trusted Peer Sync devices, so you do not have to pair every device again. On at first. The device's own signing key and sync progress are not included, and neither are the names of the import and export folders.
+- **This device** — the device settings (home cards and their periods, collapsed account groups, skipped price providers, device name, notifications, the WebDAV connection, the WebDAV, S3 and Peer Sync options, HTTP proxy, speech settings, the stale-sync warning, the hash that checks your [security key](/help/settings)) and the trusted Peer Sync devices, so you do not have to pair every device again. On at first. The device's own signing key and sync progress are not included, and neither are the names of the import and export folders.
 - **Credentials** — off at first, see below.
 
 Click **Backup** to download a compressed file (`.json.gz`) named with the current date and time, or **Share** to send it via your device's share sheet (where supported by the browser). Where the browser cannot share a compressed file, Share sends it as plain JSON, which can be restored the same way.
@@ -27,6 +27,7 @@ With **Credentials** switched on, the file also holds all of these, whatever els
 - the Mistral and Aware Super API keys
 - the Scalable Capital tokens
 - the Enable Banking application ID, private key and bank sessions
+- the [security key](/help/settings) itself (its hash, which checks what you type, is always in **This device**)
 
 Each connection is stored whole, so its secret stays with its address. They are encrypted with a passphrase you enter. Use a long random one (the **Generate a random one** button makes one) and keep it in your password manager. The passphrase is not stored anywhere: without it the credentials cannot be recovered, though the rest of the file can still be restored. Which credentials the file holds can be seen without the passphrase.
 
