@@ -1,15 +1,17 @@
 /**
  * Writes backup files, in the latest format only. What the format holds is described by its
- * reader (readers/v3.ts).
+ * reader (readers/v3.ts), and how a whole file is encrypted by envelope.ts.
  */
 import { ISODATEFORMAT, LONGTIMEFORMAT } from '#lib/constants';
 import db from '#lib/data/db';
 import { toBase64 } from '#lib/services/s3Crypto';
 import { getReadyScxStore } from '#lib/services/scxService';
 import { deviceSettings, settings } from '#lib/settings';
+import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { getXactStore } from '#lib/storage/xactStoreRegistry';
 import { getDeviceId } from '#lib/sync/ydocDevices';
 import { formatDate } from '#lib/utils/dates';
+import { encryptFile, type FileLock } from './envelope';
 import {
 	ALL_SECTIONS,
 	type BackupSection,
@@ -18,49 +20,46 @@ import {
 	type StoredSetting
 } from './model';
 import { CREDENTIAL_SETTINGS, PORTABLE_DEVICE_KEYS, type SettingStore } from './rules';
-import {
-	checkPassphrase,
-	holdsSecret,
-	sealSecrets,
-	secretId,
-	stripSecrets,
-	type SecretsBlock
-} from './secrets';
+import { checkPassphrase, holdsSecret, secretId, stripSecrets } from './secrets';
 
 export const BACKUP_VERSION = 3;
 
 interface BackupFile {
 	version: number;
-	settings?: StoredSetting[];
+	settings?: string;
 	scx?: string;
 	workingSet?: string;
 	device?: DeviceData;
 	withheld?: string[];
 	peers?: PeersData;
-	credentials?: string[];
-	secrets?: SecretsBlock;
+	credentials?: Record<string, string>;
 }
 
 const byKey = (list: StoredSetting[]) => list.sort((a, b) => a.key.localeCompare(b.key));
 
-export function getBackupFilename(): string {
+export function getBackupFilename(encrypted = false, now = new Date()): string {
 	// filename
-	const now = new Date();
 	const date = formatDate(now, ISODATEFORMAT);
 	const time = formatDate(now, LONGTIMEFORMAT);
 	const filename = `cashier-backup_${date}_${time}.json.gz`;
 
-	return filename;
+	return encrypted ? `${filename}.enc` : filename;
+}
+
+export interface FileEncryption {
+	/** The security key, or a passphrase chosen for the file. */
+	passphrase: string;
+	/** Which of the two it is, so that opening the file asks for the right one. */
+	lock: FileLock;
 }
 
 export interface BackupOptions {
 	/** What goes into the file, apart from the credentials. Everything when left out. */
 	sections?: Exclude<BackupSection, 'credentials'>[];
-	/**
-	 * Set to include the credentials, encrypted with this passphrase: all of them, whatever the
-	 * sections. Without it, the file has none.
-	 */
-	secretsPassphrase?: string;
+	/** Set to include the credentials: all of them, whatever the sections. Needs `encryption`. */
+	credentials?: boolean;
+	/** Set to encrypt the whole file. */
+	encryption?: FileEncryption;
 }
 
 /** Gzips a backup, which is how it is saved. */
@@ -69,13 +68,31 @@ export async function compressBackup(content: string): Promise<Uint8Array<ArrayB
 	return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+export interface EncodedBackup {
+	/** The backup as text, not compressed. When `encrypted`, it must not leave the device. */
+	content: string;
+	/** What is saved: gzipped, then encrypted if that was asked for. */
+	bytes: Uint8Array<ArrayBuffer>;
+	encrypted: boolean;
+}
+
+export async function encodeBackup(options: BackupOptions = {}): Promise<EncodedBackup> {
+	const content = await createBackup(options);
+	const compressed = await compressBackup(content);
+	const { encryption } = options;
+	if (!encryption) return { content, bytes: compressed, encrypted: false };
+	const bytes = await encryptFile(compressed, encryption.passphrase, encryption.lock);
+	return { content, bytes, encrypted: true };
+}
+
 /**
  * Generates backup file and sends it via download.
  */
 export async function createBackupFile(filename: string, options?: BackupOptions) {
-	const output = await compressBackup(await createBackup(options));
+	const { bytes, encrypted } = await encodeBackup(options);
+	const type = encrypted ? 'application/octet-stream' : 'application/gzip';
 
-	downloadFile(new Blob([output], { type: 'application/gzip' }), filename);
+	downloadFile(new Blob([bytes], { type }), filename);
 }
 
 /** Every setting that holds a secret, whole and as stored, by `secretId`. */
@@ -84,19 +101,18 @@ async function collectCredentials() {
 		settings: (await settings.getAllWithSecrets()) as StoredSetting[],
 		device: (await deviceSettings.getAllWithSecrets()) as StoredSetting[]
 	};
-	const secrets: Record<string, string> = {};
-	const labels: string[] = [];
+	const credentials: Record<string, string> = {};
 	for (const setting of CREDENTIAL_SETTINGS) {
 		const stored = tables[setting.store].find((s) => s.key === setting.key);
 		if (!stored || !holdsSecret(stored.value, setting)) continue;
-		secrets[secretId(setting)] = stored.value;
-		labels.push(setting.label);
+		credentials[secretId(setting)] = stored.value;
 	}
-	return { secrets, labels };
+	return credentials;
 }
 
 /**
- * Create backup content as text, not compressed yet.
+ * Create backup content as text, not compressed or encrypted yet; `encodeBackup` makes the file.
+ * With `credentials`, the text holds them readable.
  *
  * The device's own signing key is never in the file: it is not extractable by design, so a
  * restored device is a new device (see restoredDevice.ts).
@@ -104,14 +120,15 @@ async function collectCredentials() {
  */
 export async function createBackup(options: BackupOptions = {}) {
 	const sections = new Set<BackupSection>(options.sections ?? ALL_SECTIONS);
-	// Checked first, and even when there is nothing to seal.
-	if (options.secretsPassphrase !== undefined) checkPassphrase(options.secretsPassphrase);
+	// Checked first, and even when there are no credentials to protect.
+	if (options.encryption) checkPassphrase(options.encryption.passphrase);
+	else if (options.credentials) throw new Error('A file with credentials has to be encrypted');
 	const withheld: string[] = [];
 	const stripped = { secrets: {}, withheld };
 	const backup: BackupFile = { version: BACKUP_VERSION };
 
 	if (sections.has('settings')) {
-		backup.settings = byKey((await settings.getAllWithSecrets()) as StoredSetting[]);
+		backup.settings = toBase64(await (await getSettingsStore()).exportState());
 	}
 	if (sections.has('scx')) {
 		backup.scx = toBase64(await (await getReadyScxStore()).exportState());
@@ -132,12 +149,9 @@ export async function createBackup(options: BackupOptions = {}) {
 		};
 	}
 	if (withheld.length > 0) backup.withheld = withheld;
-	if (options.secretsPassphrase !== undefined) {
-		const { secrets, labels } = await collectCredentials();
-		if (labels.length > 0) {
-			backup.credentials = labels;
-			backup.secrets = await sealSecrets(secrets, options.secretsPassphrase);
-		}
+	if (options.credentials) {
+		const credentials = await collectCredentials();
+		if (Object.keys(credentials).length > 0) backup.credentials = credentials;
 	}
 
 	// Such a file would be refused on restore: only the credentials were chosen, and there are none.

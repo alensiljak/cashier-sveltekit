@@ -1,27 +1,26 @@
 /**
- * Format 3, not released yet: it may change until it is. The file is gzipped JSON (../index.ts
- * decompresses it). Every section is optional:
+ * Format 3, not released yet: it may change until it is. The file is JSON, gzipped, and may be
+ * encrypted as a whole (../envelope.ts); ../index.ts undoes both. Every section is optional:
  *
- * - settings:    the shared settings (secret fields blanked)
+ * - settings:    the shared settings (Yjs state, base64)
  * - scx:         the scheduled transactions (Yjs state, base64)
  * - workingSet:  the working set of transactions (Yjs state, base64)
  * - device:      { id, settings }: portable device settings (secret fields blanked) and the device ID
  * - peers:       { peers, revocations }: trusted devices and the tombstones of evicted ones
  * - withheld:    the blanked secret fields that had a value ('s3.accessKeyId')
- * - credentials: which credentials `secrets` holds ('s3', 'mistral'), readable without a passphrase
- * - secrets:     those settings, whole and as stored, encrypted
+ * - credentials: { '<store>:<setting key>': the setting's value, whole and as stored }. The app
+ *   writes them into encrypted files only
  *
  * `device` and `peers` together are "This device".
  *
  * The keys below are what files of this format hold.
  */
-import type { BackupData } from '../model';
+import * as Y from 'yjs';
+import type { BackupData, Credential, StoredSetting } from '../model';
 import {
+	checkSettingsList,
 	readDevice,
-	readList,
 	readPeers,
-	readSecrets,
-	readSettings,
 	readState,
 	readWithheld,
 	type SecretSetting
@@ -43,7 +42,6 @@ const DEVICE_KEYS = [
 	'notifications.enabled',
 	'notifications.time',
 	'webdav-auto-backup',
-	'webdav-encryption',
 	's3-settings',
 	's3-auto-backup',
 	'sync.webdav.enabled',
@@ -62,7 +60,6 @@ const DEVICE_KEYS = [
 const SECRET_SETTINGS: SecretSetting[] = [
 	{ label: 'webdav', store: 'device', key: 'webdav-settings' },
 	{ label: 's3', store: 'device', key: 's3-settings' },
-	{ label: 'webdavEncryption', store: 'device', key: 'webdav-encryption' },
 	{ label: 'ice', store: 'device', key: 'peerIceServers' },
 	{ label: 'proxy', store: 'device', key: 'proxy' },
 	{ label: 'mistral', store: 'device', key: 'speech.mistral.api-key' },
@@ -73,23 +70,55 @@ const SECRET_SETTINGS: SecretSetting[] = [
 	{ label: 'securityKey', store: 'device', key: 'securityKey' }
 ];
 
+/** The map of the shared settings' document that holds them, each as { key, value }. */
+const SETTINGS_MAP = 'settings';
+
+/** The settings that a saved state of the shared settings holds, sorted by key. */
+function settingsIn(state: Uint8Array): StoredSetting[] {
+	const doc = new Y.Doc();
+	try {
+		Y.applyUpdate(doc, state);
+		const records = [...doc.getMap<unknown>(SETTINGS_MAP)];
+		const list = checkSettingsList(records.map(([, record]) => record));
+		if (list.some((setting, i) => setting.key !== records[i][0])) {
+			throw new Error('The settings data has an invalid entry');
+		}
+		return list.sort((a, b) => a.key.localeCompare(b.key));
+	} finally {
+		doc.destroy();
+	}
+}
+
+function readCredentials(value: unknown): { labels: string[]; list: Credential[] } | undefined {
+	if (value === undefined) return undefined;
+	const damaged = () => new Error('Not a valid Cashier backup: the credentials are damaged');
+	if (!value || typeof value !== 'object' || Array.isArray(value)) throw damaged();
+	const entries = value as Record<string, unknown>;
+	const labels: string[] = [];
+	const list = SECRET_SETTINGS.flatMap(({ label, store, key }): Credential[] => {
+		const entry = entries[`${store}:${key}`];
+		if (entry === undefined) return [];
+		if (typeof entry !== 'string') throw damaged();
+		labels.push(label);
+		return [{ store, key, value: entry }];
+	});
+	return { labels, list };
+}
+
 export function readV3(file: Record<string, unknown>): BackupData {
+	const settings = readState(file.settings, 'the shared settings');
 	const scx = readState(file.scx, 'the scheduled transactions');
-	const listed = readList<unknown>(file.credentials, 'the list of credentials') ?? [];
+	const credentials = readCredentials(file.credentials);
 	return {
 		version: 3,
-		settings: readSettings(file.settings),
+		settings: settings && settingsIn(settings),
+		settingsState: settings,
 		scx: scx && { state: scx },
 		workingSet: readState(file.workingSet, 'the working set'),
 		device: readDevice(file.device, DEVICE_KEYS),
 		peers: readPeers(file.peers),
 		withheld: readWithheld(file.withheld, SECRET_SETTINGS),
-		credentials: SECRET_SETTINGS.map((s) => s.label).filter((label) => listed.includes(label)),
-		openSecrets: readSecrets(file.secrets, SECRET_SETTINGS, ({ store, key }, value) => {
-			if (typeof value !== 'string') {
-				throw new Error('Not a valid Cashier backup: the credentials are damaged');
-			}
-			return { store, key, value };
-		})
+		credentials: credentials?.labels,
+		fileCredentials: credentials?.list
 	};
 }

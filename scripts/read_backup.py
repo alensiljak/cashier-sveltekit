@@ -5,22 +5,25 @@
 # ///
 """Read a Cashier backup file on your computer, as readable JSON.
 
-Shows what the file holds: decompresses it, decodes the working set and the
-scheduled transactions (saved as Yjs state), turns the settings' JSON text into
-JSON, and, with --credentials, decrypts the credentials. It works offline and
-does not change the backup file.
+Shows what the file holds: decrypts and decompresses it, decodes the data saved
+as Yjs state (the working set, the scheduled transactions and, from format 3 on,
+the shared settings) and turns the settings' JSON text into JSON. Credentials are
+shown only with --credentials. It works offline and does not change the backup
+file.
 
 Usage:
     uv run scripts/read_backup.py backup.json.gz                  # print
-    uv run scripts/read_backup.py backup.json.gz -o readable.json
-    uv run scripts/read_backup.py backup.json.gz --credentials    # asks for the passphrase
+    uv run scripts/read_backup.py backup.json.gz.enc -o readable.json
+    uv run scripts/read_backup.py backup.json.gz.enc --credentials
 
-The passphrase is asked for, so that it does not end up in the shell history.
+An encrypted file is opened with what locked it, the security key or the
+passphrase chosen for it; so are the credentials of a format 2 file, with their
+passphrase. It is asked for, so that it does not end up in the shell history.
 When the input is piped, it is read from the first line instead.
 
-The output is not encrypted. With --credentials it holds your passwords, keys
-and tokens in plain text: keep it out of Git and synced folders, and delete it
-when you are done.
+The output is not encrypted, also when the file was. With --credentials it holds
+your passwords, keys and tokens in plain text: keep it out of Git and synced
+folders, and delete it when you are done.
 
 Reads backup formats up to 3 (see src/lib/services/backup/). Format 3 is not
 released yet, so this script has to follow when the format changes. It shows
@@ -44,16 +47,51 @@ from pycrdt import Doc, Map
 
 NEWEST_VERSION = 3
 # The stores in the file, and the name of the Yjs map that holds each one's records.
-STORES = {"workingSet": "xacts", "scx": "scx"}
+STORES = {"workingSet": "xacts", "scx": "scx", "settings": "settings"}
 GZIP_MAGIC = b"\x1f\x8b"
+# An encrypted file, as in src/lib/services/backup/envelope.ts:
+# magic | lock (1) | iterations (4, big-endian) | salt (16) | IV (12) | ciphertext and tag
+ENCRYPTED_MAGIC = b"\x00CBF1"
+LOCKS = {1: "security key", 2: "passphrase"}
+ITERATIONS_AT = len(ENCRYPTED_MAGIC) + 1
+SALT_AT = ITERATIONS_AT + 4
+IV_AT = SALT_AT + 16
+CIPHER_AT = IV_AT + 12
+MAX_ITERATIONS = 10_000_000
 
 
 class BackupError(Exception):
     pass
 
 
+def derive_key(passphrase: str, salt: bytes, iterations: int) -> bytes:
+    return PBKDF2HMAC(
+        algorithm=hashes.SHA256(), length=32, salt=salt, iterations=iterations
+    ).derive(passphrase.encode("utf-8"))
+
+
+def decrypt_file(data: bytes) -> bytes:
+    damaged = BackupError("The file is damaged, or from a newer app.")
+    if len(data) < CIPHER_AT + 16:
+        raise damaged
+    lock = LOCKS.get(data[len(ENCRYPTED_MAGIC)])
+    iterations = int.from_bytes(data[ITERATIONS_AT:SALT_AT], "big")
+    if lock is None or not 0 < iterations <= MAX_ITERATIONS:
+        raise damaged
+    passphrase = ask_passphrase(f"The file's {lock}: ")
+    key = derive_key(passphrase, data[SALT_AT:IV_AT], iterations)
+    try:
+        return AESGCM(key).decrypt(
+            data[IV_AT:CIPHER_AT], data[CIPHER_AT:], data[:IV_AT]
+        )
+    except InvalidTag:
+        raise BackupError(f"Wrong {lock}, or the file is damaged.") from None
+
+
 def load(path: Path) -> dict:
     data = path.read_bytes()
+    if data.startswith(ENCRYPTED_MAGIC):
+        data = decrypt_file(data)
     if data[:2] == GZIP_MAGIC:
         data = gzip.decompress(data)
     backup = json.loads(data.decode("utf-8-sig"))
@@ -94,14 +132,11 @@ def readable_settings(settings: list) -> dict:
 
 
 def decrypt_credentials(block: dict, passphrase: str) -> dict:
-    """The block is encrypted as in src/lib/services/s3Crypto.ts."""
+    """A format 2 block, encrypted as in src/lib/services/s3Crypto.ts."""
     params = block["params"]
-    key = PBKDF2HMAC(
-        algorithm=hashes.SHA256(),
-        length=32,
-        salt=base64.b64decode(params["salt"]),
-        iterations=params["iterations"],
-    ).derive(passphrase.encode("utf-8"))
+    key = derive_key(
+        passphrase, base64.b64decode(params["salt"]), params["iterations"]
+    )
 
     data = base64.b64decode(block["data"])
     # [1 byte format version][12 bytes IV][ciphertext and GCM tag]
@@ -116,17 +151,21 @@ def decrypt_credentials(block: dict, passphrase: str) -> dict:
     return {name: parse_json_text(value) for name, value in entries.items()}
 
 
-def ask_passphrase() -> str:
+def ask_passphrase(prompt: str) -> str:
     if sys.stdin.isatty():
-        return getpass.getpass("Backup passphrase: ")
+        return getpass.getpass(prompt)
     return sys.stdin.readline().rstrip("\r\n")
 
 
 def to_readable(backup: dict, with_credentials: bool) -> dict:
     result = dict(backup)
     block = result.pop("secrets", None)
+    # Format 3: readable once the file is open, as { "<store>:<key>": text }.
+    credentials = None
+    if isinstance(result.get("credentials"), dict):
+        credentials = result.pop("credentials")
 
-    # Formats 1 and 2 hold the scheduled transactions as a list, which stays as it is.
+    # Formats 1 and 2 hold the settings and the scheduled transactions as lists.
     for section, map_name in STORES.items():
         if isinstance(result.get(section), str):
             result[section] = read_store(result[section], map_name)
@@ -138,22 +177,30 @@ def to_readable(backup: dict, with_credentials: bool) -> dict:
     if isinstance(device, dict) and isinstance(device.get("settings"), list):
         result["device"] = {**device, "settings": readable_settings(device["settings"])}
 
-    if with_credentials:
-        if block is None:
-            print("This file holds no credentials.", file=sys.stderr)
-        else:
-            result["secrets"] = decrypt_credentials(block, ask_passphrase())
+    if credentials is not None:
+        result["credentials"] = {
+            name: parse_json_text(value)
+            if with_credentials
+            else "hidden; use --credentials to show"
+            for name, value in credentials.items()
+        }
     elif block is not None:
-        result["secrets"] = "encrypted; use --credentials to decrypt"
+        result["secrets"] = (
+            decrypt_credentials(block, ask_passphrase("Passphrase of the credentials: "))
+            if with_credentials
+            else "encrypted; use --credentials to decrypt"
+        )
+    elif with_credentials:
+        print("This file holds no credentials.", file=sys.stderr)
 
     return result
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Read a Cashier backup file as readable JSON.")
-    parser.add_argument("file", type=Path, help="the backup file, compressed or not")
+    parser.add_argument("file", type=Path, help="the backup file, in any of its forms")
     parser.add_argument("-o", "--output", type=Path, help="write to a new file instead of printing")
-    parser.add_argument("--credentials", action="store_true", help="also decrypt the credentials")
+    parser.add_argument("--credentials", action="store_true", help="also show the credentials")
     args = parser.parse_args()
 
     try:
@@ -181,7 +228,10 @@ def main() -> int:
         print(f"Could not read the backup: {error!r}", file=sys.stderr)
         return 1
 
-    if isinstance(readable.get("secrets"), dict):
+    if args.credentials and (
+        isinstance(readable.get("secrets"), dict)
+        or isinstance(readable.get("credentials"), dict)
+    ):
         print("Warning: the output holds your credentials in plain text.", file=sys.stderr)
     return 0
 

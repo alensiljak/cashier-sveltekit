@@ -42,7 +42,7 @@ A synced server or bucket is not a backup, even though it holds your data: mista
 
 The shared settings sync like your transactions: changes to different settings are all kept. If two devices change the same setting before they sync, one value wins without a question, and not necessarily the newer one. A list such as the account groups counts as one setting.
 
-**Which settings to keep?** Devices that set up their settings separately may have different values. The first time they meet, Cashier shows the settings that differ, and you choose for each: this device's value, or the other side's. Settings that only one side has are kept. This also happens after you destroy the shared settings and restore them from a backup.
+**Which settings to keep?** Devices that set up their settings separately may have different values. The first time they meet, Cashier shows the settings that differ, and you choose for each: this device's value, or the other side's. Settings that only one side has are kept. This also happens after you destroy the shared settings and restore them from a backup of format 1 or 2, which has no history of them.
 
 Until you choose, the shared settings are not synced; everything else is. **Later** closes the question, and it comes back at the next sync. On S3 and WebDAV, sync again after you have chosen. Peer Sync goes on by itself.
 

@@ -37,7 +37,6 @@ The files in the folder are encrypted with your security key, unless you switch 
 
 A folder written by an earlier version, with files named `cashier-...` directly in it, is not read. Once every device is up to date, upload from one of them to start it anew.
 
-
 ## Setting up a WebDAV server
 
 Any WebDAV server works, but the simplest option is [RClone](https://rclone.org/), which can expose local storage or many cloud providers as a WebDAV endpoint without Cashier ever handling your cloud credentials directly:

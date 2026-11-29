@@ -28,17 +28,20 @@ import {
 	createBackup,
 	createBackupFile,
 	decodeBackup,
+	encodeBackup,
+	fileLock,
 	getBackupFilename,
 	inspectBackup,
 	previewRestore,
 	previewRestoredPeers,
 	restoreBackup,
-	type BackupOptions
+	type BackupOptions,
+	WrongFileKeyError
 } from '#lib/services/backup';
-import { fromBase64, toBase64 } from '#lib/services/s3Crypto';
+import { createKeyParams, encrypt, fromBase64, toBase64 } from '#lib/services/s3Crypto';
+import { hashSecurityKey, verifySecurityKey } from '#lib/services/securityKey';
 import { loadImporterConfig, resetImporterConfig, saveImporterConfig } from '#lib/importers/config';
 import { getRestoreMissing } from '#lib/services/restoreMissing';
-import { sealSecrets } from '#lib/services/backup/secrets';
 import { getRestoredDevice } from '#lib/services/restoredDevice';
 
 /** The part of a backup the tests below inspect in isolation: no working set, no device. */
@@ -70,6 +73,22 @@ async function seed() {
 
 const payees = async () => (await scxStore.list()).map((s) => s.transaction?.payee);
 
+/** The shared settings in a backup file, which holds their document's state. */
+function backedUpSettings(file: { settings: string }) {
+	const doc = new Y.Doc();
+	Y.applyUpdate(doc, fromBase64(file.settings));
+	return [...doc.getMap<{ key: string; value: string }>('settings').values()].sort((a, b) =>
+		a.key.localeCompare(b.key)
+	);
+}
+
+/** A saved state of shared settings with these records, whatever they are. */
+function settingsState(records: Record<string, unknown>): string {
+	const doc = new Y.Doc();
+	for (const [key, record] of Object.entries(records)) doc.getMap('settings').set(key, record);
+	return toBase64(Y.encodeStateAsUpdate(doc));
+}
+
 /** The payees of the scheduled transactions in a backup file, which holds the store's state. */
 async function backedUpPayees(file: { scx: string }): Promise<unknown[]> {
 	const store = new CrdtScxStore(`backup-test-read-${scxCounter++}`);
@@ -86,9 +105,7 @@ describe('importer configs', () => {
 		await saveImporterConfig('ibkr', config);
 
 		const backup = await createBackup(basic);
-		expect(JSON.parse(backup).settings.map((s: { key: string }) => s.key)).toContain(
-			'importer.ibkr'
-		);
+		expect(backedUpSettings(JSON.parse(backup)).map((s) => s.key)).toContain('importer.ibkr');
 
 		await resetImporterConfig('ibkr');
 		expect(await loadImporterConfig('ibkr')).toBeNull();
@@ -121,6 +138,7 @@ describe('getBackupFilename', () => {
 		vi.setSystemTime(new Date(2026, 7, 15, 9, 5, 7));
 
 		expect(getBackupFilename()).toBe('cashier-backup_2026-08-15_090507.json.gz');
+		expect(getBackupFilename(true)).toBe('cashier-backup_2026-08-15_090507.json.gz.enc');
 
 		vi.useRealTimers();
 	});
@@ -131,7 +149,7 @@ describe('createBackup', () => {
 		const backup = JSON.parse(await createBackup(basic));
 
 		expect(backup.version).toBe(BACKUP_VERSION);
-		expect(backup.settings).toEqual([
+		expect(backedUpSettings(backup)).toEqual([
 			{ key: 'currency', value: '"EUR"' },
 			{ key: 'theme', value: '"dark"' }
 		]);
@@ -144,7 +162,7 @@ describe('createBackup', () => {
 
 		expect(JSON.parse(await createBackup(basic))).toEqual({
 			version: BACKUP_VERSION,
-			settings: [],
+			settings: expect.any(String),
 			scx: expect.any(String)
 		});
 	});
@@ -177,6 +195,45 @@ describe('restoreBackup', () => {
 
 		expect(await settingKeys()).toEqual(['currency', 'other', 'theme']);
 		expect(await settingsStore.value('currency')).toBe('"EUR"');
+	});
+
+	it('loads the saved state into settings that hold nothing, with its history', async () => {
+		const backup = await createBackup({ sections: ['settings'] });
+		const origins = await settingsStore.origins();
+		await settingsStore.destroy();
+
+		await restoreBackup(backup);
+
+		expect(await settingKeys()).toEqual(['currency', 'theme']);
+		expect(await settingsStore.origins()).toEqual(origins);
+	});
+
+	it('writes the values as new changes into settings that hold something', async () => {
+		const backup = await createBackup({ sections: ['settings'] });
+		await settingsStore.destroy();
+		await settingsStore.put([new Setting('currency', '"USD"')]);
+		const origins = await settingsStore.origins();
+
+		await restoreBackup(backup);
+
+		expect(await settingsStore.value('currency')).toBe('"EUR"');
+		// The file's document was not merged into this one.
+		expect(await settingsStore.origins()).toEqual(origins);
+	});
+
+	it('refuses a saved state with a device setting, before anything is written', async () => {
+		const file = JSON.stringify({
+			version: 3,
+			settings: settingsState({ peerId: { key: 'peerId', value: '"intruder"' } }),
+			scx: JSON.parse(await createBackup({ sections: ['scx'] })).scx
+		});
+		await settingsStore.destroy();
+		await scxStore.destroy();
+
+		await expect(restoreBackup(file)).rejects.toThrow('device setting');
+
+		expect(await settingKeys()).toEqual([]);
+		expect(await payees()).toEqual([]);
 	});
 
 	it('restores a version 1 file (settings and scheduled transactions only)', async () => {
@@ -265,9 +322,18 @@ describe('restoreBackup', () => {
 		['a newer format', JSON.stringify({ version: BACKUP_VERSION + 1, settings: [] })],
 		['version 2 without sections', JSON.stringify({ version: 2 })],
 		['a damaged section', JSON.stringify({ version: 2, peers: { peers: 'x', revocations: [] } })],
-		['a list where saved state belongs', JSON.stringify({ version: 3, settings: [], scx: [] })],
-		['a damaged state', JSON.stringify({ version: 3, settings: [], scx: 'AQIDBA==' })],
-		['a state that is not base64', JSON.stringify({ version: 3, settings: [], scx: '%%%' })],
+		['a list where saved state belongs', JSON.stringify({ version: 3, scx: [] })],
+		['a list of settings in format 3', JSON.stringify({ version: 3, settings: [] })],
+		['a damaged state', JSON.stringify({ version: 3, scx: 'AQIDBA==' })],
+		['a state that is not base64', JSON.stringify({ version: 3, scx: '%%%' })],
+		[
+			'a saved setting under another name',
+			JSON.stringify({
+				version: 3,
+				settings: settingsState({ a: { key: 'b', value: '1' } })
+			})
+		],
+		['damaged credentials', JSON.stringify({ version: 3, credentials: ['mistral'] })],
 		[
 			'a damaged credentials block',
 			JSON.stringify({ version: 2, settings: [], secrets: { v: 1 } })
@@ -489,7 +555,7 @@ describe('createBackupFile', () => {
 		const blob = (createObjectURL.mock.calls[0] as unknown as [Blob])[0];
 		const file = await decodeBackup(new Uint8Array(await blob.arrayBuffer()));
 		expect(file.compressed).toBe(true);
-		expect(JSON.parse(file.content).settings).toHaveLength(2);
+		expect(backedUpSettings(JSON.parse(file.content))).toHaveLength(2);
 		expect(document.querySelector('a[download]')).toBeNull();
 		vi.unstubAllGlobals();
 	});
@@ -497,6 +563,33 @@ describe('createBackupFile', () => {
 
 const PASSPHRASE = 'correct horse battery staple';
 const sync = ['settings', 'device'] as const;
+const encryption = { passphrase: PASSPHRASE, lock: 'passphrase' } as const;
+
+/** The encrypted block of credentials, as format 2 has it. */
+async function sealSecrets(secrets: Record<string, unknown>) {
+	const { params, key } = await createKeyParams(PASSPHRASE);
+	const data = await encrypt(key, new TextEncoder().encode(JSON.stringify(secrets)));
+	return { v: 1, params, data: toBase64(data) };
+}
+
+/** A format 2 file of this device's S3 connection, with its secret in the encrypted block. */
+const format2 = async () =>
+	JSON.stringify({
+		version: 2,
+		device: {
+			id: 'this-device',
+			settings: [
+				{
+					key: DeviceSettingKeys.s3Settings,
+					value: JSON.stringify({ ...s3, secretAccessKey: '' })
+				}
+			]
+		},
+		withheld: ['s3.secretAccessKey'],
+		secrets: await sealSecrets({
+			[`device:${DeviceSettingKeys.s3Settings}`]: { secretAccessKey: s3.secretAccessKey }
+		})
+	});
 
 const s3 = {
 	endpoint: 'https://s3.example.com',
@@ -534,14 +627,14 @@ describe('credentials', () => {
 		await seedCredentials();
 	});
 
-	it('are left out of the file unless a passphrase is given', async () => {
+	it('are left out of the file unless asked for', async () => {
 		const text = await createBackup({ sections: [...sync] });
 
 		for (const secret of ['AKIAEXAMPLE', 'sekrit-key', 'bucket-passphrase', 'dav-pass']) {
 			expect(text).not.toContain(secret);
 		}
 		const backup = JSON.parse(text);
-		expect(backup.secrets).toBeUndefined();
+		expect(backup.credentials).toBeUndefined();
 		// Everything else of those settings is in.
 		const stored = JSON.parse(
 			backup.device.settings.find((x: Setting) => x.key === DeviceSettingKeys.s3Settings).value
@@ -552,20 +645,17 @@ describe('credentials', () => {
 		);
 	});
 
-	it('are encrypted in the file when a passphrase is given', async () => {
-		const text = await createBackup({ sections: [...sync], secretsPassphrase: PASSPHRASE });
-
-		for (const secret of ['AKIAEXAMPLE', 'sekrit-key', 'bucket-passphrase', 'dav-pass']) {
-			expect(text).not.toContain(secret);
-		}
-		expect(JSON.parse(text).secrets).toMatchObject({ v: 1 });
+	it('are refused in a file that is not encrypted', async () => {
+		await expect(encodeBackup({ sections: [...sync], credentials: true })).rejects.toThrow(
+			'has to be encrypted'
+		);
 	});
 
-	it('come back with the right passphrase', async () => {
-		const text = await createBackup({ sections: [...sync], secretsPassphrase: PASSPHRASE });
+	it('come back from an encrypted file', async () => {
+		const { bytes } = await encodeBackup({ sections: [...sync], credentials: true, encryption });
 		await wipe();
 
-		const result = await restoreBackup(text, { secretsPassphrase: PASSPHRASE });
+		const result = await restoreBackup((await decodeBackup(bytes, PASSPHRASE)).content);
 
 		expect(result.secrets).toBe('restored');
 		expect(result.missing).toEqual([]);
@@ -575,21 +665,28 @@ describe('credentials', () => {
 		});
 	});
 
-	it('restore everything else, and say so, with the wrong passphrase', async () => {
-		const text = await createBackup({ sections: [...sync], secretsPassphrase: PASSPHRASE });
+	it('of a format 2 file come back with the right passphrase', async () => {
+		const text = await format2();
 		await wipe();
 
-		const result = await restoreBackup(text, { secretsPassphrase: 'not the passphrase' });
+		const result = await restoreBackup(text, { secretsPassphrase: PASSPHRASE });
 
-		expect(result.secrets).toBe('wrong-passphrase');
-		expect(await s3Stored()).toEqual({
-			...s3,
-			accessKeyId: '',
-			secretAccessKey: '',
-			passphrase: ''
-		});
-		expect(await deviceSettings.get(DeviceSettingKeys.peerName)).toBe('Phone');
-		expect(result.missing).toHaveLength(3);
+		expect(result.secrets).toBe('restored');
+		expect(await s3Stored()).toEqual(s3);
+	});
+
+	it.each([
+		['wrong-passphrase', 'not the passphrase'],
+		['skipped', undefined]
+	])('of a format 2 file: %s restores everything else', async (outcome, secretsPassphrase) => {
+		const text = await format2();
+		await wipe();
+
+		const result = await restoreBackup(text, { secretsPassphrase });
+
+		expect(result.secrets).toBe(outcome);
+		expect(await s3Stored()).toEqual({ ...s3, secretAccessKey: '' });
+		expect(result.missing).toEqual(['s3.secretAccessKey']);
 	});
 
 	it('are reported as missing when the file has none, for the pages to ask for', async () => {
@@ -606,13 +703,6 @@ describe('credentials', () => {
 		expect((await getRestoreMissing()).sort()).toEqual([...result.missing].sort());
 	});
 
-	it('are skipped when a file with credentials is restored without a passphrase', async () => {
-		const text = await createBackup({ sections: [...sync], secretsPassphrase: PASSPHRASE });
-		await wipe();
-
-		expect((await restoreBackup(text)).secrets).toBe('skipped');
-	});
-
 	it('already on this device are kept for the same bucket, not for another', async () => {
 		const text = await createBackup({ sections: [...sync] });
 
@@ -626,9 +716,9 @@ describe('credentials', () => {
 	});
 
 	it('need a long enough passphrase', async () => {
-		await expect(createBackup({ sections: [...sync], secretsPassphrase: 'short' })).rejects.toThrow(
-			'at least'
-		);
+		await expect(
+			encodeBackup({ sections: [...sync], encryption: { ...encryption, passphrase: 'short' } })
+		).rejects.toThrow('at least');
 	});
 });
 
@@ -844,13 +934,15 @@ describe('inspectBackup', () => {
 		await deviceSettings.set(DeviceSettingKeys.mistralApiKey, 'mistral-key');
 		const text = await createBackup({
 			sections: ['settings', 'scx'],
-			secretsPassphrase: PASSPHRASE
+			credentials: true,
+			encryption
 		});
 
 		expect(inspectBackup(text)).toEqual({
 			version: BACKUP_VERSION,
 			sections: ['settings', 'scx', 'credentials'],
 			hasSecrets: true,
+			secretsNeedPassphrase: false,
 			credentials: ['mistral'],
 			scxIsList: false,
 			counts: { settings: 2, peers: 0 }
@@ -886,9 +978,8 @@ describe('every credential', () => {
 	});
 
 	/** A file with the credentials and nothing else. */
-	const credentialsOnly = () => createBackup({ sections: [], secretsPassphrase: PASSPHRASE });
-	const restoreCredentials = (text: string) =>
-		restoreBackup(text, { sections: ['credentials'], secretsPassphrase: PASSPHRASE });
+	const credentialsOnly = () => createBackup({ sections: [], credentials: true, encryption });
+	const restoreCredentials = (text: string) => restoreBackup(text, { sections: ['credentials'] });
 
 	it('is in the credentials, whichever other sections are chosen, and listed', async () => {
 		const text = await credentialsOnly();
@@ -919,7 +1010,8 @@ describe('every credential', () => {
 	});
 
 	it('is never readable in the file', async () => {
-		const text = await createBackup({ secretsPassphrase: PASSPHRASE });
+		const { bytes } = await encodeBackup({ credentials: true, encryption });
+		const encrypted = new TextDecoder().decode(bytes);
 		const plain = await createBackup();
 
 		for (const secret of [
@@ -930,7 +1022,7 @@ describe('every credential', () => {
 			'bank-session',
 			'proxy-key'
 		]) {
-			expect(text).not.toContain(secret);
+			expect(encrypted).not.toContain(secret);
 			expect(plain).not.toContain(secret);
 		}
 		expect(plain).toContain(proxy.url);
@@ -998,10 +1090,10 @@ describe('every credential', () => {
 
 	it('is not written for a setting that is no credential, whatever the block holds', async () => {
 		const file = JSON.parse(await credentialsOnly());
-		file.secrets = await sealSecrets(
-			{ 'device:peerId': '"intruder"', 'device:speech.mistral.api-key': '"new-key"' },
-			PASSPHRASE
-		);
+		file.credentials = {
+			'device:peerId': '"intruder"',
+			'device:speech.mistral.api-key': '"new-key"'
+		};
 
 		await restoreCredentials(JSON.stringify(file));
 
@@ -1019,10 +1111,9 @@ describe('credentials of a format 2 file', () => {
 				id: 'this-device',
 				settings: [{ key: DeviceSettingKeys.s3Settings, value: JSON.stringify(local) }]
 			},
-			secrets: await sealSecrets(
-				{ [`device:${DeviceSettingKeys.s3Settings}`]: { secretAccessKey: 'from-file' } },
-				PASSPHRASE
-			)
+			secrets: await sealSecrets({
+				[`device:${DeviceSettingKeys.s3Settings}`]: { secretAccessKey: 'from-file' }
+			})
 		});
 	const alone = async () =>
 		restoreBackup(await file(), { sections: ['credentials'], secretsPassphrase: PASSPHRASE });
@@ -1085,17 +1176,134 @@ describe('This device', () => {
 	});
 });
 
+describe('the security key', () => {
+	const KEY = 'the key of the file';
+	const OTHER = 'the key of this device';
+
+	async function setKey(key: string) {
+		await deviceSettings.set(DeviceSettingKeys.securityKey, key);
+		await deviceSettings.set(DeviceSettingKeys.securityKeyHash, await hashSecurityKey(key));
+	}
+
+	/** A file of a device whose key is `KEY`. */
+	async function fileWithKey(sections: BackupOptions['sections'] = ['device']) {
+		await db.deviceSettings.clear();
+		await setKey(KEY);
+		const text = await createBackup({ sections, credentials: true, encryption });
+		await db.deviceSettings.clear();
+		return text;
+	}
+
+	const savedKey = () => deviceSettings.get(DeviceSettingKeys.securityKey);
+
+	it('is restored to a device that has none, with This device', async () => {
+		const result = await restoreBackup(await fileWithKey());
+
+		expect(result.securityKeyKept).toBeUndefined();
+		expect(await savedKey()).toBe(KEY);
+		expect(await verifySecurityKey(KEY)).toBe(true);
+	});
+
+	it('counts as set when the credentials alone are restored', async () => {
+		await restoreBackup(await fileWithKey([]));
+
+		expect(await savedKey()).toBe(KEY);
+		expect(await verifySecurityKey(KEY)).toBe(true);
+	});
+
+	it('does not replace another key that is set, nor its hash', async () => {
+		const text = await fileWithKey();
+		await setKey(OTHER);
+
+		const result = await restoreBackup(text);
+
+		expect(result.securityKeyKept).toBe(true);
+		expect(await savedKey()).toBe(OTHER);
+		expect(await verifySecurityKey(OTHER)).toBe(true);
+	});
+
+	it('does not replace the hash of a set key without the credentials either', async () => {
+		const text = await fileWithKey();
+		await setKey(OTHER);
+
+		await restoreBackup(text, { sections: ['device'] });
+
+		expect(await verifySecurityKey(OTHER)).toBe(true);
+	});
+
+	it('comes back to a device that knows it by its hash only', async () => {
+		const text = await fileWithKey();
+		await deviceSettings.set(DeviceSettingKeys.securityKeyHash, await hashSecurityKey(KEY));
+
+		const result = await restoreBackup(text);
+
+		expect(result.securityKeyKept).toBeUndefined();
+		expect(await savedKey()).toBe(KEY);
+	});
+});
+
+describe('encrypted files', () => {
+	const options = {
+		...basic,
+		encryption: { passphrase: PASSPHRASE, lock: 'securityKey' }
+	} as const;
+
+	it('hold nothing readable, and say what locked them', async () => {
+		const { bytes, encrypted } = await encodeBackup(options);
+
+		expect(encrypted).toBe(true);
+		expect(fileLock(bytes)).toBe('securityKey');
+		expect(fileLock((await encodeBackup(basic)).bytes)).toBeNull();
+		const text = new TextDecoder().decode(bytes);
+		expect(text).not.toContain('currency');
+		expect(text).not.toContain(PASSPHRASE);
+	});
+
+	it('open with what locked them', async () => {
+		const { bytes, content } = await encodeBackup(options);
+
+		expect(await decodeBackup(bytes, PASSPHRASE)).toEqual({
+			content,
+			compressed: true,
+			encrypted: true
+		});
+		await expect(decodeBackup(bytes)).rejects.toThrow('encrypted');
+		await expect(decodeBackup(bytes, 'another passphrase')).rejects.toThrow(WrongFileKeyError);
+	});
+
+	it.each([
+		['the lock', 5],
+		['the salt', 12],
+		['the content', -1]
+	])('do not open when %s was changed', async (_what, at) => {
+		const { bytes } = await encodeBackup(options);
+		const i = at < 0 ? bytes.length + at : at;
+		// 1 and 2 are the locks: each turns into the other.
+		bytes[i] ^= 3;
+
+		await expect(decodeBackup(bytes, PASSPHRASE)).rejects.toThrow(WrongFileKeyError);
+	});
+
+	it('are refused when cut short', async () => {
+		const { bytes } = await encodeBackup(options);
+
+		await expect(decodeBackup(bytes.slice(0, 20), PASSPHRASE)).rejects.toThrow('damaged');
+	});
+});
+
 describe('decodeBackup', () => {
 	it('reads a compressed file and plain JSON, whatever their names', async () => {
 		const text = await createBackup(basic);
 
 		expect(await decodeBackup(await compressBackup(text))).toEqual({
 			content: text,
-			compressed: true
+			compressed: true,
+			encrypted: false
 		});
 		expect(await decodeBackup(new TextEncoder().encode(text))).toEqual({
 			content: text,
-			compressed: false
+			compressed: false,
+			encrypted: false
 		});
 	});
 

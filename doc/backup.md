@@ -96,7 +96,7 @@ The shared settings are a CRDT document with one entry for each setting, like th
   - What the waiting is for: a device that has met a storage merges what comes later without asking, as the newcomer has done the asking. A device that uploaded without comparing would skip that, and once it is trusted, one value would win without anyone being asked.
   - The app writes no settings by itself, or a new device would have values of its own and be asked.
 - Writing a value that is already there makes no change.
-- Until [partial restore](#partial-restore) is built, restoring a saved list writes its values as new changes and deletes nothing. To get only what the file holds, the shared settings are destroyed first, as the other stores can be.
+- Until [initialize and the two restores](#the-operations) are built, the one restore does this: shared settings that hold nothing, as on a new device or after a destroy, load the file's saved state with its history, and so a later sync brings newer values without a question. Otherwise the file's values are written as new changes and nothing is deleted. A list, as older files hold, is always written as new changes. To get only what the file holds, the shared settings are destroyed first, as the other stores can be.
 - What comes in is tried on a copy first, and refused as a whole if it would leave an invalid entry or bring in a device setting, or would empty the settings. The shared settings are never reset.
 - Beancount files stay files, with conflict detection. A conflict or a deletion waits for the user.
 
@@ -222,17 +222,19 @@ There is one term, snapshot. A saved file is a snapshot kept outside Cashier, an
 
 The user saves a snapshot to a file, with the groups of [Data](#data), and opens one to browse it, initialize from it or restore it.
 
-- Each file is either **unencrypted or encrypted as a whole**, as the user chooses. **Including credentials requires encryption.**
+- Each file is either **unencrypted or encrypted as a whole**, as the user chooses. Encryption is on at first, as for remote storage. **Including credentials requires encryption.**
+- The security key is asked for each time the file holds credentials, also when another passphrase locks it. Without credentials, the saved key encrypts without asking.
 - Whole-file encryption keeps transactions, settings, trusted devices and connection addresses private, and stops unnoticed changes by someone who cannot open the file. Without the security key or passphrase that locked it, nothing in the file can be recovered.
-- An encrypted file carries what is needed to open it besides that key or passphrase, the key derivation parameters, and **never the key** itself.
+- An encrypted file carries what is needed to open it besides that key or passphrase, the key derivation parameters, and **never the key** itself. It also says which of the two locked it, so that opening it asks for the right one. It does not depend on its name or on the marker of a storage (see [Encrypted form](#encrypted-form)).
 - A snapshot in encrypted remote storage has the same form. Downloaded, it opens as a saved file with the security key. A single delta cannot rebuild anything.
+- An encrypted file is shared only as it is. Where a browser cannot share it, it has to be downloaded.
 - The names end in `.json` (plain), `.json.gz` (compressed) or `.json.gz.enc` (compressed and encrypted). The app goes by the content, not the name. Sharing an encrypted file from a phone has to be tested.
 - Automatic snapshots do not hold **This device**.
 - An unencrypted file can be edited by anyone who gets it. Restore trusted devices only from a file you trust.
 
 ### Reading a file outside Cashier
 
-`scripts/read_backup.py` writes a file's content as readable JSON on the user's computer (`uv run scripts/read_backup.py <file>`). Decrypting alone is not enough, as the stores are saved as encoded Yjs state. It asks for the passphrase, decrypts credentials only when told to, and its output is not protected. It follows the file format, and has to change with it. Today it reads the formats as built: 1 to 3, with a separately encrypted credentials block.
+`scripts/read_backup.py` writes a file's content as readable JSON on the user's computer (`uv run scripts/read_backup.py <file>`). Decrypting alone is not enough, as the stores are saved as encoded Yjs state. It asks for what locked the file, shows credentials only when told to, and its output is not protected. It follows the file format, and has to change with it. It reads formats 1 to 3, and its test (`tests/unit/readBackupScript.test.ts`) runs it on their samples.
 
 ## Security key
 
@@ -251,7 +253,7 @@ It is asked **each time**, before:
 
 **Encryption.** Encrypted remote storage uses it. So does an encrypted saved file, unless the user types another passphrase for that file, for example to share it. Opening a file asks for whatever locked it.
 
-**On other devices.** A device that [joins](#joining-a-device) receives it, or the user enters it. It is changed on one device, which converts the storage. A device that finds its key no longer opens the storage asks for the new one. Replacing a saved key needs the current one too. Without encrypted storage, as with Peer Sync only, devices do not learn of a change, and each is changed by hand. A saved file with credentials can carry the key; restoring does not replace a key that is set without the current one.
+**On other devices.** A device that [joins](#joining-a-device) receives it, or the user enters it. It is changed on one device, which converts the storage. A device that finds its key no longer opens the storage asks for the new one. Replacing a saved key needs the current one too. Without encrypted storage, as with Peer Sync only, devices do not learn of a change, and each is changed by hand. A saved file with credentials can carry the key; restoring does not replace a key that is set without the current one. A restore does not ask for that one: it keeps the set key and its hash, and says so, and the key is changed in Settings. A file's key that matches the hash is restored, as when only the credential is missing. A device with no key gets the file's, with a hash of it, so that it counts as set.
 
 **A forgotten key** cannot be recovered. The device can be erased, **credentials included**, and set up again. The key is never just cleared.
 
@@ -392,12 +394,21 @@ A full restore from a list is **not reliable** with sync. Without history, sync 
 
 ## File format
 
-- The file is gzipped with `CompressionStream` (`.json.gz`), before it is encrypted. Compression is detected from the content (gzip magic bytes), not the file name. Plain JSON is accepted.
+- The file is gzipped with `CompressionStream` (`.json.gz`), before it is encrypted. Encryption and compression are detected from the content (magic bytes), not the file name. Plain JSON is accepted.
 - Both transaction stores, and the shared settings, are saved as Yjs state.
+- Credentials are an ordinary part of the content, each setting whole. Only the encryption of the whole file protects them.
 - It says what it holds, so that a screen can show it. A group that is not in the file is greyed out.
 - The whole file is checked before anything is written or destroyed.
 - It records its format version. A file from a newer app is refused. Where a browser cannot share gzip files, Share sends plain JSON.
-- Formats 1 and 2 are released and stay readable. Format 3 is not released, and may change until it is. It changes to hold whole-file encryption and the settings as Yjs state.
+- Formats 1 and 2 are released and stay readable. Format 3 is not released, and may change until it is.
+
+### Encrypted form
+
+```text
+"\0CBF1" | lock (1) | iterations (4, big-endian) | salt (16) | IV (12) | ciphertext and tag
+```
+
+The key is derived with PBKDF2-SHA256, and the gzipped content is encrypted with AES-256-GCM. The lock is 1 for the security key and 2 for another passphrase. Everything before the IV is authenticated with the content. A wrong key and a changed file cannot be told apart.
 
 ### Version modules
 
@@ -405,9 +416,10 @@ Each format version is read by its own module, which keeps the history visible a
 
 ```text
 services/backup/
-  index.ts       decompress, detect the version, choose the reader
+  index.ts       decrypt, decompress, detect the version, choose the reader
+  envelope.ts    the encryption of a whole file
   model.ts       the data a restore works with
-  secrets.ts     secret fields, and the encrypted credentials
+  secrets.ts     secret fields, and the encrypted credentials of format 2
   readers/       one module per format version: validate and convert (shared checks in common.ts)
   rules.ts       what a backup does with each setting
   write.ts       writes the latest version only
@@ -450,13 +462,13 @@ These belong in the help pages too.
 
 | Built                                                                                                                                        | Not built                                                                               |
 | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | whole-file encryption of saved files                                                    |
-| one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | history, the History screen, the browser and partial restore                            |
-| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | sending connections and the security key at joining, and the QR code                    |
-| the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   | the Devices page, removal and sign-out as above, with the security key before a removal |
+| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | history, the History screen, the browser and partial restore                            |
+| one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | sending connections and the security key at joining, and the QR code                    |
+| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | the Devices page, removal and sign-out as above, with the security key before a removal |
+| the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   |                                                                                         |
 | destroy, and delta sync after it                                                                                                             |                                                                                         |
-| backup file format 3 with groups and an encrypted credentials block; formats 1 and 2 read                                                    |                                                                                         |
-| restore that merges the stores and replaces shared settings                                                                                  |                                                                                         |
+| backup file format 3 with groups, encryption of the whole file and all stores as saved state; formats 1 and 2 read                           |                                                                                         |
+| restore that merges the stores, and loads or overwrites the shared settings; a set security key is kept                                      |                                                                                         |
 | checks on incoming shared settings; the offer to trust, and the question when settings meet                                                  |                                                                                         |
 | conflict detection for Beancount files                                                                                                       |                                                                                         |
 | pairing by invitation with approval; introductions; remove and evict                                                                         |                                                                                         |

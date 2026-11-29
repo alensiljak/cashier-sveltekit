@@ -1,29 +1,21 @@
 /**
- * The secrets inside the settings, and the encrypted block that carries them in a backup file.
+ * The secrets inside the settings, and the encrypted block that carried them in a format 2 file.
  *
  * A secret is a whole setting (an API key) or some fields of one (the WebDAV password, the S3
  * secret key), whose rest (URL, bucket, user) is plain. The backup rules (rules.ts) say which.
- * `splitSecrets` blanks the secret fields for the plain part of a backup. The block holds each
- * connection whole, so a secret cannot be paired with another URL. Format 2 held the secret
- * fields alone; `mergeSecrets` puts them back.
+ * `splitSecrets` blanks the secret fields for the plain part of a backup. The credentials of a
+ * backup hold each connection whole, so a secret cannot be paired with another URL. Format 2 held
+ * the secret fields alone; `mergeSecrets` puts them back.
  *
- * The block is optional. It is encrypted with a key derived from a passphrase the person enters
- * (the same PBKDF2 + AES-GCM as the S3 sync, see s3Crypto.ts), so the file alone does not give
- * the credentials away.
+ * Format 2 encrypted its credentials by themselves, with a key derived from a passphrase (the same
+ * PBKDF2 + AES-GCM as the S3 sync, see s3Crypto.ts). Later files are encrypted as a whole
+ * (envelope.ts).
  */
 import type { StoredSetting } from './model';
 import { SECRET_SPECS, type CredentialSetting, type SecretSpec } from './rules';
-import {
-	createKeyParams,
-	decrypt,
-	encrypt,
-	fromBase64,
-	openKey,
-	toBase64,
-	type KeyParams
-} from '#lib/services/s3Crypto';
+import { decrypt, fromBase64, openKey, type KeyParams } from '#lib/services/s3Crypto';
 
-/** Shortest passphrase accepted for the secrets block. A typo or a short one is not recoverable. */
+/** Shortest passphrase accepted for a file. A typo or a short one is not recoverable. */
 export const MIN_BACKUP_PASSPHRASE_LENGTH = 12;
 
 export const specFor = (store: SecretSpec['store'], key: string) =>
@@ -187,16 +179,6 @@ export function checkPassphrase(passphrase: string): void {
 	if (passphrase.length < MIN_BACKUP_PASSPHRASE_LENGTH) {
 		throw new Error(`The passphrase needs at least ${MIN_BACKUP_PASSPHRASE_LENGTH} characters`);
 	}
-}
-
-export async function sealSecrets(
-	secrets: Record<string, unknown>,
-	passphrase: string
-): Promise<SecretsBlock> {
-	checkPassphrase(passphrase);
-	const { params, key } = await createKeyParams(passphrase);
-	const data = await encrypt(key, new TextEncoder().encode(JSON.stringify(secrets)));
-	return { v: 1, params, data: toBase64(data) };
 }
 
 /** Throws `WrongPassphraseError` when the passphrase does not match. */

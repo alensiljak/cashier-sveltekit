@@ -14,13 +14,26 @@ Tick what the backup should include:
 - **This device** — the device settings (home cards and their periods, collapsed account groups, skipped price providers, device name, notifications, the WebDAV connection, the WebDAV, S3 and Peer Sync options, HTTP proxy, speech settings, the stale-sync warning, the hash that checks your [security key](/help/settings)) and the trusted Peer Sync devices, so you do not have to pair every device again. On at first. The device's own signing key and sync progress are not included, and neither are the names of the import and export folders.
 - **Credentials** — off at first, see below.
 
-Click **Backup** to download a compressed file (`.json.gz`) named with the current date and time, or **Share** to send it via your device's share sheet (where supported by the browser). Where the browser cannot share a compressed file, Share sends it as plain JSON, which can be restored the same way.
+Click **Backup** to download a file named with the current date and time, or **Share** to send it via your device's share sheet (where supported by the browser). The file is compressed. Its name ends in `.json.gz`, or in `.json.gz.enc` when it is encrypted. You can rename it: Cashier tells what it is from its content.
+
+Where the browser cannot share a compressed file that is not encrypted, Share sends it as plain JSON, which can be restored the same way. Where it cannot share an encrypted file, the page says so: use **Backup** instead.
+
+### Encryption
+
+**Encrypt the file** is on at first. The whole file is then encrypted, so that whoever gets it cannot read your transactions, settings, trusted devices or addresses, and cannot change them unnoticed. Choose what locks it:
+
+- **With my security key** — your [security key](/help/settings). The saved key is used without asking, except when the file holds credentials. If you have none yet, you set it at the first backup.
+- **With another passphrase** — one you enter for this file, for example to share it without giving away your security key. It needs at least 12 characters. Use a long random one (the **Generate a random one** button makes one) and keep it in your password manager. It is not stored anywhere.
+
+**Without the key or passphrase that locked a file, nothing in it can be recovered.** Changing your security key does not relock files saved earlier, so keep the previous one as long as you keep them.
+
+With encryption off, anyone who gets the file can read and change it.
 
 ### Credentials
 
 Without **Credentials**, the file contains none: no passwords, keys or tokens. The rest of a connection (server URL, bucket, user name, proxy URL) is in **This device**, so after a restore you only fill in the blanks, for instance by copying the values from your password manager. The pages mark the missing WebDAV and S3 fields as **required**.
 
-With **Credentials** switched on, the file also holds all of these, whatever else you ticked:
+**Credentials** need an encrypted file. With them switched on, the file also holds all of these, whatever else you ticked:
 
 - the WebDAV and S3 connections
 - the TURN servers and the HTTP proxy
@@ -29,11 +42,11 @@ With **Credentials** switched on, the file also holds all of these, whatever els
 - the Enable Banking application ID, private key and bank sessions
 - the [security key](/help/settings) itself (its hash, which checks what you type, is always in **This device**)
 
-Each connection is stored whole, so its secret stays with its address. They are encrypted with a passphrase you enter. Use a long random one (the **Generate a random one** button makes one) and keep it in your password manager. The passphrase is not stored anywhere: without it the credentials cannot be recovered, though the rest of the file can still be restored. Which credentials the file holds can be seen without the passphrase.
+Each connection is stored whole, so its secret stays with its address.
 
 An old token or an expired bank session can still require you to sign in again.
 
-Credentials are never synced between devices. This group is the only way they leave the device, so **Backup** and **Share** ask for your [security key](/help/settings) each time it is included. If you have none yet, you set it then. It does not take the place of the file's passphrase.
+Credentials are never synced between devices. This group is the only way they leave the device, so **Backup** and **Share** ask for your [security key](/help/settings) each time it is included. If you have none yet, you set it then. This also applies to a file locked with another passphrase, and whoever opens such a file with credentials gets your security key with them.
 
 Older backups can hold a separate passphrase for S3 or WebDAV. Restoring them no longer sets one: [storage that has its own passphrase](/help/storage-encryption) asks for it.
 
@@ -41,14 +54,16 @@ Older backups can hold a separate passphrase for S3 or WebDAV. Restoring them no
 
 On a new device, choose **Restore from backup** on the welcome screen. It sets up an empty app and opens the Backup screen.
 
-Click the file chooser and select a backup file, compressed or not. The page shows its format version, whether it is compressed and whether it has encrypted credentials. Groups the file does not have are greyed out. Choose what to restore and click **Restore**.
+Click **Choose backup file…** and select a backup file. For an encrypted one, the page asks for what locked it, the security key or the file's own passphrase, and you click **Open**. It may be an earlier security key than the one you use now. The page then shows the file's format version, whether it is compressed and encrypted, and whether it has credentials. Groups the file does not have are greyed out. Choose what to restore and click **Restore**.
 
 Restoring changes this device only. If you sync afterwards, anything in the backup that was never synced reaches your other devices too.
 
-- **Shared settings** overwrite those on the device. Settings that the backup does not have stay, and nothing is deleted. Untick them to keep your current settings. To get only the backup's settings, destroy the shared settings first (see below). An empty settings list is not restored.
+- **Shared settings** overwrite those on the device. Settings that the backup does not have stay, and nothing is deleted. Untick them to keep your current settings. To get only the backup's settings, destroy the shared settings first (see below). Empty settings are not restored. On a new device, or after a destroy, the settings are loaded with their history, so a later sync brings what changed after the backup without asking. Otherwise the backup's values count as new changes, which a sync sends to your other devices. Files of backup format 1 and 2 have no such history: their values always count as new changes.
 - **Working set** and **scheduled transactions** are merged with what is there. Before you restore, the page shows how many records of each would be added, changed and deleted.
 - **This device** overwrites the device settings the file has; others stay. **Trusted devices** are added: none is overwritten, and a device you evicted is not brought back. Notifications are turned on only if the browser already allows them here. Otherwise turn them on in [Settings](/help/settings). The reminder time is always restored.
-- **Credentials** need the file's passphrase. Each connection and key in the file replaces the local one as a whole; the others stay. Leave the passphrase empty, or enter a wrong one, and everything else is still restored; restore the file again to get the credentials. Without credentials, a secret already on this device is kept only if it belongs to the same connection.
+- **Credentials**: each connection and key in the file replaces the local one as a whole; the others stay. The exception is the **security key**: if this device has one set and the file holds another, yours is kept, with the hash that checks it, and the page says so. To use the file's key, change it in [Settings](/help/settings), which asks for the current one. Without credentials, a secret already on this device is kept only if it belongs to the same connection.
+
+Files of backup format 2 encrypt only their credentials, with a passphrase of their own, which the page asks for. Leave it empty, or enter a wrong one, and everything else is still restored; restore the file again to get the credentials.
 
 Files of backup format 2 hold only the secret fields, not whole connections. If you restore their credentials without **This device**, a secret is added only to a local connection with the same address.
 

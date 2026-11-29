@@ -155,13 +155,17 @@ safely. Transaction origins keep updates from echoing: `remote` (from a peer,
   declared in `services/backup/rules.ts`.
 - **Backup file** (`services/backup/`,
   `restoredDevice.ts`) is versioned, gzipped JSON in four groups: shared settings,
-  transactions (working set and scheduled transactions, both as Yjs state), this
-  device (portable device settings and trusted devices) and credentials. Secrets
-  are blanked in the plain groups; the credentials group holds each connection
-  whole, encrypted. A restore creates a new device identity;
-  on a device that has never synced, the backed-up device's ID becomes
-  `previousDeviceId`. The transaction stores are only ever merged into. Design:
-  `doc/backup.md`; each format version has its own reader in `backup/readers/`.
+  transactions (working set and scheduled transactions), this device (portable
+  device settings and trusted devices) and credentials. The shared settings and
+  the transaction stores are Yjs state. Secrets are blanked in the plain groups;
+  the credentials group holds each connection whole. The file may be encrypted as
+  a whole (`backup/envelope.ts`), and must be to hold credentials. A restore
+  creates a new device identity; on a device that has never synced, the
+  backed-up device's ID becomes `previousDeviceId`. The transaction stores are
+  only ever merged into; the shared settings load the saved state only when they
+  hold nothing. A set security key is not replaced. Design: `doc/backup.md`; each
+  format version has its own reader in `backup/readers/`, and
+  `scripts/read_backup.py` follows the format.
 
 ### How the working set reaches the WASM engine
 

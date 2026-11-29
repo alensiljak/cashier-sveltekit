@@ -139,8 +139,9 @@
 			{/if}
 			{#if target === 'settings'}
 				<li>
-					If you restore the settings from a backup before you sync again, the sync asks which
-					values to keep where they differ.
+					If you restore the settings from a backup, a later sync brings what changed since. After
+					restoring an older file, which has no history of them, the sync asks which values to keep
+					where they differ.
 				</li>
 			{:else}
 				<li>
@@ -168,7 +169,9 @@
 			<button type="button" class="btn btn-sm" onclick={downloadBackup} disabled={busy}>
 				<FileDownIcon size={16} /> Download backup
 			</button>
-			<p class="mt-1 text-xs opacity-60">Check that the file was saved before you continue.</p>
+			<p class="mt-1 text-xs opacity-60">
+				The file is not encrypted. Check that it was saved before you continue.
+			</p>
 		</div>
 
 		<fieldset class="space-y-2 text-sm">

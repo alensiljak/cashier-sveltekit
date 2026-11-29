@@ -6,6 +6,7 @@
 import db from '#lib/data/db';
 import type { TrustedPeer } from '#lib/data/model';
 import { loadDisplaySettings } from '#lib/services/displaySettings';
+import { hashSecurityKey, matchesHash, type SecurityKeyHash } from '#lib/services/securityKey';
 import { hasEverSynced, recordRestoredDevice } from '#lib/services/restoredDevice';
 import { getRestoreMissing, setRestoreMissing } from '#lib/services/restoreMissing';
 import { WrongPassphraseError } from '#lib/services/s3Crypto';
@@ -40,7 +41,7 @@ import {
 export interface RestoreOptions {
 	/** Sections to restore. Every section the file holds when left out. */
 	sections?: BackupSection[];
-	/** For the credentials block, when the file has one. */
+	/** For the credentials of a format 2 file, which are encrypted by themselves. */
 	secretsPassphrase?: string;
 }
 
@@ -48,11 +49,16 @@ export interface RestoreResult {
 	/** The sections that were restored; `credentials` only when the block was opened. */
 	restored: BackupSection[];
 	/**
-	 * What happened to the credentials: `none` the file has no block (or they were not asked for),
-	 * `restored`, `skipped` no passphrase was given, `wrong-passphrase` it did not fit. The rest of
-	 * the backup is restored either way.
+	 * What happened to the credentials: `none` the file has none (or they were not asked for),
+	 * `restored`, and for a format 2 file `skipped` no passphrase was given, `wrong-passphrase` it
+	 * did not fit. The rest of the backup is restored either way.
 	 */
 	secrets: 'none' | 'restored' | 'skipped' | 'wrong-passphrase';
+	/**
+	 * The file's credentials hold another security key than the one set on this device, which was
+	 * kept: replacing it needs the current one (in Settings).
+	 */
+	securityKeyKept?: boolean;
 	/**
 	 * Credentials of a format 2 file that were left out: only their secret fields are in the file,
 	 * and neither the restored settings nor this device's have the connection they belong to.
@@ -131,8 +137,10 @@ async function mergeState(section: StoreSection, state: Uint8Array): Promise<Sto
 /**
  * Restores the backup. The shared settings, the device settings and the credentials overwrite
  * what they hold, and delete nothing; the transaction stores and the trusted devices are merged.
- * A list of scheduled transactions (older files) adds the entries that are missing. `data` comes
- * from a reader, so the file is validated before anything is written here.
+ * A list of scheduled transactions (older files) adds the entries that are missing. Shared
+ * settings that hold nothing yet take the file's saved state (see `restoreSharedSettings`). A set
+ * security key is not replaced. `data` comes from a reader, so the file is validated before
+ * anything is written here.
  */
 export async function applyBackup(
 	data: BackupData,
@@ -154,7 +162,10 @@ export async function applyBackup(
 	let credentials: Credential[] = [];
 	let secretsResult: RestoreResult['secrets'] = 'none';
 	if (sections.includes('credentials')) {
-		if (!options.secretsPassphrase) secretsResult = 'skipped';
+		if (data.fileCredentials) {
+			credentials = data.fileCredentials;
+			secretsResult = 'restored';
+		} else if (!options.secretsPassphrase) secretsResult = 'skipped';
 		else {
 			try {
 				credentials = await data.openSecrets!(options.secretsPassphrase);
@@ -166,20 +177,23 @@ export async function applyBackup(
 		}
 		if (secretsResult !== 'restored') sections = sections.filter((s) => s !== 'credentials');
 	}
+	let incoming = device?.settings.filter((s) => PORTABLE_DEVICE_KEYS.includes(s.key));
+	const guarded = await guardSecurityKey(incoming, credentials);
+	({ incoming, credentials } = guarded);
 	const result: RestoreResult = {
 		restored: sections,
 		secrets: secretsResult,
 		missing: [],
 		stores: {}
 	};
+	if (guarded.kept) result.securityKeyKept = true;
 	const unmatched: string[] = [];
 
-	if (sections.includes('settings')) await restoreSharedSettings(data.settings!);
+	if (sections.includes('settings')) await restoreSharedSettings(data);
 	if (sections.includes('scx')) result.stores.scx = await restoreScx(data.scx!);
 	if (sections.includes('workingSet')) {
 		result.stores.workingSet = await mergeState('workingSet', data.workingSet!);
 	}
-	let incoming = device?.settings.filter((s) => PORTABLE_DEVICE_KEYS.includes(s.key));
 	if (incoming && !hasNotificationPermission()) {
 		incoming = incoming.map((s) => {
 			if (s.key !== DeviceSettingKeys.notificationsEnabled || parseJson(s.value) !== true) return s;
@@ -325,11 +339,49 @@ async function writeDeviceSettings(
 }
 
 /**
- * Writes the shared settings of a backup as changes to this device's: those the file does not
- * have stay. For a restore of the file's settings alone, they are destroyed first.
+ * A set security key is not replaced by a restore: the remote storage it opens would stop
+ * opening. So the file's hash is left out where this device has one, and so is a key in the
+ * credentials that does not match it. A key restored to a device that has none is saved with a
+ * hash of it, or it would not count as set.
  */
-async function restoreSharedSettings(restored: StoredSetting[]) {
-	await (await getSettingsStore()).put(restored);
+async function guardSecurityKey(incoming: StoredSetting[] | undefined, credentials: Credential[]) {
+	const { securityKey, securityKeyHash } = DeviceSettingKeys;
+	const isKey = (c: Credential) => c.store === 'device' && c.key === securityKey;
+	const found = credentials.find(isKey);
+	const value = found && 'value' in found ? parseJson(found.value) : undefined;
+	const fileKey = typeof value === 'string' && value !== '' ? value : undefined;
+	const local = await deviceSettings.get<SecurityKeyHash>(securityKeyHash);
+	if (local) {
+		const matches = fileKey !== undefined && (await matchesHash(fileKey, local));
+		return {
+			incoming: incoming?.filter((s) => s.key !== securityKeyHash),
+			credentials: matches ? credentials : credentials.filter((c) => !isKey(c)),
+			kept: fileKey !== undefined && !matches
+		};
+	}
+	if (fileKey !== undefined) {
+		const hash = JSON.stringify(await hashSecurityKey(fileKey));
+		const others = incoming?.filter((s) => s.key !== securityKeyHash) ?? [];
+		return {
+			incoming: [...others, { key: securityKeyHash, value: hash }],
+			credentials,
+			kept: false
+		};
+	}
+	return { incoming, credentials, kept: false };
+}
+
+/**
+ * Restores the shared settings of a backup. A document that holds nothing, as on a new device or
+ * after a destroy, takes the file's saved state with its history, so that a later sync knows the
+ * file's values to be older and brings what changed since. Otherwise the values are written as
+ * changes to this device's, and those the file does not have stay. A list (older files) is always
+ * written as changes.
+ */
+async function restoreSharedSettings({ settings, settingsState }: BackupData) {
+	const store = await getSettingsStore();
+	if (settingsState && !(await store.hasHistory())) await store.importState(settingsState);
+	else await store.put(settings!);
 	await loadDisplaySettings();
 }
 

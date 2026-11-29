@@ -14,6 +14,7 @@ import {
 	type RestoreResult,
 	type StoreOutcomes
 } from './apply';
+import { decryptFile, fileLock } from './envelope';
 import { sectionsOf, type BackupData, type BackupSection } from './model';
 import { readV1 } from './readers/v1';
 import { readV2 } from './readers/v2';
@@ -34,23 +35,41 @@ export {
 	compressBackup,
 	createBackup,
 	createBackupFile,
+	encodeBackup,
 	getBackupFilename,
-	type BackupOptions
+	type BackupOptions,
+	type EncodedBackup,
+	type FileEncryption
 } from './write';
+export { fileLock, WrongFileKeyError, type FileLock } from './envelope';
 
 export interface BackupContent {
 	/** The file's JSON, which the functions below work with. */
 	content: string;
 	compressed: boolean;
+	encrypted: boolean;
 }
 
-/** The text of a backup file, gzipped or plain; which it is, is seen from its first bytes. */
-export async function decodeBackup(bytes: Uint8Array<ArrayBuffer>): Promise<BackupContent> {
+/**
+ * The text of a backup file: plain, gzipped, or gzipped and encrypted. Which it is, is seen from
+ * its first bytes, whatever its name.
+ * @param passphrase What locked an encrypted file (see `fileLock`). Throws `WrongFileKeyError`
+ *   when it does not open it.
+ */
+export async function decodeBackup(
+	bytes: Uint8Array<ArrayBuffer>,
+	passphrase?: string
+): Promise<BackupContent> {
+	const encrypted = fileLock(bytes) !== null;
+	if (encrypted) {
+		if (!passphrase) throw new Error('The backup file is encrypted');
+		bytes = await decryptFile(bytes, passphrase);
+	}
 	const compressed = bytes[0] === 0x1f && bytes[1] === 0x8b;
-	if (!compressed) return { content: new TextDecoder().decode(bytes), compressed };
+	if (!compressed) return { content: new TextDecoder().decode(bytes), compressed, encrypted };
 	try {
 		const stream = new Response(bytes).body!.pipeThrough(new DecompressionStream('gzip'));
-		return { content: await new Response(stream).text(), compressed };
+		return { content: await new Response(stream).text(), compressed, encrypted };
 	} catch {
 		throw new Error('The backup file is damaged: it cannot be decompressed');
 	}
@@ -97,6 +116,8 @@ export interface BackupInfo {
 	/** Sections the file holds. */
 	sections: BackupSection[];
 	hasSecrets: boolean;
+	/** The credentials are encrypted by themselves, as in format 2, and need their passphrase. */
+	secretsNeedPassphrase: boolean;
 	/** Which credentials the file says it has. Format 2 does not say: the list is empty. */
 	credentials: string[];
 	/** The scheduled transactions are a list without history, as in older files. */
@@ -110,8 +131,9 @@ export function inspectBackup(content: string): BackupInfo {
 	return {
 		version: data.version,
 		sections: sectionsOf(data),
-		hasSecrets: data.openSecrets !== undefined,
-		credentials: data.openSecrets ? (data.credentials ?? []) : [],
+		hasSecrets: sectionsOf(data).includes('credentials'),
+		secretsNeedPassphrase: data.openSecrets !== undefined,
+		credentials: data.credentials ?? [],
 		scxIsList: !!data.scx && 'list' in data.scx,
 		counts: {
 			settings: data.settings?.length ?? 0,

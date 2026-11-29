@@ -218,15 +218,17 @@ Done, apart from what steps 18 and 19 use it for.
 
 ## Step 15: saved files
 
-[Design](../backup.md#saved-files). This completes format 3.
+[Design](../backup.md#saved-files). This completes format 3. Done, except for the test by hand.
 
-- [ ] Encryption of the whole file; credentials need it; the security key by default, or another passphrase
-- [ ] The shared settings as Yjs state; the security key among the credentials; **This device** stays optional. Restoring it must not replace a set key without the current one, or the storage would stop opening
-- [ ] Take `webdav-encryption` out of the format 3 reader; it is no longer written. The sample still holds it
-- [ ] The names `.json`, `.json.gz` and `.json.gz.enc`; the app goes by the content
-- [ ] Formats 1 and 2 still restore. Make the sample of format 3 again, as the format was not released
-- [ ] Update `scripts/read_backup.py`, and add an automated test of it against the samples
-- [ ] By hand: save and share each kind of file on a phone
+- [x] Encryption of the whole file (`services/backup/envelope.ts`); credentials need it; the security key by default, or another passphrase. **Decided with the user:** encryption is on at first, also without credentials. The destroy dialog's backup is not encrypted, and says so
+- [x] The shared settings as Yjs state; the security key among the credentials; **This device** stays optional. Restoring it must not replace a set key without the current one, or the storage would stop opening: a restore keeps a set key and its hash, and it is changed in Settings
+- [x] **Decided with the user:** until step 17, a restore loads the saved state into shared settings that hold nothing, and otherwise writes the values as new changes
+- [x] Take `webdav-encryption` out of the format 3 reader; it is no longer written
+- [x] The names `.json`, `.json.gz` and `.json.gz.enc`; the app goes by the content
+- [x] Formats 1 and 2 still restore. The samples of format 3 were made again, as the format was not released: `v3.json.gz.enc`, encrypted with the credentials, and `v3.json.gz` without
+- [x] Update `scripts/read_backup.py`, with a test of it against the samples (`tests/unit/readBackupScript.test.ts`, skipped without `uv`)
+- [x] Tests: encrypted files, the security key on restore, the settings state (`tests/unit/backup.test.ts`); an encrypted backup in `tests/e2e/backup-restore.spec.ts`
+- [ ] By hand: save and share each kind of file on a phone. A browser may refuse to share an encrypted file; the page then says to download it. Also choose each kind of file on the restore page
 
 ## Step 16: history
 

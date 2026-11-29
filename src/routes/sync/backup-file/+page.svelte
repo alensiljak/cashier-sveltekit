@@ -10,18 +10,18 @@
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import * as BackupService from '#lib/services/backup';
 	import { MIN_BACKUP_PASSPHRASE_LENGTH, checkPassphrase } from '#lib/services/backup/secrets';
+	import { DeviceSettingKeys, deviceSettings } from '#lib/settings';
 	import Notifier from '#lib/utils/notifier';
 	import FileDownIcon from '@lucide/svelte/icons/file-down';
 	import FileUpIcon from '@lucide/svelte/icons/file-up';
 	import Share2Icon from '@lucide/svelte/icons/share-2';
-	import { onMount } from 'svelte';
 
 	const SECTION_LABELS: Record<BackupService.BackupSection, { title: string; hint: string }> = {
 		settings: { title: 'Shared settings', hint: 'the settings your devices share' },
 		workingSet: { title: 'Working set', hint: 'the new transactions' },
 		scx: { title: 'Scheduled transactions', hint: '' },
 		device: { title: 'This device', hint: 'device settings, sync setup, trusted devices' },
-		credentials: { title: 'Credentials', hint: 'passwords, keys and tokens, encrypted' }
+		credentials: { title: 'Credentials', hint: 'passwords, keys and tokens; needs encryption' }
 	};
 	/** What can be chosen for a backup besides the credentials, which have a switch of their own. */
 	const PLAIN_SECTIONS = ['settings', 'workingSet', 'scx', 'device'] as const;
@@ -29,7 +29,6 @@
 	const CREDENTIAL_NAMES: Record<string, string> = {
 		webdav: 'WebDAV',
 		s3: 'S3',
-		webdavEncryption: 'WebDAV encryption',
 		ice: 'TURN servers',
 		proxy: 'HTTP proxy',
 		mistral: 'Mistral',
@@ -39,38 +38,75 @@
 		enableBankingSessions: 'Enable Banking sessions',
 		securityKey: 'Security key'
 	};
-	let _filename = $state<string>();
-
 	// Backup options
 	let selected = $state<(typeof PLAIN_SECTIONS)[number][]>([...PLAIN_SECTIONS]);
-	let includeSecrets = $state(false);
-	const nothingToBackUp = $derived(selected.length === 0 && !includeSecrets);
+	let includeCredentials = $state(false);
+	const nothingToBackUp = $derived(selected.length === 0 && !includeCredentials);
+	let encryptChosen = $state(true);
+	/** A file with credentials is always encrypted. */
+	const encrypt = $derived(encryptChosen || includeCredentials);
+	let lock = $state<BackupService.FileLock>('securityKey');
 	let passphrase = $state('');
 	let passphraseAgain = $state('');
 	let showPassphrase = $state(false);
 	let busy = $state(false);
-	/** What waits for the security key: credentials are exported only once it was entered. */
-	let awaitingKey = $state<(() => void) | null>(null);
+	const openedAt = new Date();
+	const filename = $derived(BackupService.getBackupFilename(encrypt, openedAt));
+	/** What waits for the security key, and why it is asked for. */
+	let awaitingKey = $state<{ purpose: string; run: (key: string) => void } | null>(null);
 
-	/** Runs `task`, after asking for the security key when the file holds credentials. */
-	function guarded(task: (options: BackupService.BackupOptions) => Promise<void>) {
-		const options = backupOptions();
-		if (!options) return;
-		if (!options.secretsPassphrase) void task(options);
-		else awaitingKey = () => void task(options);
+	type BackupTask = (options: BackupService.BackupOptions) => Promise<void>;
+
+	/**
+	 * Runs `task` with the options chosen. The security key is asked for each time the file holds
+	 * credentials. Otherwise the saved one encrypts without asking, and it is asked for (or set)
+	 * only when there is none.
+	 */
+	async function guarded(task: BackupTask) {
+		const sections: BackupService.BackupOptions['sections'] = [...selected];
+		const credentials = includeCredentials;
+		const chosen = encrypt ? lock : undefined;
+		if (chosen === 'passphrase' && !checkChosenPassphrase()) return;
+		const own = passphrase;
+		const run = (key: string | undefined) => {
+			const encryption =
+				chosen === 'securityKey'
+					? { lock: chosen, passphrase: key! }
+					: chosen && { lock: chosen, passphrase: own };
+			void task({ sections, credentials, encryption });
+		};
+
+		let saved: string | undefined;
+		if (!credentials) {
+			if (chosen !== 'securityKey') return run(undefined);
+			saved = (await deviceSettings.get<string>(DeviceSettingKeys.securityKey)) ?? undefined;
+			if (saved) return run(saved);
+		}
+		awaitingKey = {
+			purpose: credentials ? 'export your credentials' : 'encrypt this file',
+			run
+		};
 	}
 
 	function onKeyEntered(key: string | undefined) {
-		const task = awaitingKey;
+		const waiting = awaitingKey;
 		awaitingKey = null;
-		if (key) task?.();
+		if (key) waiting?.run(key);
 	}
 
 	// Restore state
 	let fileInput = $state<HTMLInputElement>();
+	/** A chosen file that is encrypted, until it has been opened. */
+	let lockedFile = $state<{
+		name: string;
+		bytes: Uint8Array<ArrayBuffer>;
+		lock: BackupService.FileLock;
+	}>();
+	let fileKey = $state('');
 	let restoreContent = $state<string>();
 	let restoreName = $state('');
 	let restoreCompressed = $state(false);
+	let restoreEncrypted = $state(false);
 	let restoreInfo = $state<BackupService.BackupInfo>();
 	let restoreSelected = $state<BackupService.BackupSection[]>([]);
 	let restorePassphrase = $state('');
@@ -102,13 +138,10 @@
 
 	Notifier.init();
 
-	onMount(() => {
-		_filename = BackupService.getBackupFilename();
-	});
-
 	function closeRestore() {
 		restoreContent = restoreInfo = preview = undefined;
-		restorePassphrase = '';
+		lockedFile = undefined;
+		restorePassphrase = fileKey = '';
 	}
 
 	async function storesWithHistory(): Promise<DestroySection[]> {
@@ -165,27 +198,29 @@
 		return `merged: would add ${added}, change ${changed}, delete ${deleted} record(s)`;
 	}
 
-	/** Options for the backup, or undefined (with a message) when they are not usable. */
-	function backupOptions(): BackupService.BackupOptions | undefined {
-		const sections: BackupService.BackupOptions['sections'] = [...selected];
-		if (!includeSecrets) return { sections };
+	/** Whether the passphrase chosen for the file is usable; says why when it is not. */
+	function checkChosenPassphrase(): boolean {
 		if (passphrase !== passphraseAgain) {
 			Notifier.error('The two passphrases are different');
-			return undefined;
+			return false;
 		}
 		try {
 			checkPassphrase(passphrase);
 		} catch (e) {
 			Notifier.error((e as Error).message);
-			return undefined;
+			return false;
 		}
-		return { sections, secretsPassphrase: passphrase };
+		return true;
 	}
+
+	/** The name for a file made now with these options. */
+	const nameFor = (options: BackupService.BackupOptions) =>
+		BackupService.getBackupFilename(!!options.encryption, openedAt);
 
 	async function backUp(options: BackupService.BackupOptions) {
 		busy = true;
 		try {
-			await BackupService.createBackupFile(_filename as string, options);
+			await BackupService.createBackupFile(nameFor(options), options);
 		} catch (e) {
 			Notifier.error(`Backup failed: ${e instanceof Error ? e.message : e}`);
 		} finally {
@@ -200,19 +235,24 @@
 		}
 		busy = true;
 		try {
-			const output = await BackupService.createBackup(options);
-			const name = _filename as string;
-			const compressed = new File([await BackupService.compressBackup(output)], name, {
-				type: 'application/gzip'
+			const { content, bytes, encrypted } = await BackupService.encodeBackup(options);
+			const name = nameFor(options);
+			const saved = new File([bytes], name, {
+				type: encrypted ? 'application/octet-stream' : 'application/gzip'
 			});
-			// Not every browser can share a gzip file: plain JSON then.
-			const file = navigator.canShare?.({ files: [compressed] })
-				? compressed
-				: new File([output], name.replace(/\.gz$/, ''), { type: 'application/json' });
-			if (navigator.canShare?.({ files: [file] })) {
-				await navigator.share({ title: 'Cashier Backup', files: [file] });
+			if (navigator.canShare?.({ files: [saved] })) {
+				await navigator.share({ title: 'Cashier Backup', files: [saved] });
+			} else if (encrypted) {
+				// The text is not encrypted, so it is no substitute.
+				Notifier.error('This browser cannot share an encrypted file. Use Backup to download it.');
 			} else {
-				await navigator.share({ title: 'Cashier Backup', text: output });
+				// Not every browser can share a gzip file: plain JSON then.
+				const json = new File([content], name.replace(/\.gz$/, ''), { type: 'application/json' });
+				if (navigator.canShare?.({ files: [json] })) {
+					await navigator.share({ title: 'Cashier Backup', files: [json] });
+				} else {
+					await navigator.share({ title: 'Cashier Backup', text: content });
+				}
 			}
 		} catch (e) {
 			if ((e as Error).name !== 'AbortError') {
@@ -237,22 +277,49 @@
 		closeRestore();
 		restoreMessages = [];
 		try {
-			const { content, compressed } = await BackupService.decodeBackup(
-				new Uint8Array(await file.arrayBuffer())
-			);
-			const info = BackupService.inspectBackup(content);
-			restoreCompressed = compressed;
-			restoreInfo = info;
-			restoreContent = content;
-			restoreName = file.name;
-			restoreSelected = info.sections.filter((s) => s !== 'settings' || info.counts.settings > 0);
+			const bytes = new Uint8Array(await file.arrayBuffer());
+			const lock = BackupService.fileLock(bytes);
+			if (lock) lockedFile = { name: file.name, bytes, lock };
+			else await openFile(file.name, bytes);
 		} catch (error) {
-			Notifier.error(
-				`Cannot restore, existing data was kept: ${error instanceof Error ? error.message : error}`
-			);
-			return;
+			cannotRestore(error);
 		}
-		await refreshPreview();
+	}
+
+	function cannotRestore(error: unknown) {
+		Notifier.error(
+			`Cannot restore, existing data was kept: ${error instanceof Error ? error.message : error}`
+		);
+	}
+
+	/** Reads a chosen file and shows what it holds. Throws for one that cannot be restored. */
+	async function openFile(name: string, bytes: Uint8Array<ArrayBuffer>, key?: string) {
+		const { content, compressed, encrypted } = await BackupService.decodeBackup(bytes, key);
+		const info = BackupService.inspectBackup(content);
+		restoreCompressed = compressed;
+		restoreEncrypted = encrypted;
+		restoreInfo = info;
+		restoreContent = content;
+		restoreName = name;
+		restoreSelected = info.sections.filter((s) => s !== 'settings' || info.counts.settings > 0);
+		lockedFile = undefined;
+		fileKey = '';
+		void refreshPreview();
+	}
+
+	async function unlockFile() {
+		const file = lockedFile;
+		if (!file || !fileKey) return;
+		busy = true;
+		try {
+			await openFile(file.name, file.bytes, fileKey);
+		} catch (error) {
+			// With a wrong key the file stays chosen, for another try.
+			if (!(error instanceof BackupService.WrongFileKeyError)) lockedFile = undefined;
+			cannotRestore(error);
+		} finally {
+			busy = false;
+		}
 	}
 
 	async function onRestoreClick() {
@@ -327,6 +394,11 @@
 				`The credentials were not restored: ${why}. Restore the file again with the right passphrase to get them.`
 			);
 		}
+		if (result.securityKeyKept) {
+			out.push(
+				"This device's security key was kept: the file holds another one. To use that one, change the key in Settings."
+			);
+		}
 		if (result.unmatched) {
 			out.push(
 				'Some credentials of this older file were not restored, as they belong to connections this device does not have. Restore This device with them.'
@@ -389,12 +461,12 @@
 					</li>
 				{/each}
 			</ul>
-			<div class="mx-2 mt-4">
+			<div class="mx-2 mt-4 space-y-3">
 				<label class="flex cursor-pointer items-start gap-2">
 					<input
 						type="checkbox"
 						class="toggle toggle-primary mt-0.5 bg-transparent bg-none"
-						bind:checked={includeSecrets}
+						bind:checked={includeCredentials}
 					/>
 					<span>
 						{SECTION_LABELS.credentials.title}
@@ -402,8 +474,37 @@
 					</span>
 				</label>
 
-				{#if includeSecrets}
-					<div class="mt-2 space-y-2">
+				<label class="flex cursor-pointer items-start gap-2">
+					<input
+						type="checkbox"
+						class="toggle toggle-primary mt-0.5 bg-transparent bg-none"
+						checked={encrypt}
+						disabled={includeCredentials}
+						onchange={(e) => (encryptChosen = e.currentTarget.checked)}
+					/>
+					<span>
+						Encrypt the file
+						{#if includeCredentials}
+							<span class="block text-xs opacity-60">required for credentials</span>
+						{/if}
+					</span>
+				</label>
+
+				{#if encrypt}
+					<fieldset class="ml-4 space-y-1" aria-label="What locks the file">
+						<label class="flex cursor-pointer items-center gap-2">
+							<input type="radio" class="radio radio-sm" value="securityKey" bind:group={lock} />
+							<span>With my security key</span>
+						</label>
+						<label class="flex cursor-pointer items-center gap-2">
+							<input type="radio" class="radio radio-sm" value="passphrase" bind:group={lock} />
+							<span>With another passphrase</span>
+						</label>
+					</fieldset>
+				{/if}
+
+				{#if encrypt && lock === 'passphrase'}
+					<div class="ml-4 space-y-2">
 						<input
 							type={showPassphrase ? 'text' : 'password'}
 							class="input input-bordered w-full font-mono"
@@ -428,9 +529,8 @@
 							</label>
 						</div>
 						<p class="text-xs opacity-60">
-							Use a long random passphrase and keep it in your password manager. Without it the
-							credentials in the file cannot be recovered; the rest of the file can still be
-							restored.
+							Use a long random passphrase and keep it in your password manager. Without it nothing
+							in the file can be recovered.
 						</p>
 					</div>
 				{/if}
@@ -442,7 +542,7 @@
 					id="backup-filename"
 					type="text"
 					class="input input-bordered mt-1 w-full text-sm"
-					bind:value={_filename}
+					value={filename}
 					readonly
 				/>
 			</div>
@@ -478,7 +578,7 @@
 				bind:this={fileInput}
 				type="file"
 				name="files"
-				accept=".json,.gz,application/json,application/gzip"
+				accept=".json,.gz,.enc,application/json,application/gzip,application/octet-stream"
 				class="hidden"
 				onchange={(e) => {
 					const target = e.target as HTMLInputElement;
@@ -491,7 +591,39 @@
 				transactions are merged with what is there, and trusted devices are added.
 			</p>
 
-			{#if !restoreInfo}
+			{#if lockedFile}
+				<form
+					class="card border-base-300 mt-3 space-y-3 border p-3"
+					aria-label="Encrypted file"
+					onsubmit={(e) => {
+						e.preventDefault();
+						void unlockFile();
+					}}
+				>
+					<p class="font-semibold break-all">{lockedFile.name}</p>
+					<label class="block text-sm" for="file-key">
+						{lockedFile.lock === 'securityKey'
+							? 'Encrypted with a security key. Enter the one it was saved with.'
+							: 'Encrypted with a passphrase of its own. Enter it.'}
+					</label>
+					<input
+						id="file-key"
+						type="password"
+						autocomplete="off"
+						class="input input-bordered w-full font-mono"
+						bind:value={fileKey}
+					/>
+					<div class="flex justify-end gap-4">
+						<button type="button" class="btn btn-ghost" disabled={busy} onclick={closeRestore}>
+							Cancel
+						</button>
+						<button type="submit" class="btn btn-primary" disabled={busy || !fileKey}>
+							{#if busy}<span class="loading loading-spinner loading-sm"></span>{/if}
+							Open
+						</button>
+					</div>
+				</form>
+			{:else if !restoreInfo}
 				<center class="pt-4">
 					<button
 						type="button"
@@ -515,7 +647,12 @@
 							<p class="text-xs opacity-60">
 								Backup format {restoreInfo.version},
 								{restoreCompressed ? 'compressed' : 'not compressed'},
-								{restoreInfo.hasSecrets ? 'with encrypted credentials' : 'without credentials'}
+								{restoreEncrypted ? 'encrypted' : 'not encrypted'},
+								{restoreInfo.secretsNeedPassphrase
+									? 'with encrypted credentials'
+									: restoreInfo.hasSecrets
+										? 'with credentials'
+										: 'without credentials'}
 							</p>
 						</div>
 						<button
@@ -576,7 +713,7 @@
 							</li>
 						{/each}
 					</ul>
-					{#if restoreSelected.includes('credentials')}
+					{#if restoreSelected.includes('credentials') && restoreInfo.secretsNeedPassphrase}
 						<div class="mt-3">
 							<label class="label" for="restore-passphrase">
 								<span class="label-text">Passphrase for the credentials in this file</span>
@@ -657,5 +794,6 @@
 {/if}
 
 {#if awaitingKey}
-	<SecurityKeyDialog purpose="export your credentials" onclose={onKeyEntered} />
+	<SecurityKeyDialog purpose={awaitingKey.purpose} onclose={onKeyEntered} />
+
 {/if}

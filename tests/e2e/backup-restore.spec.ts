@@ -5,6 +5,9 @@
     the file input, and checks the restored data shows up in the app and in the
     next backup. Also checks that an invalid file is rejected without touching
     the existing data.
+
+    Files are encrypted unless that is switched off, which most tests do, to read
+    and change what was downloaded.
 */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -14,7 +17,8 @@ import { expect, test } from './fixtures';
 
 interface BackupFile {
 	version: number;
-	settings: { key: string; value: string }[];
+	/** The shared settings' Yjs state, base64. */
+	settings: string;
 	/** The scheduled transactions' Yjs state, base64. */
 	scx: string;
 }
@@ -36,15 +40,24 @@ const rent = {
 	}
 };
 
-/** Clicks Backup on /backup and returns the parsed downloaded file. */
-async function downloadBackup(page: Page): Promise<BackupFile> {
-	await page.goto('/sync/backup-file');
-	const [download] = await Promise.all([
+/** Clicks Backup and returns the downloaded file. */
+async function download(page: Page) {
+	const [file] = await Promise.all([
 		page.waitForEvent('download'),
 		page.getByRole('button', { name: 'Backup', exact: true }).click()
 	]);
-	expect(download.suggestedFilename()).toMatch(/^cashier-backup_\d{4}-\d\d-\d\d_\d{6}\.json\.gz$/);
-	return JSON.parse(gunzipSync(readFileSync((await download.path())!)).toString('utf8'));
+	return { name: file.suggestedFilename(), bytes: readFileSync((await file.path())!) };
+}
+
+const parse = (bytes: Buffer): BackupFile => JSON.parse(gunzipSync(bytes).toString('utf8'));
+
+/** Downloads an unencrypted backup on /backup and returns the parsed file. */
+async function downloadBackup(page: Page): Promise<BackupFile> {
+	await page.goto('/sync/backup-file');
+	await page.getByLabel('Encrypt the file').uncheck();
+	const { name, bytes } = await download(page);
+	expect(name).toMatch(/^cashier-backup_\d{4}-\d\d-\d\d_\d{6}\.json\.gz$/);
+	return parse(bytes);
 }
 
 /** Selects a file on /backup. */
@@ -72,22 +85,30 @@ async function restore(page: Page, content: string) {
 /** What the page reports after the list of `withScxList(…, [rent])` was added. */
 const RENT_ADDED = 'Scheduled transactions: 1 added, 0 changed, 0 deleted.';
 
-/** A copy of `backup` as an older file, which holds the scheduled transactions as a list. */
-const withScxList = (backup: BackupFile, list: unknown[]) =>
-	JSON.stringify({ ...backup, version: 2, scx: list });
-
-function payees(backup: BackupFile) {
+/** The records of one of the Yjs states in a backup. */
+function records<T>(state: string, map: string): T[] {
 	const doc = new Y.Doc();
-	Y.applyUpdate(doc, Buffer.from(backup.scx, 'base64'));
-	const records = [...doc.getMap<{ transaction?: { payee?: string } }>('scx').values()];
-	return records.map((s) => s.transaction?.payee);
+	Y.applyUpdate(doc, Buffer.from(state, 'base64'));
+	return [...doc.getMap<T>(map).values()];
 }
+
+const settingsOf = (backup: BackupFile) =>
+	records<{ key: string; value: string }>(backup.settings, 'settings').sort((a, b) =>
+		a.key.localeCompare(b.key)
+	);
+
+/** A copy of `backup` as an older file, which holds lists in place of saved states. */
+const withScxList = (backup: BackupFile, list: unknown[]) =>
+	JSON.stringify({ ...backup, version: 2, settings: settingsOf(backup), scx: list });
+
+const payees = (backup: BackupFile) =>
+	records<{ transaction?: { payee?: string } }>(backup.scx, 'scx').map((s) => s.transaction?.payee);
 
 test('a downloaded backup contains the demo settings', async ({ demoPage: page }) => {
 	const backup = await downloadBackup(page);
 
-	expect(backup.settings.length).toBeGreaterThan(0);
-	expect(backup.settings.every((s) => typeof s.key === 'string')).toBe(true);
+	expect(settingsOf(backup).length).toBeGreaterThan(0);
+	expect(settingsOf(backup).every((s) => typeof s.key === 'string')).toBe(true);
 	expect(payees(backup).length).toBeGreaterThan(0);
 });
 
@@ -106,7 +127,7 @@ test('restoring a backup brings its data back, and the next backup contains it',
 	// A list only adds: what was there is still there.
 	const after = await downloadBackup(page);
 	expect(payees(after).sort()).toEqual([...payees(original), 'E2E Rent'].sort());
-	expect(after.settings).toEqual(original.settings);
+	expect(settingsOf(after)).toEqual(settingsOf(original));
 });
 
 test('destroying a store on the restore page, then restoring, returns to the backup', async ({
@@ -161,19 +182,15 @@ test('a new device can restore a backup from onboarding', async ({ page }) => {
 test('shared settings can be left out of a backup and of a restore', async ({ demoPage: page }) => {
 	const original = await downloadBackup(page);
 
-	const changed = original.settings.filter((s) => s.key !== original.settings[0].key);
-	await chooseFile(page, JSON.stringify({ ...original, settings: changed }));
+	const changed = settingsOf(original).slice(1);
+	await chooseFile(page, JSON.stringify({ ...original, version: 2, settings: changed, scx: [] }));
 	await selection(page).getByLabel('Shared settings').uncheck();
 	await restoreButton(page).click();
 	await expect(page.getByText('Restored from backup.json.')).toBeVisible();
-	expect((await downloadBackup(page)).settings).toEqual(original.settings);
+	expect(settingsOf(await downloadBackup(page))).toEqual(settingsOf(original));
 
 	await page.getByLabel('Shared settings').uncheck();
-	const [download] = await Promise.all([
-		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Backup', exact: true }).click()
-	]);
-	const without = JSON.parse(gunzipSync(readFileSync((await download.path())!)).toString('utf8'));
+	const without = parse((await download(page)).bytes);
 	expect(without.settings).toBeUndefined();
 	expect(without.scx).toBeDefined();
 });
@@ -191,5 +208,34 @@ test('an invalid backup is rejected and existing data is kept', async ({ demoPag
 
 	const after = await downloadBackup(page);
 	expect(payees(after).sort()).toEqual([...payees(original), 'E2E Rent'].sort());
-	expect(after.settings).toEqual(original.settings);
+	expect(settingsOf(after)).toEqual(settingsOf(original));
+});
+
+test('an encrypted backup is opened with its passphrase, then restored', async ({
+	demoPage: page
+}) => {
+	const passphrase = 'e2e backup passphrase';
+	await page.goto('/sync/backup-file');
+	await page.getByLabel('With another passphrase').check();
+	await page.getByPlaceholder(/Passphrase for this file/).fill(passphrase);
+	await page.getByPlaceholder('Passphrase again').fill(passphrase);
+	const { name, bytes } = await download(page);
+	expect(name).toMatch(/\.json\.gz\.enc$/);
+
+	// The name does not matter: the app goes by the content.
+	await page.locator('#backupFile').setInputFiles({
+		name: 'renamed.bin',
+		mimeType: 'application/octet-stream',
+		buffer: bytes
+	});
+	const locked = page.getByRole('form', { name: 'Encrypted file' });
+	await locked.getByLabel(/Encrypted with a passphrase/).fill('not the passphrase');
+	await locked.getByRole('button', { name: 'Open' }).click();
+	await expect(page.getByText(/Wrong passphrase/)).toBeVisible();
+
+	await locked.getByLabel(/Encrypted with a passphrase/).fill(passphrase);
+	await locked.getByRole('button', { name: 'Open' }).click();
+	await expect(selection(page).getByText('compressed, encrypted')).toBeVisible();
+	await restoreButton(page).click();
+	await expect(page.getByText('Restored from renamed.bin.')).toBeVisible();
 });

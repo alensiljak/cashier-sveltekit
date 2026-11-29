@@ -9,7 +9,7 @@ formatters, sync/merge, importers, CRDT stores) guards **wrong money or lost
 data** — that is what tests protect. No visual regression: DaisyUI/Tailwind
 churn makes screenshot baselines high-maintenance for low signal.
 
-```
+```txt
 Unit/Service (Vitest)  →  Component (targeted)  →  E2E (Playwright, smoke only)
 ```
 

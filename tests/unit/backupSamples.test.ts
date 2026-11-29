@@ -4,8 +4,9 @@
 
     Never regenerate or edit a sample: it stands for files people already have. v1.json
     was written by the last release of format 1 (the code before commit 23bfd8b2), v2.json
-    by format 2, and v3.json.gz by format 3 when it was completed. Format 3 is not released yet,
-    so its sample changes with the format (see doc/projects/2026-11-28_backup-consolidation.md).
+    by format 2, and the two v3 files by format 3 when it was completed: one encrypted, with the
+    credentials, and one not. Format 3 is not released yet, so its samples change with the format
+    (see doc/projects/2026-11-28_backup-consolidation.md).
 */
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,7 +24,7 @@ import { setScxStore } from '#lib/storage/scxStoreRegistry';
 import { CrdtSettingsStore } from '#lib/storage/crdtSettingsStore';
 import { setSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { setXactStore } from '#lib/storage/xactStoreRegistry';
-import { decodeBackup, inspectBackup, restoreBackup } from '#lib/services/backup';
+import { decodeBackup, fileLock, inspectBackup, restoreBackup } from '#lib/services/backup';
 
 const sample = (name: string) => readFileSync(`tests/data/backup/${name}.json`, 'utf8');
 
@@ -74,6 +75,7 @@ describe('version 1 sample', () => {
 			version: 1,
 			sections: ['settings', 'scx', 'device'],
 			hasSecrets: false,
+			secretsNeedPassphrase: false,
 			credentials: [],
 			scxIsList: true,
 			counts: { settings: 2, peers: 0 }
@@ -142,6 +144,7 @@ describe('version 2 sample', () => {
 			version: 2,
 			sections: ['settings', 'workingSet', 'scx', 'device', 'credentials'],
 			hasSecrets: true,
+			secretsNeedPassphrase: true,
 			credentials: [],
 			scxIsList: true,
 			counts: { settings: 2, peers: 1 }
@@ -177,39 +180,51 @@ describe('version 2 sample', () => {
 	});
 });
 
-describe('version 3 sample', () => {
+describe('version 3 samples', () => {
 	const CREDENTIALS = [
 		'webdav',
 		's3',
-		'webdavEncryption',
 		'ice',
 		'proxy',
 		'mistral',
 		'aware',
 		'scalable',
 		'enableBanking',
-		'enableBankingSessions'
+		'enableBankingSessions',
+		'securityKey'
 	];
-	const read = () => decodeBackup(new Uint8Array(readFileSync('tests/data/backup/v3.json.gz')));
+	const bytes = (name: string) => new Uint8Array(readFileSync(`tests/data/backup/${name}`));
+	/** The encrypted one, locked with the security key it holds. */
+	const encrypted = () => decodeBackup(bytes('v3.json.gz.enc'), PASSPHRASE);
+	const plain = () => decodeBackup(bytes('v3.json.gz'));
+	const description = {
+		version: 3,
+		sections: ['settings', 'workingSet', 'scx', 'device'],
+		hasSecrets: false,
+		secretsNeedPassphrase: false,
+		credentials: [],
+		scxIsList: false,
+		counts: { settings: 2, peers: 1 }
+	};
 
-	it('is compressed and described', async () => {
-		const { content, compressed } = await read();
-
-		expect(compressed).toBe(true);
-		expect(inspectBackup(content)).toEqual({
-			version: 3,
-			sections: ['settings', 'workingSet', 'scx', 'device', 'credentials'],
+	it('are compressed and described', async () => {
+		expect(fileLock(bytes('v3.json.gz.enc'))).toBe('securityKey');
+		expect(await encrypted()).toMatchObject({ compressed: true, encrypted: true });
+		expect(await plain()).toMatchObject({ compressed: true, encrypted: false });
+		expect(inspectBackup((await plain()).content)).toEqual(description);
+		expect(inspectBackup((await encrypted()).content)).toEqual({
+			...description,
+			sections: [...description.sections, 'credentials'],
 			hasSecrets: true,
-			credentials: CREDENTIALS,
-			scxIsList: false,
-			counts: { settings: 2, peers: 1 }
+			credentials: CREDENTIALS
 		});
 	});
 
 	it('restores with the credentials', async () => {
-		const result = await restoreBackup((await read()).content, { secretsPassphrase: PASSPHRASE });
+		const result = await restoreBackup((await encrypted()).content);
 
 		expect(result.secrets).toBe('restored');
+		expect(result.securityKeyKept).toBeUndefined();
 		expect(result.missing).toEqual([]);
 		expect(result.stores).toEqual({
 			scx: { added: 2, changed: 0, deleted: 0 },
@@ -230,20 +245,24 @@ describe('version 3 sample', () => {
 			'sync.stale-days': 14,
 			'importer.scalable.tokens': { accessToken: 'sample-token' },
 			'importer.enablebanking.credentials': { privateKeyPem: 'sample-pem' },
-			'importer.enablebanking.sessions': [{ sessionId: 'sample-session' }]
+			'importer.enablebanking.sessions': [{ sessionId: 'sample-session' }],
+			securityKey: PASSPHRASE
 		});
 		expect(await payees()).toEqual(['Sample Rent', 'Sample Gym']);
 		expect(await db.peers.count()).toBe(1);
 	});
 
 	it('restores without the credentials', async () => {
-		const result = await restoreBackup((await read()).content);
+		const result = await restoreBackup((await plain()).content);
 
-		expect(result.secrets).toBe('skipped');
+		expect(result.secrets).toBe('none');
 		expect(result.missing).toHaveLength(3);
+		expect(await storedShared()).toEqual(shared);
 		const device = await stored(db.deviceSettings);
 		expect(device.proxy).toEqual({ url: 'https://proxy.example.com/api/proxy', key: '' });
 		expect(device).not.toHaveProperty(['speech.mistral.api-key']);
 		expect(device).not.toHaveProperty(['importer.scalable.tokens']);
+		expect(device).not.toHaveProperty(['securityKey']);
+		expect(device).toHaveProperty(['securityKeyHash']);
 	});
 });

@@ -31,7 +31,7 @@ These apply only to this device and aren't included in exports or in the setting
 
 ## Security Key
 
-One key, the same on all your devices, for sensitive operations and for [encryption in remote storage](/help/storage-encryption), later also for saved files. Cashier asks for it before it saves credentials to a file and before the address of an S3 or WebDAV connection is changed. Changing it converts your encrypted storage. **Set key** asks for it twice, at least 12 characters; **Change** asks for the current key first, then the new one. It belongs in a password manager: it is never shown again, and a forgotten key cannot be recovered.
+One key, the same on all your devices, for sensitive operations and for encryption, in [remote storage](/help/storage-encryption) and of [Backup](/help/backup) files. Cashier asks for it before it saves credentials to a file and before the address of an S3 or WebDAV connection is changed. Changing it converts your encrypted storage. Files saved earlier stay locked with the key they were saved with. **Set key** asks for it twice, at least 12 characters; **Change** asks for the current key first, then the new one. It belongs in a password manager: it is never shown again, and a forgotten key cannot be recovered.
 
 **Forgotten it?** Erase this device: it deletes the security key and this device's connections (WebDAV, S3, the proxy, and the other settings specific to it), so it can be set up again from sync or a backup. It does not touch the shared settings or the transaction stores, on this device or any other.
 
@@ -57,7 +57,7 @@ What you can get back:
 
 A mistake that was already synced comes back with the next sync, because it is part of the shared history.
 
-**Shared settings:** the choice of the book file is one of them, so the ledger is not loaded until you choose it again, or restore or download the settings. Download them again from S3 or WebDAV, merge them from another device with Peer Sync, or restore them from a [Backup](/help/backup). If you restore a backup before you sync again, the next sync asks which values to keep where they differ (see [Sync](/help/sync)).
+**Shared settings:** the choice of the book file is one of them, so the ledger is not loaded until you choose it again, or restore or download the settings. Download them again from S3 or WebDAV, merge them from another device with Peer Sync, or restore them from a [Backup](/help/backup). A backup restored after the destroy brings the settings back with their history, so a later sync adds what changed since. A file of backup format 1 or 2 has no such history: if you restore one before you sync again, the next sync asks which values to keep where they differ (see [Sync](/help/sync)).
 
 **Scheduled transactions in older backup files:** these files (backup format 1 or 2, shown when you choose the file) hold them as a list, without their history. After restoring such a list, a sync can bring back deleted entries, or let old versions replace newer edits, also on other devices. If sync has your current data, don't restore them from such a file; sync instead. Newer backup files keep the history and do not have this problem.
 

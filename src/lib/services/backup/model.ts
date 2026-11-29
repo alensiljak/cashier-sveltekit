@@ -26,7 +26,7 @@ export function sectionsOf(data: BackupData): BackupSection[] {
 		workingSet: data.workingSet,
 		scx: data.scx,
 		device: data.device ?? data.peers,
-		credentials: data.openSecrets
+		credentials: data.fileCredentials ?? data.openSecrets
 	};
 	return ALL_SECTIONS.filter((s) => held[s] !== undefined);
 }
@@ -75,18 +75,23 @@ export interface WithheldField {
 export interface BackupData {
 	/** The format version of the file. */
 	version: number;
+	/** The shared settings the file holds. */
 	settings?: StoredSetting[];
+	/** Their Yjs state, with its history. Files of formats 1 and 2 hold only the list above. */
+	settingsState?: Uint8Array;
 	scx?: ScxData;
 	/** The working set's Yjs state. */
 	workingSet?: Uint8Array;
 	device?: DeviceData;
 	peers?: PeersData;
 	withheld: WithheldField[];
+	/** The credentials, from format 3 on, where the file as a whole is what gets encrypted. */
+	fileCredentials?: Credential[];
 	/**
-	 * Present when the file has encrypted credentials.
+	 * Present when a format 2 file has credentials, which it encrypts by themselves.
 	 * Throws `WrongPassphraseError` when the passphrase does not match.
 	 */
 	openSecrets?: (passphrase: string) => Promise<Credential[]>;
-	/** Which credentials the block holds, when the file says so (labels, see rules.ts). */
+	/** Which credentials the file holds, when it says so (labels, see rules.ts). */
 	credentials?: string[];
 }
