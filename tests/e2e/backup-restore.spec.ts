@@ -52,9 +52,14 @@ async function download(page: Page) {
 
 const parse = (bytes: Buffer): BackupFile => JSON.parse(gunzipSync(bytes).toString('utf8'));
 
+/** Goes to a page unless the app is already on it; every full load re-initializes the WASM ledger. */
+async function open(page: Page, url: string) {
+	if (!page.url().endsWith(url)) await page.goto(url);
+}
+
 /** Downloads an unencrypted backup on /backup and returns the parsed file. */
 async function downloadBackup(page: Page): Promise<BackupFile> {
-	await page.goto('/sync/backup-file');
+	await open(page, '/sync/backup-file');
 	await page.getByLabel('Encrypt the file').uncheck();
 	const { name, bytes } = await download(page);
 	expect(name).toMatch(/^cashier-backup_\d{4}-\d\d-\d\d_\d{6}\.json\.gz$/);
@@ -63,7 +68,7 @@ async function downloadBackup(page: Page): Promise<BackupFile> {
 
 /** Selects a file on /backup. */
 async function chooseFile(page: Page, content: string) {
-	await page.goto('/sync/backup-file');
+	await open(page, '/sync/backup-file');
 	await page.locator('#backupFile').setInputFiles({
 		name: 'backup.json',
 		mimeType: 'application/json',
@@ -72,6 +77,10 @@ async function chooseFile(page: Page, content: string) {
 }
 
 const selection = (page: Page) => page.getByRole('group', { name: 'Restore selection' });
+
+/** The Create Backup section, whose checkboxes share names with the restore selection's. */
+const backupSection = (page: Page) =>
+	page.locator('section', { hasText: 'Choose what to back up' });
 
 /** The Restore button of the chosen file. */
 const restoreButton = (page: Page) =>
@@ -132,13 +141,14 @@ test('restoring a backup brings its data back, and the next backup contains it',
 	await restore(page, withScxList(original, [rent]));
 	await expect(page.getByText(RENT_ADDED)).toBeVisible();
 
-	await page.goto('/scheduled-xacts');
-	await expect(page.getByText('E2E Rent').first()).toBeVisible();
-
-	// A list only adds: what was there is still there.
+	// A list only adds: what was there is still there. Still on /backup, so the
+	// next backup needs no new page load.
 	const after = await downloadBackup(page);
 	expect(payees(after).sort()).toEqual([...payees(original), 'E2E Rent'].sort());
 	expect(settingsOf(after)).toEqual(settingsOf(original));
+
+	await page.goto('/scheduled-xacts');
+	await expect(page.getByText('E2E Rent').first()).toBeVisible();
 });
 
 test('destroying a store on the restore page, then restoring, returns to the backup', async ({
@@ -207,7 +217,8 @@ test('shared settings can be left out of a backup and of a restore', async ({ de
 	await expect(page.getByText('Restored from backup.json.')).toBeVisible();
 	expect(settingsOf(await downloadBackup(page))).toEqual(settingsOf(original));
 
-	await page.getByLabel('Shared settings').uncheck();
+	// The restore selection may still be open and has a checkbox of the same name.
+	await backupSection(page).getByLabel('Shared settings').uncheck();
 	const without = parse((await download(page)).bytes);
 	expect(without.settings).toBeUndefined();
 	expect(without.scx).toBeDefined();
