@@ -958,7 +958,12 @@
 
 	<!-- ── Destroy stores ──────────────────────────────────── -->
 	<div class="border-error rounded-box border-2">
-		<CashierCardTemplate heading="Destroy Stores" Icon={TriangleAlert} bodyClass="space-y-3 px-3">
+		<CashierCardTemplate
+			heading="Destroy Stores"
+			Icon={TriangleAlert}
+			headerClass="bg-error text-error-content"
+			bodyClass="space-y-3 px-3"
+		>
 			{#snippet description()}
 				Deletes a store's records and history <strong>on this device only</strong>, to start over
 				from sync or a backup.
