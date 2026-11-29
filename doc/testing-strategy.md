@@ -14,8 +14,9 @@ Unit/Service (Vitest)  →  Component (targeted)  →  E2E (Playwright, smoke on
 ```
 
 **Direction:** new flow coverage goes to Vitest unit/component tests; E2E
-shrinks to a smoke set (app shell, critical journeys, browser-only behavior)
-run locally and pre-release, not per commit — implementation plan in
+shrinks to a smoke set (app shell, critical journeys, browser-only behavior).
+For now everything is run manually (`npm run verify`); CI stays unchanged until
+the suite is fast and stable — implementation plan in
 [projects/2026-11-29_faster-testing.md](projects/2026-11-29_faster-testing.md).
 Alternatives considered and rejected: Playwright Component Testing (still a
 real browser per worker), Vitest browser mode (slower than jsdom, marginal
@@ -45,6 +46,14 @@ plugins don't apply to tests). `tests/setup.ts` stubs what jsdom lacks:
 - `.wasm` fetches — served from disk, so rustledger tests run the real WASM
 - `indexedDB` — `fake-indexeddb/auto`
 
+**WASM upgrades:** the tests in this layer run the real `@rustledger/wasm`
+binary, so bumping the dependency runs `rustledger.test.ts` and the
+`*.integration.test.ts` suites (bql, quickQuery, pricesQuery) against the new
+engine on every PR (CI runs `test:unit`) — that is the regression net for
+engine upgrades. If a bump intentionally changes parser/BQL output, update the
+golden fixtures in `tests/data/` in the same PR; the pre-release E2E smoke
+additionally exercises the new binary in a real browser.
+
 **Lucide icons:** always deep-import (`@lucide/svelte/icons/circle-alert`),
 never the barrel — it evaluates ~1700 components (30s+ per import under
 Vitest; [lucide#2806](https://github.com/lucide-icons/lucide/issues/2806)).
@@ -71,6 +80,11 @@ set by the config). `tests/e2e/fixtures.ts`:
 - `demoPage` — demo book loaded via onboarding, fresh OPFS/IndexedDB per test
 - `errors` (auto) — fails on any uncaught page/console error
 
+Known flaky: the `demoPage` onboarding wait — 2 failures in a back-to-back run
+on 2026-11-29 (`sync-hub.spec.ts:15`, `user-flows.spec.ts:38`). Deflaking is
+step 2 of the [faster-testing plan](projects/2026-11-29_faster-testing.md). A
+flaky test gets fixed or moved down a layer, not retried away.
+
 Specs: `critical-journeys`, `user-flows`, `transaction-entry`, `reconcile`,
 `backup-restore`, `sync-hub`, `price-download`, `currency-converter`.
 Not yet covered: OPFS import/sync round-trip; WebDAV/S3 against a real server.
@@ -92,9 +106,13 @@ Run: `npm run test:e2e`.
 - `.github/workflows/ci-deploy.yml`: PRs to `main` run lint, check, unit tests
   (no E2E); `workflow_dispatch` deploys to Cloudflare after they pass.
 
+For now all suites are run manually via `npm run verify` until the results are
+satisfactory; the CI configuration above is unchanged. Revisit CI (e.g. a smoke
+E2E job) only once the suite is fast and stable — see the faster-testing plan.
+
 ## Out of scope
 
 - Visual regression testing
 - Broad component coverage — targeted only
 - Exhaustive per-route E2E — the route sweep checks render + no errors only
-- E2E in CI — run locally via `verify` (smoke E2E in CI is planned; see project doc)
+- E2E in CI — everything is run manually via `verify` for now; CI unchanged
