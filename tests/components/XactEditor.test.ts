@@ -1,0 +1,150 @@
+/*
+    XactEditor component tests — the transaction form's interactive state.
+
+    XactEditor has no data props: it reads/writes the shared `xact` store
+    (#lib/data/mainStore) and drives navigation for the account/payee pickers.
+    Template: PostingEditor.test.ts. The ledger worker is mocked at the client
+    boundary (tests/helpers/renderRoute.ts); the WASM validator is stubbed so
+    the debounced live-validation stays out of these tests.
+*/
+import { cleanup, fireEvent, render } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
+
+vi.mock('$app/navigation', async () => (await import('../helpers/renderRoute')).navigationModule());
+vi.mock('#lib/services/ledgerWorkerClient', async () =>
+	(await import('../helpers/renderRoute')).ledgerWorkerModule()
+);
+vi.mock('#lib/services/appService', () => ({
+	default: { getDefaultCurrency: vi.fn(async () => 'EUR') }
+}));
+vi.mock('#lib/services/rustledger', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('#lib/services/rustledger')>();
+	return {
+		...actual,
+		ensureInitialized: vi.fn(async () => {}),
+		validateSource: vi.fn(() => ({ errors: [] })),
+		createParsedLedger: vi.fn(() => null)
+	};
+});
+vi.mock('#lib/services/accountsService', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('#lib/services/accountsService')>();
+	return {
+		...actual,
+		loadAccount: vi.fn(async (name: string) => {
+			const account = new Account(name);
+			account.balances = { EUR: 100 };
+			return account;
+		})
+	};
+});
+vi.mock('#lib/utils/notifier', () => ({
+	default: { init: vi.fn(), success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
+}));
+
+import XactEditor from '#lib/components/XactEditor.svelte';
+import { selectionMetadata, xact } from '#lib/data/mainStore';
+import { SelectionModeMetadata } from '#lib/settings';
+import { Account } from '#lib/data/model';
+import { makeXact } from '../helpers/factories';
+import { navigationMock, resetAppMocks } from '../helpers/renderRoute';
+
+const twoPostings = () =>
+	makeXact({
+		postings: [
+			{ account: 'Expenses:Groceries', amount: 45.5, currency: 'EUR' },
+			{ account: 'Assets:Bank:Checking', currency: 'EUR' }
+		]
+	});
+
+beforeEach(() => {
+	resetAppMocks();
+	selectionMetadata.set(undefined);
+	xact.set(twoPostings());
+});
+
+afterEach(() => {
+	cleanup();
+});
+
+describe('XactEditor', () => {
+	it('renders payee, note and postings from the store', () => {
+		xact.update((tx) => {
+			tx.payee = 'Supermarket';
+			tx.note = 'Groceries';
+			return tx;
+		});
+		const { getByTitle, getAllByTitle } = render(XactEditor);
+
+		expect((getByTitle('Payee') as HTMLInputElement).value).toBe('Supermarket');
+		expect((getByTitle('Note') as HTMLInputElement).value).toBe('Groceries');
+		const accounts = getAllByTitle('Account', { exact: true }) as HTMLInputElement[];
+		expect(accounts.map((a) => a.value)).toEqual(['Expenses:Groceries', 'Assets:Bank:Checking']);
+		const amounts = getAllByTitle('Amount', { exact: true }) as HTMLInputElement[];
+		expect(amounts[0].value).toBe('45.5');
+	});
+
+	it('writes the note back to the store as the user types', async () => {
+		const { getByTitle } = render(XactEditor);
+
+		await fireEvent.input(getByTitle('Note'), { target: { value: 'Weekly shop' } });
+
+		expect(get(xact).note).toBe('Weekly shop');
+	});
+
+	it('clicking a posting account field opens the account picker with selection metadata', async () => {
+		const { getAllByTitle } = render(XactEditor);
+
+		await fireEvent.click(getAllByTitle('Account', { exact: true })[0]);
+
+		const meta = get(selectionMetadata);
+		expect(meta?.selectionType).toBe('account');
+		expect(meta?.postingIndex).toBe(0);
+		expect(navigationMock.goto).toHaveBeenCalledWith('/accounts');
+	});
+
+	it('applies a pending account selection to the posting on mount (picker round-trip)', async () => {
+		const meta = new SelectionModeMetadata();
+		meta.selectionType = 'account';
+		meta.postingIndex = 1;
+		meta.selectedId = 'Assets:Bank:Checking';
+		selectionMetadata.set(meta);
+
+		render(XactEditor);
+		// onMount is async (loadAccount); let it settle.
+		await vi.waitFor(() => {
+			expect(get(xact).postings[1].account).toBe('Assets:Bank:Checking');
+		});
+
+		expect(get(xact).postings[1].currency).toBe('EUR');
+		// the selection mode is reset after applying
+		await vi.waitFor(() => {
+			expect(get(selectionMetadata)).toBeUndefined();
+		});
+	});
+
+	it('adds an empty posting via the add-posting button', async () => {
+		const { getByTitle } = render(XactEditor);
+
+		await fireEvent.click(getByTitle('Add posting'));
+
+		expect(get(xact).postings).toHaveLength(3);
+		expect(get(xact).postings[2].account).toBeFalsy();
+	});
+
+	it('flags the transaction as incomplete while a posting has no account', async () => {
+		xact.set(
+			makeXact({
+				postings: [
+					{ account: '', currency: 'EUR' },
+					{ account: 'Assets:Cash', amount: 5, currency: 'EUR' }
+				]
+			})
+		);
+		render(XactEditor);
+
+		await vi.waitFor(() => {
+			expect(get(xact).flag).toBe('!');
+		});
+	});
+});

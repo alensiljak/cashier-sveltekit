@@ -32,7 +32,6 @@ export class FakeOpfsFileHandle {
 	}
 
 	async createWritable() {
-		const handle = this;
 		const chunks: Uint8Array[] = [];
 		return {
 			write: async (chunk: unknown) => {
@@ -40,7 +39,14 @@ export class FakeOpfsFileHandle {
 				// see different ArrayBuffer/Blob constructors, so `instanceof` is not enough.
 				if (typeof chunk === 'string') chunks.push(new TextEncoder().encode(chunk));
 				else if (ArrayBuffer.isView(chunk))
-					chunks.push(new Uint8Array(chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer));
+					chunks.push(
+						new Uint8Array(
+							chunk.buffer.slice(
+								chunk.byteOffset,
+								chunk.byteOffset + chunk.byteLength
+							) as ArrayBuffer
+						)
+					);
 				else if (chunk && typeof (chunk as Blob).arrayBuffer === 'function')
 					chunks.push(new Uint8Array(await (chunk as Blob).arrayBuffer()));
 				else if (Object.prototype.toString.call(chunk) === '[object ArrayBuffer]')
@@ -55,8 +61,8 @@ export class FakeOpfsFileHandle {
 					merged.set(c, offset);
 					offset += c.length;
 				}
-				handle.data = merged;
-				handle.lastModified = Date.now();
+				this.data = merged;
+				this.lastModified = Date.now();
 			}
 		};
 	}
@@ -92,7 +98,8 @@ export class FakeOpfsDirectoryHandle {
 			this.children.set(name, created);
 			return created;
 		}
-		if (existing.kind !== 'file') throw new TypeError(`${name} is a directory, not a file`) as never;
+		if (existing.kind !== 'file')
+			throw new TypeError(`${name} is a directory, not a file`) as never;
 		return existing as FakeOpfsFileHandle;
 	}
 

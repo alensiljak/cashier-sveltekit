@@ -1,7 +1,9 @@
 # Agentic Operations
 
+## Goal
+
 Integrate an agent so that it can run Cashier on user's behalf.
-Expose functionality. Research what standards are there for this.
+Expose functionality via WebMCP.
 
 Examples:
 
@@ -9,6 +11,10 @@ Examples:
 - show scheduled transactions
 - open calendar
 - open reports
+
+## Issues
+
+WebMCP currently only in testing in desktop Chrome.
 
 ## Features
 

@@ -65,16 +65,31 @@ v8 report over `src/lib/**`).
 ### 2. Component — `tests/components/*.test.ts` (`@testing-library/svelte`)
 
 Targeted only: components with real interactive state/logic — currently
-`PostingEditor`, `SearchableSelect`; candidates: `XactEditor`, `ScheduleEditor`,
-`DragReorderList`. Skip pure-display components; the E2E route sweep covers
-them.
+`PostingEditor`, `SearchableSelect`, `XactEditor`, `ScheduleEditor`,
+`DragReorderList` — plus page-flow tests that render route `+page.svelte`
+components directly (`transaction-entry`, `xact-actions`, `scheduledFlows`,
+`currency-converter`): fill the form, click through the pickers, save, assert
+on DOM and store state. Skip pure-display components; the E2E route sweep
+covers them.
 
 Pattern (`PostingEditor.test.ts`): seed `mainStore` stores in `beforeEach`,
 `vi.mock('$app/navigation')` for `goto`, assert on DOM and store state.
+Shared harness `tests/helpers/renderRoute.ts`: factories for mocking
+`$app/state` (`page.url`/`params` via `setRoute`), `$app/navigation`,
+`$app/paths`, the `LedgerWorkerClient` boundary mock (`ledgerWorkerModule`),
+`ledgerReload`, and `stubBrowserGaps()` for the jsdom gaps (dialog
+`showModal`, `setPointerCapture`, `IntersectionObserver`, canvas 2D, clipboard).
+Demo-seeded flow tests use `tests/helpers/seedDemo.ts` (real
+`demoDataService.activateDemoData()` over the fake OPFS/IndexedDB) and
+`tests/helpers/demoLedger.ts` (demo book as a `queryMultiFile` files map,
+working set folded in like the worker's load).
 Ledger access is mocked at the `LedgerWorkerClient` boundary (the no-op `Worker`
 stub in `tests/setup.ts` stays); real-WASM coverage lives in the unit/integration
 layer above — in-thread WASM in component tests would reintroduce the cold
-transform cost the 30s `testTimeout` exists for.
+transform cost the 30s `testTimeout` exists for. The one exception is
+`tests/unit/ledgerWorkerConvert.integration.test.ts`, which drives the real
+`ledger.worker.ts` in-thread via `self.onmessage` to pin the convert-currency
+guard.
 
 ### 3. E2E — `tests/e2e/*.spec.ts` (Playwright)
 
@@ -93,7 +108,11 @@ since demo activation reloads the WASM ledger before navigating.
 
 Specs: `critical-journeys`, `user-flows`, `transaction-entry`, `reconcile`,
 `backup-restore`, `sync-hub`, `price-download`, `currency-converter`.
-Not yet covered: OPFS import/sync round-trip; WebDAV/S3 against a real server.
+`user-flows`, `reconcile` and `currency-converter` already have Vitest
+counterparts (component/integration, see above) and are slated for removal in
+step 6 of the faster-testing plan; `transaction-entry` stays as the one
+e2e happy path. Not yet covered: OPFS import/sync round-trip; WebDAV/S3
+against a real server.
 
 Run: `npm run test:e2e`.
 
