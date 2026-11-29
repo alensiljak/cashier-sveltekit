@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import SaveIcon from '@lucide/svelte/icons/save';
+	import FolderOpenIcon from '@lucide/svelte/icons/folder-open';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import HistorySettings from '#lib/components/HistorySettings.svelte';
@@ -8,12 +10,17 @@
 	import {
 		listSnapshots,
 		onSnapshotSaved,
+		parseSnapshotName,
 		saveSnapshotNow,
 		setKeep,
 		type Snapshot,
 		type SnapshotReason
 	} from '#lib/services/history/history';
-	import { copyLocations } from '#lib/services/history/copies';
+	import { copyLocations, listCopies } from '#lib/services/history/copies';
+	import { configuredFolders } from '#lib/services/folder/folders';
+	import type { Folder } from '#lib/services/folder/storage';
+	import { openChannelSnapshotSource, openSnapshotSource } from '#lib/services/source';
+	import { pendingSource } from '#lib/services/pendingSource';
 	import { peerOf } from '#lib/sync/identityMigration';
 	import Notifier from '#lib/utils/notifier';
 
@@ -27,33 +34,95 @@
 		adopt: 'Before a reset from another device',
 		restore: 'Before a restore'
 	};
-
-	let snapshots = $state<Snapshot[]>();
-	let deviceNames = $state<Record<string, string>>({});
-	let saving = $state(false);
-	/** The channels each snapshot was uploaded to, by name. */
-	let copies = $state.raw(new Map<string, ('s3' | 'webdav')[]>());
-
 	const CHANNELS = { s3: 'S3', webdav: 'WebDAV' };
 
-	function places({ name }: Snapshot): string {
-		const uploaded = copies.get(name)?.map((channel) => CHANNELS[channel]);
-		return uploaded ? `On this device · Uploaded to ${uploaded.join(' and ')}` : 'On this device';
+	/** A row of the list: a snapshot this device has, or one only a channel holds. */
+	interface Row {
+		name: string;
+		createdAt: string;
+		device: string;
+		reason?: SnapshotReason;
+		counts?: Snapshot['counts'];
+		keep?: boolean;
+		own: boolean;
+		/** On this device. */
+		local: boolean;
+		channels: Folder['channel'][];
 	}
+
+	let rows = $state<Row[]>();
+	let deviceNames = $state<Record<string, string>>({});
+	let saving = $state(false);
+	let opening = $state<string>();
+	let folders = $state<Folder[]>([]);
+
+	const places = (row: Row): string => {
+		const channels = row.channels.map((c) => CHANNELS[c]);
+		const parts: string[] = [];
+		if (row.local) parts.push('On this device');
+		if (channels.length) parts.push(`Uploaded to ${channels.join(' and ')}`);
+		return parts.join(' · ') || 'Not uploaded';
+	};
 
 	const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 	async function load() {
 		try {
-			const list = await listSnapshots();
-			const peers = await db.peers.toArray();
-			copies = await copyLocations();
-			deviceNames = Object.fromEntries(
-				list.map((s) => [s.device, peerOf(peers, s.device)?.name ?? s.device.slice(0, 8)])
+			const [list, peers, configured] = await Promise.all([
+				listSnapshots(),
+				db.peers.toArray(),
+				configuredFolders()
+			]);
+			folders = configured;
+			const copies = await copyLocations();
+			const byName = new Map<string, Row>(
+				list.map((s) => [
+					s.name,
+					{
+						name: s.name,
+						createdAt: s.createdAt,
+						device: s.device,
+						reason: s.reason,
+						counts: s.counts,
+						keep: s.keep,
+						own: s.own,
+						local: true,
+						channels: copies.get(s.name) ?? []
+					}
+				])
 			);
-			snapshots = list;
+			for (const folder of configured) {
+				let names: string[];
+				try {
+					names = await listCopies(folder);
+				} catch {
+					continue;
+				}
+				for (const name of names) {
+					const existing = byName.get(name);
+					if (existing) {
+						if (!existing.channels.includes(folder.channel)) existing.channels.push(folder.channel);
+						continue;
+					}
+					const parsed = parseSnapshotName(name);
+					if (!parsed) continue;
+					byName.set(name, {
+						name,
+						createdAt: parsed.createdAt,
+						device: parsed.device,
+						own: false,
+						local: false,
+						channels: [folder.channel]
+					});
+				}
+			}
+			const sorted = [...byName.values()].sort((a, b) => b.name.localeCompare(a.name));
+			deviceNames = Object.fromEntries(
+				sorted.map((r) => [r.device, peerOf(peers, r.device)?.name ?? r.device.slice(0, 8)])
+			);
+			rows = sorted;
 		} catch (e) {
-			snapshots = [];
+			rows = [];
 			Notifier.error(`Could not read the history: ${message(e)}`);
 		}
 	}
@@ -71,17 +140,37 @@
 		}
 	}
 
-	async function toggleKeep(snapshot: Snapshot, keep: boolean) {
+	async function toggleKeep(row: Row, keep: boolean) {
 		try {
-			await setKeep(snapshot.name, keep);
+			await setKeep(row.name, keep);
 		} catch (e) {
 			Notifier.error(`Could not change Keep: ${message(e)}`);
 		}
 		await load();
 	}
 
-	const contents = ({ counts }: Snapshot) =>
-		`Shared settings: ${counts.settings} · Working set: ${counts.workingSet} · Scheduled: ${counts.scx}`;
+	async function open(row: Row) {
+		opening = row.name;
+		try {
+			const source = row.local
+				? await openSnapshotSource(row.name)
+				: await openChannelSnapshotSource(
+						folders.find((f) => row.channels.includes(f.channel))!,
+						row.name
+					);
+			pendingSource.set(source);
+			await goto('/sync/restore');
+		} catch (e) {
+			Notifier.error(`Could not open the snapshot: ${message(e)}`);
+		} finally {
+			opening = undefined;
+		}
+	}
+
+	const contents = (row: Row) =>
+		row.counts
+			? `Shared settings: ${row.counts.settings} · Working set: ${row.counts.workingSet} · Scheduled: ${row.counts.scx}`
+			: undefined;
 
 	onMount(() => {
 		void load();
@@ -102,31 +191,46 @@
 				Save snapshot now
 			</button>
 
-			{#if snapshots?.length === 0}
+			{#if rows?.length === 0}
 				<p class="text-center text-sm opacity-70">There are no snapshots yet.</p>
-			{:else if snapshots}
+			{:else if rows}
 				<ul class="space-y-2">
-					{#each snapshots as snapshot (snapshot.name)}
+					{#each rows as row (row.name)}
 						<li class="rounded-box bg-base-200 flex items-start gap-3 p-3" data-testid="snapshot">
 							<span class="min-w-0 flex-1">
 								<span class="block font-semibold">
-									{new Date(snapshot.createdAt).toLocaleString()}
+									{new Date(row.createdAt).toLocaleString()}
 								</span>
-								<span class="block text-sm">{REASONS[snapshot.reason] ?? snapshot.reason}</span>
-								<span class="block text-xs opacity-70">{contents(snapshot)}</span>
+								{#if row.reason}
+									<span class="block text-sm">{REASONS[row.reason] ?? row.reason}</span>
+								{/if}
+								{#if contents(row)}
+									<span class="block text-xs opacity-70">{contents(row)}</span>
+								{/if}
 								<span class="block text-xs opacity-70">
-									Made by {snapshot.own ? 'this device' : deviceNames[snapshot.device]} · {places(
-										snapshot
-									)}
+									Made by {row.own ? 'this device' : deviceNames[row.device]} · {places(row)}
 								</span>
 							</span>
-							{#if snapshot.own}
+							<button
+								type="button"
+								class="btn btn-ghost btn-sm shrink-0"
+								disabled={opening === row.name}
+								onclick={() => open(row)}
+							>
+								{#if opening === row.name}
+									<span class="loading loading-spinner loading-xs"></span>
+								{:else}
+									<FolderOpenIcon size={16} />
+								{/if}
+								Open
+							</button>
+							{#if row.own && row.local}
 								<label class="flex shrink-0 cursor-pointer items-center gap-1 text-sm">
 									<input
 										type="checkbox"
 										class="checkbox checkbox-sm"
-										checked={snapshot.keep}
-										onchange={(e) => toggleKeep(snapshot, e.currentTarget.checked)}
+										checked={row.keep}
+										onchange={(e) => toggleKeep(row, e.currentTarget.checked)}
 									/>
 									Keep
 								</label>

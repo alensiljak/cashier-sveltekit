@@ -444,6 +444,22 @@ export abstract class CrdtDocStore<R> {
 		return Y.encodeStateAsUpdate(this.doc, Y.encodeStateVector(since));
 	}
 
+	/**
+	 * Writes `upserts` and removes `deletes` directly, as new local changes, not a merge. For a
+	 * partial restore: the record as it is in a source becomes the current one here.
+	 */
+	async writeRecords(upserts: Map<string, R>, deletes: Iterable<string> = []): Promise<void> {
+		await this.ready();
+		await this.serial(async () => {
+			this.doc.transact(() => {
+				for (const [id, record] of upserts) this.records.set(id, record);
+				for (const id of deletes) this.records.delete(id);
+			});
+			this.uploadChanges();
+			await this.flush();
+		});
+	}
+
 	/** How many records the document holds now. */
 	async recordCount(): Promise<number> {
 		await this.ready();

@@ -270,16 +270,27 @@ Done, except for the e2e tests, which have not been run since the change, and th
 
 ## Step 17: sources, the browser and restore
 
-[Design](../backup.md#the-operations).
+[Design](../backup.md#the-operations). [Implementation plan](2026-11-29_step-17-plan.md). Not done,
+except for the test by hand and what is noted below.
 
-- [ ] One way to open a source: snapshot, saved file, remote storage, peer
-- [ ] The browser: the content of a source and its differences from this device
-- [ ] The History screen lists the snapshots that the channels hold, those of other devices too, with where each has copies, and opens them
-- [ ] Partial restore, writing the chosen records as new changes
-- [ ] Full restore, with a safety snapshot; the warning for lists without history
-- [ ] Initialize, including the case where both sides have data
-- [ ] Replace the restore page with these
-- [ ] Tests: bring back a deleted and an edited record and sync it to a second device; a full restore followed by a sync; sources from before and after a store reset; files of formats 1 and 2
+- [x] One way to open a source: snapshot, saved file, remote storage, peer (`services/source.ts`)
+- [x] The browser: the content of a source and its differences from this device, for the three CRDT
+      sections (`SourceBrowser.svelte`). Device, peers and credentials of a file still go through
+      the existing restore on `/sync/backup-file`, not through the browser
+- [x] The History screen lists the snapshots that the channels hold, those of other devices too, with where each has copies, and opens them
+- [x] Partial restore, writing the chosen records as new changes
+- [x] Full restore, with a safety snapshot; the warning for lists without history
+- [x] Initialize, including the case where both sides have data
+- [ ] Replace the restore page with these. `/sync/restore` is new and holds the browser, but
+      `/sync/backup-file`'s own restore (This device, credentials, whole-file restore of older
+      formats) was kept as it is, to limit the size of this change; folding it in is left open
+- [ ] Tests: bring back a deleted and an edited record (unit, not yet synced to a second device); a
+      full restore (unit, not yet followed by a sync); sources from before and after a store reset;
+      files of formats 1 and 2. Opening remote storage or a peer as a source, and a channel's copy
+      of a snapshot, have no tests yet: they need a fully set up folder or peer connection, which
+      `historyCopies.test.ts`/`settingsSync.test.ts` already pay for; worth revisiting there
+- [ ] By hand: open a snapshot, remote storage and a peer from History, S3/WebDAV and Peer Sync;
+      bring back a deleted record; a full restore; Initialize on a device with no data
 
 ## Step 18: devices, removal and signing out
 

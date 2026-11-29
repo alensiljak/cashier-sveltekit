@@ -26,6 +26,15 @@ const KEEP_FILE = 'keep.json';
 export const SNAPSHOT_NAME = /^\d{8}T\d{9}Z_.+\.json\.gz$/;
 export const snapshotName = (createdAt: string, device: string) =>
 	`${createdAt.replace(/[-:.]/g, '')}_${device}.json.gz`;
+
+/** The time and device a snapshot's name encodes, without reading its content. */
+export function parseSnapshotName(name: string): { createdAt: string; device: string } | null {
+	const m = /^(\d{8})T(\d{9})Z_(.+)\.json\.gz$/.exec(name);
+	if (!m) return null;
+	const [, d, t, device] = m;
+	const createdAt = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}.${t.slice(6, 9)}Z`;
+	return { createdAt, device };
+}
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long after the last change the rules are checked, so that a run of changes counts once. */
 const CHECK_DELAY_MS = 5000;
@@ -158,11 +167,15 @@ export async function snapshotFile(name: string): Promise<Uint8Array<ArrayBuffer
 	return (await files.get(name)) as Uint8Array<ArrayBuffer> | null;
 }
 
-async function readContent(name: string): Promise<Record<string, unknown>> {
+/** The snapshot's decoded JSON text, for opening it as a source (`services/source.ts`). */
+export async function snapshotContent(name: string): Promise<string> {
 	const bytes = await files.get(name);
 	if (!bytes) throw new Error(`The snapshot ${name} is gone`);
-	const { content } = await decodeBackup(bytes as Uint8Array<ArrayBuffer>);
-	return JSON.parse(content) as Record<string, unknown>;
+	return (await decodeBackup(bytes as Uint8Array<ArrayBuffer>)).content;
+}
+
+async function readContent(name: string): Promise<Record<string, unknown>> {
+	return JSON.parse(await snapshotContent(name)) as Record<string, unknown>;
 }
 
 async function infoOf(name: string): Promise<SnapshotInfo> {

@@ -416,6 +416,23 @@ export async function previewCrdtChanges(
 	};
 }
 
+/**
+ * The folder's current data for `item`, merged from every delta it holds. Nothing is written
+ * locally or remembered: for opening remote storage as a source (`services/source.ts`).
+ */
+export async function remoteState(folder: Folder, item: CrdtItem): Promise<Uint8Array> {
+	const s = await crdtSession(folder);
+	const sync = await deltaSyncFor(s, item);
+	const stored = await sync.read({ unappliedOnly: false });
+	const doc = new Y.Doc();
+	try {
+		for (const { update } of stored) Y.applyUpdate(doc, update);
+		return Y.encodeStateAsUpdate(doc);
+	} finally {
+		doc.destroy();
+	}
+}
+
 /** What waits to be uploaded to one remote, for the stores set up here. Needs no connection. */
 export async function waitingFor(remoteId: string) {
 	const deviceId = await getDeviceId();

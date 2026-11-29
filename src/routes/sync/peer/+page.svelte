@@ -30,6 +30,8 @@
 	import { goto } from '$app/navigation';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
 	import { syncPeerNow } from '#lib/sync/channels';
+	import { openPeerSource } from '#lib/services/source';
+	import { pendingSource } from '#lib/services/pendingSource';
 	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
 
 	// ─── Presence (identity, room, peers, trust) ───────────────────────────────
@@ -321,6 +323,23 @@
 		if (syncTargetId) {
 			checkHashes(syncTargetId);
 			void checkFiles(syncTargetId);
+		}
+	}
+
+	// ─── Browse ──────────────────────────────────────────────────────────────────
+	// Opens the selected peer's current data (doc/backup.md#the-browser), without merging it.
+	let browsingPeer = $state(false);
+
+	async function browsePeer() {
+		if (!syncTarget || browsingPeer) return;
+		browsingPeer = true;
+		try {
+			pendingSource.set(await openPeerSource(syncTarget.trysteroId, syncTarget.name));
+			await goto('/sync/restore');
+		} catch (e) {
+			Notifier.error('Could not open the peer: ' + (e as Error).message);
+		} finally {
+			browsingPeer = false;
 		}
 	}
 
@@ -729,6 +748,10 @@
 					<button class="btn btn-primary my-2" disabled={syncingAll} onclick={syncNow}>
 						<ArrowLeftRightIcon size={16} class={syncingAll ? 'animate-pulse' : ''} />
 						Sync now
+					</button>
+					<button class="btn btn-outline mb-2 w-full" disabled={browsingPeer} onclick={browsePeer}>
+						{#if browsingPeer}<span class="loading loading-spinner loading-sm"></span>{/if}
+						Browse
 					</button>
 
 					<div class="flex flex-col gap-1">

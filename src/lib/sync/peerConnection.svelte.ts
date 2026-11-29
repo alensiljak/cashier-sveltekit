@@ -22,6 +22,7 @@
 	never drops the room or re-triggers the `hello` handshake.
 */
 
+import * as Y from 'yjs';
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import { getReadyScxStore } from '#lib/services/scxService';
 import { describeScxChanges, type ScxMergeReport } from '#lib/services/scxMergeReport';
@@ -484,6 +485,29 @@ class PeerConnection {
 			changed: (await store.contentHash()) !== before,
 			report: describeScxChanges(changes)
 		};
+	}
+
+	/**
+	 * A trusted, online peer's current state for `kind`, without merging anything here or
+	 * there: for opening it as a source (`services/source.ts`). For `ydoc`/`scx`, which have no
+	 * "whole state" request of their own, an empty update makes the peer's sync handler merge
+	 * nothing and answer with everything it has.
+	 */
+	async fetchRemoteState(kind: StoreKind, targetTrysteroId: string): Promise<Uint8Array> {
+		const request = { target: targetTrysteroId, timeoutMs: REQUEST_TIMEOUT_MS };
+		const refused = () => new Error('Peer refused the request (not trusted, or has no such store)');
+		if (kind === 'settings') {
+			if (!this.settingsStateAction) throw new Error('Not connected');
+			const state = await this.settingsStateAction.request(null, request);
+			if (state.length === 0) throw refused();
+			return state;
+		}
+		const action = kind === 'ydoc' ? this.ydocSyncAction : this.scxSyncAction;
+		if (!action) throw new Error('Not connected');
+		const empty = Y.encodeStateAsUpdate(new Y.Doc());
+		const state = await action.request(empty, request);
+		if (state.length === 0) throw refused();
+		return state;
 	}
 }
 
