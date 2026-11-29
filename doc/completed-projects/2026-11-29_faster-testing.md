@@ -1,6 +1,8 @@
 # Faster Testing
 
-Status: In progress — steps 1–6 done 2026-11-29; steps 7–8 not started
+Status: Completed 2026-11-29 — all 8 steps done. Smoke E2E wall time is
+~110s vs. the ≤ 90s target; recorded in
+[doc/testing-strategy.md](../testing-strategy.md).
 
 Progress is tracked with Markdown checkboxes in the Steps section below
 (`- [x]` done, `- [ ]` open); sub-tasks of step 5 get their own checkboxes.
@@ -128,15 +130,54 @@ controls and the save FAB until `loaded` (same pattern as
 
 ### 7. Per-batch checks
 
-- [ ] After each migration batch: `npm run test:coverage`
-      (no drop in `src/lib/**` coverage for migrated flows) and total unit+component
-      wall time vs the 60s target — if a batch pushes it over, stop and revert that
-      batch to the client-boundary mock before migrating further.
+- [x] **DONE 2026-11-29** (one check after the step-5 batch, since all batches
+      landed together). Measured on main @ b1b797b4; coverage baseline is
+      pre-migration 539fc076 run in a git worktree (since removed). No batch
+      pushed unit+component over the 60s target, so no revert to the
+      client-boundary mock was needed.
+
+| Command (main @ b1b797b4)          | Result                       | Wall time               | Target | Met                                                   |
+|------------------------------------|------------------------------|-------------------------|--------|-------------------------------------------------------|
+| `npm run test:coverage`            | 140 files / 1843 tests, pass | 51.9s                   | —      | —                                                     |
+| `npm run test:e2e` (smoke, record) | 38/38 pass                   | ~110s incl. build (~6s) | ≤ 90s  | no — down from ~166s / 55 tests, tracked under step 8 |
+| `npm run test:unit`                | 140 files / 1843 tests, pass | 38.1s (vitest 36.1s)    | ≤ 60s  | yes                                                   |
+
+Coverage over `src/lib/**` (v8), main vs pre-migration 539fc076 — same
+17,676-line denominator, `src/lib` unchanged between the two commits:
+
+| Metric     | @ 539fc076 (128 files / 1800 tests) | @ b1b797b4 (140 files / 1843 tests) | Delta   |
+|------------|-------------------------------------|-------------------------------------|---------|
+| Statements | 44.08%                              | 47.47%                              | +3.39pp |
+| Branches   | 47.99%                              | 49.81%                              | +1.82pp |
+| Functions  | 41.81%                              | 45.07%                              | +3.26pp |
+| Lines      | 49.85%                              | 52.82%                              | +2.97pp |
+
+Per-file line-coverage diff: **zero files dropped**. Gains concentrated in the
+migrated-flow files; already-covered files (reconcile, scheduled, CRDT
+stores/search, BQL, demo service) held flat at their previous floor:
+
+| File                                        | Before | After           |
+|---------------------------------------------|--------|-----------------|
+| `src/lib/components/XactEditor.svelte`      | 0/261  | 249/261 (95.4%) |
+| `src/lib/components/ScheduleEditor.svelte`  | 0/62   | 62/62 (100%)    |
+| `src/lib/components/DragReorderList.svelte` | 0/91   | 90/91 (98.9%)   |
+| `src/lib/components/SearchToolbar.svelte`   | 0/22   | 19/22 (86.4%)   |
+| `src/lib/services/currencyConverter.ts`     | 0/4    | 4/4 (100%)      |
+| `src/lib/workers/ledger.worker.ts`          | 0/467  | 327/467 (70.0%) |
+| `src/lib/storage/crdtXactStore.ts`          | 61/86  | 77/86 (+18.6pp) |
+
+Known benign noise: both unit runs report 1–2 non-failing "unhandled errors"
+that are `EnvironmentTeardownError`s (post-teardown module import in
+`XactEditor.test.ts` / `xactStoreRegistry.test.ts`) — all tests green.
 
 ### 8. Update docs
 
-- [ ] As specs move, update the spec list in `testing-strategy.md`;
-- [ ] when done, move this doc to `doc/completed-projects/`.
+- [x] **DONE 2026-11-29.** Spec list in
+      [testing-strategy.md](../testing-strategy.md) updated as specs moved: the
+      smoke set plus the removed-spec → Vitest mapping (`user-flows`,
+      `reconcile`, `currency-converter`), and the final suite numbers recorded in
+      its Verification & CI section;
+- [x] **DONE 2026-11-29.** This doc moved to `doc/completed-projects/`.
 
 ## Success criteria
 
@@ -145,3 +186,11 @@ controls and the save FAB until `loaded` (same pattern as
 - Every migrated E2E assertion exists as a Vitest test.
 - Unit+component wall time ≤ 60s; coverage floor held; `npm run verify` passes
   (run manually).
+
+Outcome (2026-11-29, main @ b1b797b4): smoke-only E2E (38 tests in 5 files)
+stable across back-to-back runs at ~110s wall incl. build — the ≤ 90s target
+is not met and is tracked in
+[testing-strategy.md](../testing-strategy.md); every migrated assertion has a
+Vitest counterpart (step 5/6 mapping, verified one-to-one by test name);
+unit+component 38.1s ≤ 60s with the coverage floor held (zero files dropped,
+step 7). Full `npm run verify` is left to the user to run manually.

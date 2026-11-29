@@ -49,7 +49,8 @@ See [`/doc/architecture.md`](/doc/architecture.md) for the app's architecture, W
 
 ## Testing
 
-Do not run e2e tests after every change. Leave these to the user and notify them what needs to be executed. Do not spend tokens and time on this unless asked to.
+- Do not run e2e tests after every change. Leave these to the user and notify them what needs to be executed. Do not spend tokens and time on this unless asked to.
+- Run relevant unit (includes component) tests after code modifications.
 
 ## Tools
 

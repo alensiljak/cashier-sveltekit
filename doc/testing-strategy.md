@@ -17,7 +17,7 @@ Unit/Service (Vitest)  →  Component (targeted)  →  E2E (Playwright, smoke on
 shrinks to a smoke set (app shell, critical journeys, browser-only behavior).
 For now everything is run manually (`npm run verify`); CI stays unchanged until
 the suite is fast and stable — implementation plan in
-[projects/2026-11-29_faster-testing.md](projects/2026-11-29_faster-testing.md).
+[completed-projects/2026-11-29_faster-testing.md](completed-projects/2026-11-29_faster-testing.md).
 Alternatives considered and rejected: Playwright Component Testing (still a
 real browser per worker), Vitest browser mode (slower than jsdom, marginal
 gain), MSW / route interception (only to make the remaining E2E deterministic,
@@ -101,7 +101,7 @@ set by the config). `tests/e2e/fixtures.ts`:
 
 Flakiness rule: a flaky test gets fixed or moved down a layer, not retried
 away. First case, deflaked 2026-11-29 (step 2 of the [faster-testing
-plan](projects/2026-11-29_faster-testing.md)): the `demoPage` onboarding wait
+plan](completed-projects/2026-11-29_faster-testing.md)): the `demoPage` onboarding wait
 had 2 failures in a back-to-back run (`sync-hub.spec.ts:15`,
 `user-flows.spec.ts:38`) — it now waits on `toHaveURL('/')` with a 30s timeout,
 since demo activation reloads the WASM ledger before navigating. Second case,
@@ -117,7 +117,15 @@ Specs (smoke only, since step 6 of the faster-testing plan): `critical-journeys`
 (real download/OPFS round-trip, signatures, encryption), `sync-hub`,
 `price-download` (incl. the `/api/proxy` key + host-allowlist checks).
 `user-flows`, `reconcile` and `currency-converter` were removed in step 6 —
-their assertions live in the Vitest component/integration tests listed above.
+every assertion moved to Vitest (verified one-to-one by test name):
+`user-flows` → `tests/components/xact-actions.test.ts`,
+`tests/components/scheduledFlows.test.ts`,
+`tests/unit/workingSetPersistence.integration.test.ts`,
+`tests/unit/demoBookFlows.integration.test.ts`,
+`tests/unit/fullTextSearch.demo.integration.test.ts`; `reconcile` →
+`tests/unit/reconcile.integration.test.ts`; `currency-converter` →
+`tests/components/currency-converter.test.ts` +
+`tests/unit/ledgerWorkerConvert.integration.test.ts`.
 Not yet covered: OPFS import/sync round-trip; WebDAV/S3
 against a real server.
 
@@ -140,7 +148,15 @@ Run: `npm run test:e2e`.
 
 For now all suites are run manually via `npm run verify` until the results are
 satisfactory; the CI configuration above is unchanged. Revisit CI (e.g. a smoke
-E2E job) only once the suite is fast and stable — see the faster-testing plan.
+E2E job) only once the suite is fast and stable — see the [faster-testing
+plan](completed-projects/2026-11-29_faster-testing.md).
+
+Results after the migration (recorded 2026-11-29, main @ b1b797b4): `test:unit`
+140 files / 1843 tests in ~38s wall (target ≤ 60s — met); smoke `test:e2e`
+38/38 pass in ~110s incl. build (target ≤ 90s — not met, down from ~166s /
+55 tests); `src/lib` v8 coverage +3.4pp statements vs. pre-migration with zero
+files dropping. Full numbers in the
+[completed plan](completed-projects/2026-11-29_faster-testing.md).
 
 ## Out of scope
 
