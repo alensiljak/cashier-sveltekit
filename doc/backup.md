@@ -69,6 +69,35 @@ A user who wants old values to stay current uses a partial restore.
 | has data    | empty                    | this device's data is uploaded                                   |
 | has data    | has data                 | the differences are shown first, and the user chooses what to do |
 
+Merging is always safe, so "the user chooses what to do" is the browser, not a separate check: the
+differences are shown, and going ahead runs the same merge as when one side is empty. Only the
+shared settings can need a question first, when the two were made separately (see
+[Shared settings](#shared-settings)).
+
+### The browser
+
+One screen opens any source and shows what it holds, section by section (shared settings, working
+set, scheduled transactions), and how each record differs from this device now: added, changed or
+deleted. The working set and scheduled transactions, and remote storage's current data, are too
+large to show in full, so what is shown is the difference, not a listing of everything.
+
+A source is one of:
+
+- a **snapshot**, this device's own or a copy of another device's downloaded from a channel
+- a **saved file**
+- **remote storage**'s current data, read without starting a sync
+- a **peer**'s current data, read without merging it
+
+A snapshot and a saved file can also hold **This device** and the credentials, which the browser
+leaves to the existing restore of those; a snapshot never holds credentials. Remote storage and a
+peer never carry either, as neither syncs (see [Data](#data)): browsing them only ever concerns the
+three sections above.
+
+Opening a source never writes anything. What it offers next follows from [the
+table above](#initialize) and from whether the store the browser is opening the source into has
+ever held data (see [Full restore](#full-restore) and [Partial restore](#partial-restore)): Initialize
+where it has none, Partial or Full restore where it does.
+
 ## Data
 
 | Data                     | Synced                   | In history | In a saved file                     |

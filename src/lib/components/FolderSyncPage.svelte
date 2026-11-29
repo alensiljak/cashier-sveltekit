@@ -27,6 +27,8 @@
 	import { fetchRemoteOverview, type RemoteOverview } from '#lib/services/folder/overview';
 	import { refreshAllWaiting } from '#lib/services/uploadQueue';
 	import { reloadLedgerFromOpfs } from '#lib/services/ledgerReload';
+	import { openRemoteSource } from '#lib/services/source';
+	import { pendingSource } from '#lib/services/pendingSource';
 	import { syncHub } from '#lib/sync/hub';
 	import { syncWithNotice } from '#lib/sync/hubActions';
 	import Notifier from '#lib/utils/notifier';
@@ -62,6 +64,20 @@
 	let crdtStatus = $state<Awaited<ReturnType<typeof fetchCrdtSyncStatus>> | null>(null);
 	/** Why this device and the storage could not be compared. */
 	let compareError = $state('');
+	let browsing = $state(false);
+
+	async function browse() {
+		if (!folder) return;
+		browsing = true;
+		try {
+			pendingSource.set(await openRemoteSource(folder));
+			await goto('/sync/restore');
+		} catch (e) {
+			Notifier.error(`Could not open ${where}: ${e instanceof Error ? e.message : e}`);
+		} finally {
+			browsing = false;
+		}
+	}
 
 	const statusRows: { label: string; key: keyof RemoteOverview }[] = [
 		{ label: 'Shared settings', key: 'settings' },
@@ -232,6 +248,11 @@
 				>
 					<ArrowLeftRightIcon size={16} class={busy ? 'animate-pulse' : ''} />
 					Sync now
+				</button>
+
+				<button type="button" class="btn btn-outline w-full" disabled={browsing} onclick={browse}>
+					{#if browsing}<span class="loading loading-spinner loading-sm"></span>{/if}
+					Browse the current data
 				</button>
 
 				<UploadQueueCard {channel} disabled={busy} onuploaded={refreshStatus} />

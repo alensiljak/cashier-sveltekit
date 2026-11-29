@@ -150,6 +150,12 @@ async function readVerified(content: string): Promise<BackupData> {
 	return readBackup(content);
 }
 
+/**
+ * Reads and validates a file or snapshot's content for opening it as a source
+ * (`services/source.ts`): one with a wrong signature is refused, as for a restore.
+ */
+export const openBackupContent = readVerified;
+
 /** What restoring a backup file would do to each transaction store it holds. */
 export async function previewRestore(content: string): Promise<StoreOutcomes> {
 	return previewStores(await readVerified(content));
