@@ -210,6 +210,73 @@ describe('removing a device', () => {
 	});
 });
 
+describe('what a removal would lose', () => {
+	const unmerged = async (d: Device, ids = ['X']) => (await syncOf(d)).unmergedBy(ids);
+
+	it('is each record of the device that is not merged here, and nothing is merged', async () => {
+		const a = await device('A');
+		const x = await device('X');
+		await x.store.append(xact('One'));
+		await upload(x);
+		await x.store.append(xact('Two'));
+		await rename(x, 'One', 'One, edited');
+		await upload(x);
+		const before = [...remote.objects.keys()];
+
+		expect(await unmerged(a)).toHaveLength(2);
+
+		expect(await payees(a)).toEqual([]);
+		expect([...remote.objects.keys()]).toEqual(before);
+	});
+
+	it('is nothing once everything is merged', async () => {
+		const a = await device('A');
+		const x = await device('X');
+		await x.store.append(xact('From X'));
+		await upload(x);
+		await download(a);
+
+		expect(await unmerged(a)).toEqual([]);
+	});
+
+	it('leaves out what only other devices changed', async () => {
+		const a = await device('A');
+		const b = await device('B');
+		const x = await device('X');
+		await b.store.append(xact('From B'));
+		await upload(b);
+		await x.store.append(xact('From X'));
+		await upload(x);
+
+		expect(await unmerged(a)).toHaveLength(1);
+	});
+
+	it('counts a change that builds on one of another device not merged yet', async () => {
+		const a = await device('A');
+		const b = await device('B');
+		const x = await device('X');
+		await b.store.append(xact('From B'));
+		await upload(b);
+		await download(x);
+		await rename(x, 'From B', 'Edited by X');
+		await upload(x);
+
+		expect(await unmerged(a)).toHaveLength(1);
+	});
+
+	it('cannot be told when a file of the device is missing', async () => {
+		const a = await device('A');
+		const x = await device('X');
+		await x.store.append(xact('One'));
+		await upload(x);
+		await x.store.append(xact('Two'));
+		await upload(x);
+		await remote.delete(objectsOf('X').sort()[0]);
+
+		await expect(unmerged(a)).rejects.toThrow('missing');
+	});
+});
+
 describe('after a removal', () => {
 	it('uploads the whole state once, and again for another removal', async () => {
 		const { b } = await dependsOnRemoved();

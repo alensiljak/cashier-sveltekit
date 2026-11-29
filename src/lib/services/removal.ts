@@ -4,12 +4,14 @@
  * without being merged. A folder that cannot be cleaned up now stays pending and is tried again,
  * by Sync now and by the upload queue.
  *
- * Asking for the security key and confirming are for the caller.
+ * Asking for the security key and confirming are for the caller; `checkRemoval` says what to
+ * confirm.
  */
 import db from '#lib/data/db';
 import type { Revocation, RevocationRecord } from '#lib/data/model';
 import { DeviceSettingKeys, deviceSettings } from '#lib/settings';
-import { deviceOfKey, kindPrefix } from '#lib/sync/deltaSync';
+import { DOC_KINDS, deviceOfKey, kindPrefix, parseKey } from '#lib/sync/deltaSync';
+import type { DocKind } from '#lib/sync/ydocDevices';
 import { deviceRecordKey } from '#lib/sync/deviceRecords';
 import { peerOf } from '#lib/sync/identityMigration';
 import { revocationKey } from '#lib/sync/revocations';
@@ -64,6 +66,112 @@ async function pendingState(device: string): Promise<RevocationRecord | 'drop' |
 	if (!tombstone) return 'wait';
 	if (tombstone.status !== 'evicted' || (await db.peers.get(device))) return 'drop';
 	return tombstone.record;
+}
+
+export interface RemovalCheck {
+	/** Records the device changed that are not merged here, by store. */
+	unmerged: Record<DocKind, number>;
+	/** Its history snapshots, which the removal deletes. */
+	snapshots: number;
+	/** What could not be looked at, so that the numbers may be too low. */
+	unchecked: { channel: Folder['channel']; message: string }[];
+	/** Whether there is any S3 or WebDAV storage to look at. */
+	storage: boolean;
+}
+
+/** What removing a device would lose, as far as the folders can tell. Nothing is written. */
+export async function checkRemoval(ids: string[]): Promise<RemovalCheck> {
+	const folders = await configuredFolders();
+	// A record or snapshot that several folders hold counts once.
+	const records: Record<DocKind, Set<string>> = {
+		settings: new Set(),
+		xacts: new Set(),
+		scx: new Set()
+	};
+	const snapshots = new Set<string>();
+	const unchecked: RemovalCheck['unchecked'] = [];
+
+	for (const folder of folders) {
+		const failed = (e: unknown) => {
+			console.warn(`[removal] Could not check ${folder.label}`, e);
+			unchecked.push({ channel: folder.channel, message: errorText(e) });
+		};
+		try {
+			for (const { key } of await folder.files.list(SNAPSHOT_PREFIX)) {
+				const name = key.slice(SNAPSHOT_PREFIX.length);
+				const parsed = parseSnapshotName(name);
+				if (parsed && ids.includes(parsed.device)) snapshots.add(name);
+			}
+			const session = await crdtSession(folder);
+			for (const item of CRDT_ITEMS) {
+				const kind = kindOf(item);
+				const hasChanges = (await folder.files.list(kindPrefix(kind))).some((o) => {
+					const parsed = parseKey(kind, o.key);
+					return (
+						(parsed?.type === 'delta' || parsed?.type === 'legacy') && ids.includes(parsed.deviceId)
+					);
+				});
+				if (!hasChanges) continue;
+				// Looking must not set the store up.
+				if (kind === 'scx' && !(await (await getScxStore()).isInitialized())) {
+					throw new Error('Scheduled transactions are not set up on this device');
+				}
+				const sync = await deltaSyncFor(session, item);
+				for (const id of await sync.unmergedBy(ids)) records[kind].add(id);
+			}
+		} catch (e) {
+			failed(e);
+		}
+	}
+
+	return {
+		unmerged: Object.fromEntries(DOC_KINDS.map((k) => [k, records[k].size])) as Record<
+			DocKind,
+			number
+		>,
+		snapshots: snapshots.size,
+		unchecked,
+		storage: folders.length > 0
+	};
+}
+
+export interface PendingCleanUp {
+	device: string;
+	/** What this device called it; empty when it was not trusted here. */
+	name: string;
+	fingerprint: string;
+	folders: (PendingRemoval['folders'][number] & {
+		/** Whether this device still has the connection; without it, nothing can be deleted. */
+		configured: boolean;
+	})[];
+}
+
+/** The removals that still have data to delete, for showing them. */
+export async function listPendingCleanUps(): Promise<PendingCleanUp[]> {
+	const configured = new Set((await configuredFolders()).map((f) => f.id));
+	const out: PendingCleanUp[] = [];
+	for (const { device, folders } of await loadPendingRemovals()) {
+		if (typeof (await pendingState(device)) === 'string') continue;
+		const tombstone: Revocation | undefined = await db.revocations.get(device);
+		out.push({
+			device,
+			name: tombstone?.name ?? '',
+			fingerprint: tombstone?.fingerprint ?? '',
+			folders: folders.map((f) => ({ ...f, configured: configured.has(f.id) }))
+		});
+	}
+	return out;
+}
+
+/** Gives up on deleting what a removed device left. It stays removed; its files stay. */
+export const dismissPendingRemoval = (device: string): Promise<void> =>
+	serial(() => dropPending(device));
+
+/** Tries everything that is pending, in every folder this device has a connection to. */
+export async function retryPendingRemovals(): Promise<CleanUpFailure[]> {
+	const failures: CleanUpFailure[] = [];
+	for (const folder of await configuredFolders()) failures.push(...(await cleanUpRemovals(folder)));
+	return failures;
 }
 
 /**

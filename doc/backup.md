@@ -363,7 +363,7 @@ One action, for a lost, stolen, replaced or abandoned device, separate from merg
 
 - It asks for the security key.
 - If the device has records that are not merged, it says so and asks for confirmation. It does not block the removal, and does not merge them. It also reminds the user of the device's snapshots, which are deleted. If this cannot be checked, it says that.
-- It deletes the device's data in remote storage, its snapshots included, removes it from sync here, and tells the other devices with a signed record. Storage that cannot be reached is cleaned up later, and shown as pending. This needs no automatic upload, as the user asked for it. If the device is approved again first, its data there stays.
+- It deletes the device's data in remote storage, its snapshots included, removes it from sync here, and tells the other devices with a signed record. Storage that cannot be reached is cleaned up later, and shown as pending. This needs no automatic upload, as the user asked for it. If the device is approved again first, its data there stays. The user can also give up on what is pending, as for storage the device no longer has a connection to: the device stays removed, and what is left stays there.
 
 ### Signing out
 
@@ -532,28 +532,28 @@ These belong in the help pages too.
 
 ## What is built
 
-| Built                                                                                                                                        | Not built                                                             |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | the browser and partial restore                                       |
-| one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | sending connections and the security key at joining, and the QR code  |
-| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | removal and sign-out as above, with the security key before a removal |
-| one Devices page for all channels: trust, last activity and where each has data                                                              | a listed device as a source                                           |
-| the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   |                                                                       |
-| destroy, and delta sync after it                                                                                                             |                                                                       |
-| backup file format 3 with groups, encryption of the whole file and all stores as saved state; formats 1 and 2 read                           |                                                                       |
-| restore that merges the stores, and loads or overwrites the shared settings; a set security key is kept                                      |                                                                       |
-| checks on incoming shared settings; the offer to trust, and the question when settings meet                                                  |                                                                       |
-| conflict detection for Beancount files                                                                                                       |                                                                       |
-| pairing by invitation with approval; introductions; remove and evict                                                                         |                                                                       |
-| the script that reads files of the built formats                                                                                             |                                                                       |
-| the security key: set, enter, replace, forgotten (erase this device); asked before exporting credentials and changing a connection's address |                                                                       |
-| keeping sync complete after a removal, and removing a device with its storage clean-up, without screens                                      |                                                                       |
-| shared settings without secrets or the settings of one device                                                                                |                                                                       |
-| shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                       |
-| status and Sync now for all the data of a channel; the same page for S3 and WebDAV                                                           |                                                                       |
-| the upload queue: indicator, preview, delay, tries on leaving, reconnect and start, and retries                                              |                                                                       |
-| history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen, which only lists them                  |                                                                       |
-| copies of the history in the channels, their conversion, and downloading one without a screen for it                                         | listing and opening other devices' snapshots on the History screen    |
-| signed files and snapshots; the restore page says who signed one, warns, and refuses a wrong signature                                       |                                                                       |
+| Built                                                                                                                                        | Not built                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | the browser and partial restore                                      |
+| one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | sending connections and the security key at joining, and the QR code |
+| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | signing out and joining again                                        |
+| one Devices page for all channels: trust, last activity and where each has data                                                              | a listed device as a source                                          |
+| the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   |                                                                      |
+| destroy, and delta sync after it                                                                                                             |                                                                      |
+| backup file format 3 with groups, encryption of the whole file and all stores as saved state; formats 1 and 2 read                           |                                                                      |
+| restore that merges the stores, and loads or overwrites the shared settings; a set security key is kept                                      |                                                                      |
+| checks on incoming shared settings; the offer to trust, and the question when settings meet                                                  |                                                                      |
+| conflict detection for Beancount files                                                                                                       |                                                                      |
+| pairing by invitation with approval; introductions                                                                                           |                                                                      |
+| the script that reads files of the built formats                                                                                             |                                                                      |
+| the security key: set, enter, replace, forgotten (erase this device); asked before exporting credentials and changing a connection's address |                                                                      |
+| keeping sync complete after a removal, and **Remove** with the security key and its storage clean-up                                         |                                                                      |
+| shared settings without secrets or the settings of one device                                                                                |                                                                      |
+| shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                      |
+| status and Sync now for all the data of a channel; the same page for S3 and WebDAV                                                           |                                                                      |
+| the upload queue: indicator, preview, delay, tries on leaving, reconnect and start, and retries                                              |                                                                      |
+| history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen, which only lists them                  |                                                                      |
+| copies of the history in the channels, their conversion, and downloading one without a screen for it                                         | listing and opening other devices' snapshots on the History screen   |
+| signed files and snapshots; the restore page says who signed one, warns, and refuses a wrong signature                                       |                                                                      |
 
 Until the new parts are built, the app behaves as the help pages describe.

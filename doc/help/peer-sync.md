@@ -25,7 +25,7 @@ The page shows the group's ID, such as `A1B2-C3D4`, and its devices, including t
 
 Someone who gets hold of the code can only ask to join; nothing is trusted until you tap **Approve**, and an unexpected name or fingerprint shows up on that screen. If you are unsure, tap **Reject**.
 
-A device that was trusted before devices proved their identity (or was trusted through S3 or WebDAV only) shows **Invite again** until it is paired this way. A device that shows **Key changed** is using a different key than the trusted device with the same ID; remove the trusted device and pair again if you recognise it.
+A device that was trusted before devices proved their identity (or was trusted through S3 or WebDAV only) shows **Invite again** until it is paired this way. A device that shows **Key changed** is using a different key than the trusted device with the same ID; if you recognise it, [remove](/help/devices) the trusted device and pair again.
 
 A device is in one group at a time. Joining another group moves it there: to sync with the devices of the old group again, they have to join the new one.
 
@@ -37,7 +37,7 @@ You do not have to invite a new device from every device. Once a device you trus
 
 Only trusted peers can be selected as a sync source. You can rename a trusted device on the [Devices](/help/devices) page; the name it announces is kept next to your label.
 
-Trusted devices are remembered and listed on the **Devices** page (open it from the **Devices** card on Peer Sync Setup, from the WebDAV and S3 sync pages, or from the menu). There you can mark a device **read-only** — it stays on the list but its data is ignored — or remove trust at any time.
+Trusted devices are remembered and listed on the **Devices** page (open it from the **Devices** card on Peer Sync Setup, from the WebDAV and S3 sync pages, or from the menu). There you can mark a device **read-only** — it stays on the list but its data is ignored — or [remove it](/help/devices).
 
 The same list is used by WebDAV and S3 sync: they merge data only from trusted devices, so you can manage trust there even if you never use Peer Sync.
 

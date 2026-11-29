@@ -138,7 +138,7 @@ export interface DeltaDoc {
 	 * Dry run of `importState` for several updates in turn: the record changes each would make.
 	 * Needed by `DeltaSync.review`.
 	 */
-	previewImport?(updates: Uint8Array[]): Promise<readonly (readonly unknown[])[]>;
+	previewImport?(updates: Uint8Array[]): Promise<readonly (readonly { id: string }[])[]>;
 	/** The record changes an upload would carry (see `CrdtDocStore`). Needed by `DeltaSync.waiting`. */
 	unsentChanges?(
 		sent: Map<number, number>,
@@ -1533,6 +1533,51 @@ export class DeltaSync {
 			});
 		}
 		return updates;
+	}
+
+	/**
+	 * The IDs of the records that `devices` changed in the bucket and a merge would still change
+	 * here, for asking before they are removed. Nothing is written. Throws when that cannot be told,
+	 * as when one of their files is missing or cannot be read.
+	 */
+	async unmergedBy(devices: string[]): Promise<string[]> {
+		await this.load();
+		const { doc } = this.o;
+		if (!doc.previewImport) throw new Error('This store cannot compare');
+		const theirs = (o: BucketObject) => !!o.deviceId && devices.includes(o.deviceId);
+
+		const objects = await this.objects();
+		const stored = await this.read({ unappliedOnly: false, includeIgnored: true });
+		const readable = new Set(stored.map((u) => u.object.key));
+		if (objects.some((o) => o.type !== 'ack' && theirs(o) && !readable.has(o.key))) {
+			throw new Error('Some of its files cannot be read');
+		}
+		// A change after a missing one cannot be applied, so the preview would not show it.
+		const { snapshotId, deltas } = this.scan(objects);
+		const snapshot = snapshotId
+			? await this.fetchObject(snapshotKey(this.o.kind, snapshotId))
+			: null;
+		const coverage = snapshot ? decodeSnapshot(snapshot).coverage : {};
+		for (const device of devices) {
+			let done = Math.max(this.state.applied[device] ?? 0, coverage[device] ?? 0);
+			for (const seq of [...(deltas.get(device) ?? [])].sort((a, b) => a - b)) {
+				if (seq > done + 1) throw new Error('Some of its files are missing');
+				done = Math.max(done, seq);
+			}
+		}
+
+		// Theirs go last: what the others' files bring is not lost with them.
+		const others = stored.filter((u) => !theirs(u.object));
+		const ordered = [...others, ...stored.filter((u) => theirs(u.object))];
+		const previews = await doc.previewImport(ordered.map((u) => u.update));
+		return [
+			...new Set(
+				previews
+					.slice(others.length)
+					.flat()
+					.map((change) => change.id)
+			)
+		];
 	}
 
 	// --- status ---

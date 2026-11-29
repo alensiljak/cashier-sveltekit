@@ -52,7 +52,7 @@ import { matchLegacy, peerOf, replaceTrustedRecord } from '#lib/sync/identityMig
 import { isDerivedId } from '#lib/sync/signedObjects';
 import { OpfsSource } from '#lib/sync/OpfsSource';
 import type { FileFingerprint } from '#lib/sync/SyncSource';
-import { clearBaseline, initializePeerBaseline } from '#lib/sync/syncBaseline';
+import { initializePeerBaseline } from '#lib/sync/syncBaseline';
 import { getDeviceId } from '#lib/sync/ydocDevices';
 import {
 	deriveGroupId,
@@ -648,11 +648,17 @@ export class PeerPresence {
 	 * bucket).
 	 */
 	async evictPeer(persistentId: string): Promise<RevocationRecord> {
-		if (persistentId === this.myId) throw new Error('A device cannot evict itself.');
+		if (persistentId === this.myId) throw new Error('A device cannot remove itself.');
 		const target = this.trustedPeers.find((p) => p.id === persistentId) ?? null;
 		const record = await signRevocation(await getDeviceKey(), this.myId, persistentId);
 		await this.applyAccepted([
-			{ record, evictor: { name: this.myName } as TrustedPeer, subject: target, self: false }
+			{
+				record,
+				evictor: { name: this.myName } as TrustedPeer,
+				subject: target,
+				self: false,
+				own: true
+			}
 		]);
 		await this.broadcastRevocations([record]);
 		return record;
@@ -739,7 +745,7 @@ export class PeerPresence {
 		if (this.evicted.has(intro.id) || this.evicted.has(intro.subjectId)) {
 			await db.introductions.delete(id);
 			await this.reloadIntroductions();
-			throw new Error('That device was evicted from the group.');
+			throw new Error('That device was removed.');
 		}
 		// Trust the first introducer still trusted: it is whom this approval rests on.
 		// The introducer may have switched to a key-derived ID since it vouched: find it by either.
@@ -888,7 +894,7 @@ export class PeerPresence {
 		const keyId = await deviceIdFromPublicKey(peer.publicKey);
 		const tombstoned = [peer.id, keyId].filter((id) => this.evicted.has(id));
 		if (tombstoned.length) {
-			if (!peer.readmit) throw new Error('This device was evicted from the group.');
+			if (!peer.readmit) throw new Error('This device was removed.');
 			await clearTombstones(tombstoned);
 			await this.reloadRevocations();
 		}
@@ -962,22 +968,6 @@ export class PeerPresence {
 			publicKey: peer.publicKey,
 			previousId: peer.migration.from
 		});
-	}
-
-	async removeTrust(persistentId: string): Promise<void> {
-		// Without clearBaseline, pairing again would inherit a baseline from before the
-		// devices diverged and none of their real differences would show up.
-		// One transaction: a record without its baseline (or vice versa) must never be left behind.
-		await db.transaction('rw', db.peers, db.peerSyncBaseline, async () => {
-			await db.peers.delete(persistentId);
-			await clearBaseline(persistentId);
-		});
-		this.trustedPeers = await db.peers.toArray();
-		const updated = { ...this.peersMap };
-		for (const [tid, p] of Object.entries(updated)) {
-			if (p.persistentId === persistentId) updated[tid] = { ...p, isTrusted: false };
-		}
-		this.peersMap = updated;
 	}
 
 	/** Whether the peer behind this trystero ID is a read-only peer: its data is never merged here. */

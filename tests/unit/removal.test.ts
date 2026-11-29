@@ -31,7 +31,15 @@ import { syncFolderNow } from '#lib/services/folder/crdtSync';
 import { configuredFolders } from '#lib/services/folder/folders';
 import { openFolder } from '#lib/services/folder/storage';
 import { setHistoryFiles, snapshotName } from '#lib/services/history/history';
-import { cleanUpRemovals, loadPendingRemovals, removeDevice } from '#lib/services/removal';
+import {
+	checkRemoval,
+	cleanUpRemovals,
+	dismissPendingRemoval,
+	listPendingCleanUps,
+	loadPendingRemovals,
+	removeDevice,
+	retryPendingRemovals
+} from '#lib/services/removal';
 import { flush, resetUploadQueue } from '#lib/services/uploadQueue';
 import { CrdtScxStore } from '#lib/storage/crdtScxStore';
 import { CrdtSettingsStore } from '#lib/storage/crdtSettingsStore';
@@ -167,6 +175,52 @@ describe('removing a device', () => {
 	});
 });
 
+describe('before and after', () => {
+	it('counts the snapshots that would go, and changes nothing', async () => {
+		await fillFolder();
+		// Only what is not a delta, which these made-up files cannot be read as.
+		await server.delete('crdt/xacts/gone.1.upd');
+		await server.delete('crdt/settings/gone-old.ydoc');
+		const before = names();
+
+		const check = await checkRemoval(['gone', 'gone-old']);
+
+		expect(check).toMatchObject({ snapshots: 1, unchecked: [], storage: true });
+		expect(names()).toEqual(before);
+	});
+
+	it('says what it could not check, with the snapshots it saw', async () => {
+		await fillFolder();
+
+		const check = await checkRemoval(['gone', 'gone-old']);
+
+		expect(check.snapshots).toBe(1);
+		expect(check.unchecked).toMatchObject([{ channel: 'webdav' }]);
+	});
+
+	it('says so when there is no storage to check', async () => {
+		await db.deviceSettings.delete(DeviceSettingKeys.webdavSettings);
+
+		expect(await checkRemoval(['gone'])).toMatchObject({ storage: false, unchecked: [] });
+	});
+
+	it('gives this device no notice of its own removal', async () => {
+		await trustedGone();
+
+		await removeDevice('gone');
+
+		expect((await db.revocations.get('gone'))?.seen).toBe(true);
+	});
+
+	it('is no longer passed on once the device is trusted again', async () => {
+		await removeDevice('gone');
+
+		await trustDevice('gone', 'Old phone');
+
+		expect((await db.revocations.get('gone'))?.status).toBe('readmitted');
+	});
+});
+
 describe('storage that cannot be reached', () => {
 	it('is pending, with the device removed here already', async () => {
 		await trustedGone();
@@ -216,6 +270,29 @@ describe('storage that cannot be reached', () => {
 
 		expect(ofRemoved()).toEqual([]);
 		expect(await loadPendingRemovals()).toEqual([]);
+	});
+
+	it('is listed, until a person gives up on it', async () => {
+		await pendingRemoval();
+		expect(await listPendingCleanUps()).toMatchObject([
+			{ device: 'gone', name: 'Old phone', folders: [{ channel: 'webdav', configured: true }] }
+		]);
+		await db.deviceSettings.delete(DeviceSettingKeys.webdavSettings);
+		expect((await listPendingCleanUps())[0].folders[0].configured).toBe(false);
+
+		await dismissPendingRemoval('gone');
+
+		expect(await listPendingCleanUps()).toEqual([]);
+		expect(ofRemoved()).not.toEqual([]);
+		expect((await db.revocations.get('gone'))?.status).toBe('evicted');
+	});
+
+	it('is tried again when asked', async () => {
+		await pendingRemoval();
+
+		expect(await retryPendingRemovals()).toEqual([]);
+
+		expect(ofRemoved()).toEqual([]);
 	});
 
 	it('keeps the data of a device that was approved again meanwhile', async () => {

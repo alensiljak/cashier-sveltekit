@@ -23,7 +23,7 @@ The first three are merged: only the changes since the last upload are sent, as 
 
 If other devices have uploaded shared settings to the folder, you have to trust at least one of them before yours sync. The first time shared settings that were set up separately meet, Cashier asks about those that differ. See [Sync](/help/sync).
 
-Only what trusted devices uploaded is merged into yours. **Devices**, further down the page, opens [the list of devices](/help/devices), where you trust a device, mark it read-only, remove it, or delete its files from the folder.
+Only what trusted devices uploaded is merged into yours. **Devices**, further down the page, opens [the list of devices](/help/devices), where you trust a device, mark it read-only, or remove it, which also deletes its files from the folder.
 
 The uploaded changes pile up in the folder. **Compact now** (at the bottom of the page) folds them into one snapshot and deletes the files every device has already applied. This also happens automatically after enough uploads. A device that was away for a long time simply takes the snapshot.
 

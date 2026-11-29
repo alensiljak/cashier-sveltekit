@@ -7,6 +7,7 @@ import { TrustedPeer } from '#lib/data/model';
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import { deviceIdFromPublicKey, fingerprintOfKey, getDeviceKey } from '#lib/sync/deviceKey';
 import { matchLegacy, replaceTrustedRecord } from '#lib/sync/identityMigration';
+import { clearTombstones } from '#lib/sync/revocations';
 
 /** The documents synced between devices (see also `DOC_KINDS` in deltaSync.ts). */
 export type DocKind = 'xacts' | 'scx' | 'settings';
@@ -36,10 +37,13 @@ export async function trustDevice(
 	publicKey?: string,
 	previousId?: string
 ): Promise<TrustedPeer> {
+	if (publicKey && (await deviceIdFromPublicKey(publicKey)) !== deviceId) {
+		throw new Error('The key does not belong to this device ID.');
+	}
+	// A person trusting a removed device approves it again. Left standing, its removal would still
+	// be passed on to the others.
+	await clearTombstones([deviceId, ...(previousId ? [previousId] : [])]);
 	if (publicKey) {
-		if ((await deviceIdFromPublicKey(publicKey)) !== deviceId) {
-			throw new Error('The key does not belong to this device ID.');
-		}
 		// A device that switched from a legacy ID replaces its old record, keeping its label and flags.
 		const legacy = matchLegacy({ id: deviceId, publicKey, previousId }, await db.peers.toArray());
 		if (legacy) {

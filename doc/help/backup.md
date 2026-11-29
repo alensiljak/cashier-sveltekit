@@ -80,7 +80,7 @@ Restoring changes this device only. If you sync afterwards, anything in the back
 
 - **Shared settings** overwrite those on the device. Settings that the backup does not have stay, and nothing is deleted. Untick them to keep your current settings. To get only the backup's settings, destroy the shared settings first (see below). Empty settings are not restored. On a new device, or after a destroy, the settings are loaded with their history, so a later sync brings what changed after the backup without asking. Otherwise the backup's values count as new changes, which a sync sends to your other devices. Files of backup format 1 and 2 have no such history: their values always count as new changes.
 - **Working set** and **scheduled transactions** are merged with what is there. Before you restore, the page shows how many records of each would be added, changed and deleted.
-- **This device** overwrites the device settings the file has; others stay. **Trusted devices** are added: none is overwritten, and a device you evicted is not brought back. Notifications are turned on only if the browser already allows them here. Otherwise turn them on in [Settings](/help/settings). The reminder time is always restored.
+- **This device** overwrites the device settings the file has; others stay. **Trusted devices** are added: none is overwritten, and a device you removed is not brought back. Notifications are turned on only if the browser already allows them here. Otherwise turn them on in [Settings](/help/settings). The reminder time is always restored.
 - **Credentials**: each connection and key in the file replaces the local one as a whole; the others stay. The exception is the **security key**: if this device has one set and the file holds another, yours is kept, with the hash that checks it, and the page says so. To use the file's key, change it in [Settings](/help/settings), which asks for the current one. Without credentials, a secret already on this device is kept only if it belongs to the same connection.
 
 Files of backup format 2 encrypt only their credentials, with a passphrase of their own, which the page asks for. Leave it empty, or enter a wrong one, and everything else is still restored; restore the file again to get the credentials.
@@ -98,9 +98,9 @@ After restoring on a new device:
 
 ### Trusted devices
 
-**Restore trusted devices only from a file you trust.** A trusted device can send data to this one. The page shows how many the file holds and how many would be added. Devices already on the list, and ones you evicted, are not added.
+**Restore trusted devices only from a file you trust.** A trusted device can send data to this one. The page shows how many the file holds and how many would be added. Devices already on the list, and ones you removed, are not added.
 
-An old backup can trust a device that you evicted later. A new device does not know about the eviction until it receives it from another one, so check the [Devices](/help/devices) page after restoring an old file.
+An old backup can trust a device that you removed later. A new device does not know about the removal until it receives it from another one, so check the [Devices](/help/devices) page after restoring an old file.
 
 ### Merging and starting over
 

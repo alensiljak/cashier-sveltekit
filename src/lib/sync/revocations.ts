@@ -87,6 +87,8 @@ export interface AcceptedRevocation {
 	subject: TrustedPeer | null;
 	/** The record evicts this device itself. */
 	self: boolean;
+	/** This device made the removal, so it needs no notice of it. */
+	own?: boolean;
 }
 
 /**
@@ -154,7 +156,7 @@ export async function applyRevocation(
 			fingerprint,
 			byName: evictor.name,
 			receivedAt: now.toISOString(),
-			seen: false
+			seen: !!accepted.own
 		})
 	);
 	await db.transaction(

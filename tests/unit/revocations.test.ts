@@ -248,7 +248,7 @@ describe('what an eviction blocks on a device', () => {
 
 		await expect(
 			presence.trustVerified({ id: old.id, name: 'Old phone', publicKey: old.key.publicKey })
-		).rejects.toThrow('evicted');
+		).rejects.toThrow('was removed');
 		expect(await db.peers.get(old.id)).toBeUndefined();
 
 		await presence.trustVerified({
@@ -290,7 +290,7 @@ describe('what an eviction blocks on a device', () => {
 			})
 		);
 		await presence.reloadIntroductions();
-		await expect(presence.approveIntroduction(old.id)).rejects.toThrow('evicted');
+		await expect(presence.approveIntroduction(old.id)).rejects.toThrow('was removed');
 		expect(await db.introductions.get(old.id)).toBeUndefined();
 	});
 

@@ -10,8 +10,10 @@
 	import Notifier from '#lib/utils/notifier';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
 	import { trustDevice } from '#lib/sync/ydocDevices';
-	import { unseenDevices, UNSEEN_WINDOW_MS } from '#lib/sync/lastSeen';
-	import { configuredFolders, loadWebDavSettings } from '#lib/services/folder/folders';
+	import RemoveDeviceDialog from '#lib/components/RemoveDeviceDialog.svelte';
+	import PendingRemovals from '#lib/components/PendingRemovals.svelte';
+	import { listPendingCleanUps, type PendingCleanUp } from '#lib/services/removal';
+	import { configuredFolders } from '#lib/services/folder/folders';
 	import type { Folder } from '#lib/services/folder/storage';
 	import {
 		describeUse,
@@ -34,6 +36,7 @@
 	/** Why a folder's devices could not be listed. */
 	let problems = $state<string[]>([]);
 	let loading = $state(false);
+	let pending = $state.raw<PendingCleanUp[]>([]);
 
 	const devices = $derived(self ? listDevices(self, presence.trustedPeers, listings) : []);
 
@@ -45,7 +48,9 @@
 		try {
 			await peerConnection.ensureInit();
 			await presence.reloadTrustedPeers();
+			await presence.reloadRevocations();
 			self = await loadSelfDevice();
+			pending = await listPendingCleanUps();
 			const folders: Folder[] = await configuredFolders();
 			const results = await Promise.allSettled(folders.map(listFolderDevices));
 			listings = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
@@ -114,31 +119,6 @@
 		await load();
 	}
 
-	let deleting = $state.raw<ListedDevice | null>(null);
-
-	const webDavPlace = (d: ListedDevice) => d.places.find((p) => p.channel === 'webdav');
-
-	async function confirmDelete() {
-		if (!deleting) return;
-		const d = deleting;
-		deleting = null;
-		try {
-			const dav = await loadWebDavSettings();
-			if (!dav?.url) throw new Error('WebDAV is not configured');
-			const { WebDavClient } = await import('#lib/utils/webdav');
-			const { forgetWebDavDevice } = await import('#lib/services/webdavDelta');
-			const client = new WebDavClient(dav.url, dav.username, dav.password);
-			let deleted = 0;
-			for (const id of webDavPlace(d)?.ids ?? []) {
-				deleted += (await forgetWebDavDevice(client, id)).deleted;
-			}
-			Notifier.success(`${deleted} file(s) of ${nameOf(d)} deleted`);
-		} catch (e) {
-			Notifier.error(`Delete error: ${message(e)}`);
-		}
-		await load();
-	}
-
 	let renaming = $state<string | null>(null);
 	let renameText = $state('');
 
@@ -152,109 +132,11 @@
 		renaming = null;
 	}
 
-	let evictDialog = $state<HTMLDialogElement>();
-	let evicting = $state<Trusted | null>(null);
-	let evictError = $state('');
+	let removing = $state.raw<ListedDevice | null>(null);
 
-	let evictCleanUp = $state(true);
-	let evictHasBucket = $state(false);
-	let evictBusy = $state(false);
-
-	async function startEvict(tp: Trusted) {
-		const { loadS3Config, isS3Configured } = await import('#lib/services/s3Config');
-		const cfg = await loadS3Config();
-		evictHasBucket = isS3Configured(cfg) && navigator.onLine;
-		evictCleanUp = true;
-		evicting = tp;
-		evictError = '';
-		evictDialog?.showModal();
-	}
-
-	async function confirmEvict() {
-		if (!evicting) return;
-		evictBusy = true;
-		try {
-			if (evictHasBucket && evictCleanUp) {
-				// While it is still trusted: what it uploaded is merged and kept first, then its files go.
-				const { loadS3Config } = await import('#lib/services/s3Config');
-				const { forgetBucketDevice } = await import('#lib/services/s3CrdtSync');
-				await forgetBucketDevice((await loadS3Config())!, evicting.id);
-			}
-			await presence.evictPeer(evicting.id);
-			Notifier.info(`${evicting.name} evicted`);
-			evictDialog?.close();
-			evicting = null;
-			void load();
-		} catch (e) {
-			evictError = message(e);
-		} finally {
-			evictBusy = false;
-		}
-	}
-
-	let unseenDialog = $state<HTMLDialogElement>();
-	const unseen = $derived(unseenDevices(presence.trustedPeers));
-
-	async function removeUnseen() {
-		const ids = unseen.map((p) => p.id);
-		for (const id of ids) await presence.removeTrust(id);
-		Notifier.info(`Removed ${ids.length} device(s)`);
-		unseenDialog?.close();
-	}
-
-	let removeDialog = $state<HTMLDialogElement>();
-	let removing = $state<Trusted | null>(null);
-	let cleanUp = $state(true);
-	let busy = $state(false);
-	let failure = $state('');
-
-	/** Removes the trust at once, or asks first when the device may have left data in the S3 bucket. */
-	async function startRemove(tp: Trusted) {
-		const { loadS3Config, isS3Configured } = await import('#lib/services/s3Config');
-		const cfg = await loadS3Config();
-		if (!isS3Configured(cfg) || !navigator.onLine) {
-			await removeTrust(tp.id);
-			return;
-		}
-		removing = tp;
-		cleanUp = true;
-		failure = '';
-		removeDialog?.showModal();
-	}
-
-	async function removeTrust(persistentId: string) {
-		await presence.removeTrust(persistentId);
-		Notifier.info('Trust removed');
-	}
-
-	async function confirmRemove() {
-		if (!removing) return;
-		busy = true;
-		failure = '';
-		try {
-			if (cleanUp) {
-				const { loadS3Config } = await import('#lib/services/s3Config');
-				const { forgetBucketDevice } = await import('#lib/services/s3CrdtSync');
-				const { deleted } = await forgetBucketDevice((await loadS3Config())!, removing.id);
-				Notifier.info(`Removed ${deleted} object(s) of the device from the bucket`);
-			}
-			await removeTrust(removing.id);
-			removeDialog?.close();
-			removing = null;
-			void load();
-		} catch (e) {
-			// The device is still trusted, so its data can be merged once the problem is fixed.
-			failure = message(e);
-		} finally {
-			busy = false;
-		}
-	}
-
-	async function removeWithoutCleanUp() {
-		if (!removing) return;
-		await removeTrust(removing.id);
-		removeDialog?.close();
+	function onRemoveClosed(removed: boolean) {
 		removing = null;
+		if (removed) void load();
 	}
 </script>
 
@@ -269,6 +151,7 @@
 		<div class="mx-auto max-w-2xl space-y-3">
 			<RestoredDeviceNotice />
 			<EvictionNotices {presence} />
+			<PendingRemovals {pending} onchange={load} />
 
 			<div class="flex items-center justify-between gap-2">
 				<p class="text-xs opacity-60">
@@ -334,7 +217,7 @@
 								{:else}
 									<span class="badge badge-warning badge-sm">not trusted</span>
 									{#if presence.evicted.has(d.id)}
-										<span class="badge badge-error badge-sm">evicted</span>
+										<span class="badge badge-error badge-sm">removed</span>
 									{/if}
 								{/if}
 							</p>
@@ -385,35 +268,21 @@
 						<div class="flex shrink-0 flex-col items-end gap-1">
 							{#if tp}
 								<button class="btn btn-ghost btn-sm" onclick={() => startRename(tp)}>Rename</button>
-								<button class="btn btn-ghost btn-sm text-error" onclick={() => startRemove(tp)}>
-									Remove
-								</button>
-								{#if tp.publicKey}
-									<button class="btn btn-ghost btn-sm text-error" onclick={() => startEvict(tp)}>
-										Evict
-									</button>
-								{/if}
 							{:else if !d.self}
 								<button class="btn btn-outline btn-sm" onclick={() => startTrust(d)}>
 									<UserCheckIcon size={14} />
 									{d.info.replaces ? 'Replace' : 'Trust'}
 								</button>
 							{/if}
-							{#if !d.self && webDavPlace(d)}
-								<button class="btn btn-ghost btn-sm text-error" onclick={() => (deleting = d)}>
-									Delete WebDAV files
+							{#if !d.self}
+								<button class="btn btn-ghost btn-sm text-error" onclick={() => (removing = d)}>
+									Remove
 								</button>
 							{/if}
 						</div>
 					</li>
 				{/each}
 			</ul>
-
-			{#if unseen.length > 0}
-				<button class="btn btn-outline btn-sm" onclick={() => unseenDialog?.showModal()}>
-					Remove devices not seen for {UNSEEN_WINDOW_MS / 86400000}+ days ({unseen.length})
-				</button>
-			{/if}
 		</div>
 	</section>
 
@@ -460,123 +329,13 @@
 		</div>
 	{/if}
 
-	{#if deleting}
-		<div class="modal modal-open">
-			<div class="modal-box">
-				<h3 class="text-lg font-bold">Delete WebDAV files?</h3>
-				<p class="py-4 text-sm">
-					The files of <strong>{nameOf(deleting)}</strong> will be removed from the WebDAV folder.
-					{#if deleting.peer}
-						What it uploaded is merged here first and kept for the other devices.
-					{:else}
-						It is not trusted, so what it uploaded is not merged.
-					{/if}
-					Records already merged into this device stay here.
-				</p>
-				<div class="modal-action">
-					<button class="btn btn-ghost" onclick={() => (deleting = null)}>Cancel</button>
-					<button class="btn btn-error" onclick={confirmDelete}>Delete</button>
-				</div>
-			</div>
-			<button class="modal-backdrop" aria-label="Close" onclick={() => (deleting = null)}></button>
-		</div>
+	{#if removing}
+		<RemoveDeviceDialog
+			deviceId={removing.id}
+			ids={[...new Set([removing.id, ...removing.places.flatMap((p) => p.ids)])]}
+			name={nameOf(removing)}
+			fingerprint={removing.fingerprint}
+			onclose={onRemoveClosed}
+		/>
 	{/if}
-
-	<dialog bind:this={unseenDialog} class="modal">
-		<div class="modal-box">
-			<h3 class="text-lg font-bold">Remove unseen devices?</h3>
-			<p class="py-3 text-sm">
-				These devices have not been seen for over {UNSEEN_WINDOW_MS / 86400000} days. They are removed
-				from this device only; data they uploaded stays in the S3 bucket or WebDAV folder. A removed device
-				can be paired again. For a lost or stolen device, use Evict instead.
-			</p>
-			<ul class="space-y-1 pb-3 text-sm">
-				{#each unseen as tp (tp.id)}
-					<li class="flex items-baseline justify-between gap-2">
-						<DeviceLabel name={tp.name} fingerprint={tp.fingerprint} />
-						<span class="text-xs opacity-60">{formatDate(tp.lastSeen || tp.trustedAt)}</span>
-					</li>
-				{/each}
-			</ul>
-			<div class="modal-action">
-				<button class="btn btn-ghost" onclick={() => unseenDialog?.close()}>Cancel</button>
-				<button class="btn btn-error" onclick={removeUnseen}>Remove {unseen.length}</button>
-			</div>
-		</div>
-		<form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
-	</dialog>
-
-	<dialog bind:this={evictDialog} class="modal" onclose={() => (evicting = null)}>
-		<div class="modal-box">
-			<h3 class="text-lg font-bold">Evict {evicting?.name}?</h3>
-			<p class="py-3 text-sm">
-				Use this for a lost or stolen device. Every trusted device that hears of it stops trusting
-				{evicting?.name}: nothing is merged from it or served to it, and nobody introduces it. A
-				device that is offline learns of it when it next connects.
-			</p>
-			<p class="pb-3 text-sm opacity-70">
-				It keeps the data it already has. Change the S3/WebDAV credentials, and your security key,
-				as well if it holds them. To bring it back, pair with it again on each device.
-			</p>
-			{#if evictHasBucket}
-				<label class="flex cursor-pointer items-start gap-2 pb-3">
-					<input type="checkbox" class="checkbox checkbox-sm mt-0.5" bind:checked={evictCleanUp} />
-					<span class="text-sm">
-						Also delete its data from the S3 bucket. What it uploaded is merged here and kept for
-						the other devices first.
-					</span>
-				</label>
-			{/if}
-			<p class="pb-3 text-xs opacity-60">
-				The eviction is also written to the S3 bucket or WebDAV folder at the next sync, for devices
-				that are not online together.
-			</p>
-			{#if evictError}<p class="text-error text-sm">{evictError}</p>{/if}
-			<div class="modal-action">
-				<button class="btn btn-ghost" disabled={evictBusy} onclick={() => evictDialog?.close()}>
-					Cancel
-				</button>
-				<button class="btn btn-error" disabled={evictBusy} onclick={confirmEvict}>
-					{#if evictBusy}<span class="loading loading-spinner loading-sm"></span>{/if}
-					Evict
-				</button>
-			</div>
-		</div>
-		<form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
-	</dialog>
-
-	<dialog bind:this={removeDialog} class="modal" onclose={() => (removing = null)}>
-		<div class="modal-box">
-			<h3 class="text-lg font-bold">Remove {removing?.name}?</h3>
-			<p class="py-3 text-sm">
-				Its data will no longer be merged on this device. The S3 bucket may still hold what it
-				uploaded.
-			</p>
-			<label class="flex cursor-pointer items-start gap-2">
-				<input type="checkbox" class="checkbox checkbox-sm mt-0.5" bind:checked={cleanUp} />
-				<span class="text-sm">
-					Also delete its data from the S3 bucket. What it uploaded is merged here and kept for the
-					other devices first; its own files and manifest are then deleted.
-				</span>
-			</label>
-			{#if failure}
-				<p class="text-error mt-3 text-sm">{failure}</p>
-			{/if}
-			<div class="modal-action">
-				<button class="btn btn-ghost" disabled={busy} onclick={() => removeDialog?.close()}>
-					Cancel
-				</button>
-				{#if failure}
-					<button class="btn btn-warning" disabled={busy} onclick={removeWithoutCleanUp}>
-						Remove anyway
-					</button>
-				{/if}
-				<button class="btn btn-error" disabled={busy} onclick={confirmRemove}>
-					{#if busy}<span class="loading loading-spinner loading-sm"></span>{/if}
-					Remove
-				</button>
-			</div>
-		</div>
-		<form method="dialog" class="modal-backdrop"><button aria-label="Close">close</button></form>
-	</dialog>
 </main>

@@ -20,9 +20,29 @@ If other devices have uploaded shared settings, trust at least one of them, or y
 
 You can **Rename** a trusted device. This changes its name on this device only; the name it announces is shown below yours. **Read-only** keeps a device on the list, but ignores its data.
 
-## Removing
+## Removing a device
 
-- **Remove** ends the trust on this device. With S3 set up, you can also delete the device's data from the bucket. What it uploaded is merged here first and kept for the other devices.
-- **Evict** is for a lost or stolen device. Your other trusted devices stop trusting it too, once they hear of it. It keeps the data it has, so also change the storage credentials, and your security key, if it holds them.
-- **Delete WebDAV files** deletes the device's files from the WebDAV folder. If you trust it, its changes are merged here and kept for the other devices first.
-- **Remove devices not seen for 30+ days** ends the trust of all of them on this device. Their uploaded files stay.
+Use **Remove** for a device that is lost, stolen, replaced or no longer used. It works for any device on the list except this one, trusted or not, also for one that no longer syncs.
+
+Before anything happens, Cashier says what would be lost:
+
+- records the device uploaded that are **not merged here**. Removing does not merge them. To keep them, cancel, trust the device if needed, and sync first. Records that another device has already merged stay.
+- its [history](/help/history) snapshots in the bucket and folder, which are deleted.
+
+If something cannot be checked, for example without a connection, it says so, and you can remove the device anyway. Peer Sync keeps no files, so with only Peer Sync there is nothing to check.
+
+Removing asks for your [security key](/help/storage-encryption). Then:
+
+- this device stops trusting it, and your other devices do too once they hear of it: nothing is merged from it or sent to it
+- its changes, its list of Beancount files and its snapshots are deleted from S3 and WebDAV. The Beancount files stay, as your devices share them
+- your other devices each upload all their data once, so that the storage stays complete
+
+The removed device keeps the data it has, and its saved credentials. If it was lost or stolen, **change the storage credentials** at your provider, and your security key, if it holds them.
+
+To use a removed device again, pair with it again, or tap **Trust** if it is on the list, on each device.
+
+## Data still to delete
+
+If S3 or WebDAV cannot be reached, the device is removed all the same, and deleting its data stays **pending**. [Sync now](/help/sync) and uploads try again, and so does **Try again** on this page, also with automatic upload off. If you trust the device again meanwhile, its data stays.
+
+**Stop trying** gives up: the device stays removed, and what is left stays in the storage. You need it when this device no longer has that connection.
