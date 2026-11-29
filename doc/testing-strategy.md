@@ -104,14 +104,21 @@ away. First case, deflaked 2026-11-29 (step 2 of the [faster-testing
 plan](projects/2026-11-29_faster-testing.md)): the `demoPage` onboarding wait
 had 2 failures in a back-to-back run (`sync-hub.spec.ts:15`,
 `user-flows.spec.ts:38`) — it now waits on `toHaveURL('/')` with a 30s timeout,
-since demo activation reloads the WASM ledger before navigating.
+since demo activation reloads the WASM ledger before navigating. Second case,
+deflaked 2026-11-29 (step 6): the `price-download` proxy-settings test raced
+the settings page's async initial load — the form was editable before
+`loadData()` had populated the fields, so a fast fill was clobbered and saved
+empty. The settings form is now disabled until the load completes (`loaded` in
+`settings/+page.svelte`), which also gives Playwright's actionability checks a
+readiness signal.
 
-Specs: `critical-journeys`, `user-flows`, `transaction-entry`, `reconcile`,
-`backup-restore`, `sync-hub`, `price-download`, `currency-converter`.
-`user-flows`, `reconcile` and `currency-converter` already have Vitest
-counterparts (component/integration, see above) and are slated for removal in
-step 6 of the faster-testing plan; `transaction-entry` stays as the one
-e2e happy path. Not yet covered: OPFS import/sync round-trip; WebDAV/S3
+Specs (smoke only, since step 6 of the faster-testing plan): `critical-journeys`
+(app shell + route sweep), one `transaction-entry` happy path, `backup-restore`
+(real download/OPFS round-trip, signatures, encryption), `sync-hub`,
+`price-download` (incl. the `/api/proxy` key + host-allowlist checks).
+`user-flows`, `reconcile` and `currency-converter` were removed in step 6 —
+their assertions live in the Vitest component/integration tests listed above.
+Not yet covered: OPFS import/sync round-trip; WebDAV/S3
 against a real server.
 
 Run: `npm run test:e2e`.

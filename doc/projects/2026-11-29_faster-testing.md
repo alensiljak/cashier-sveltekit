@@ -1,6 +1,6 @@
 # Faster Testing
 
-Status: In progress — steps 1–5 done 2026-11-29; step 6+ not started
+Status: In progress — steps 1–6 done 2026-11-29; steps 7–8 not started
 
 Progress is tracked with Markdown checkboxes in the Steps section below
 (`- [x]` done, `- [ ]` open); sub-tasks of step 5 get their own checkboxes.
@@ -104,13 +104,27 @@ keeping a one-to-one assertion mapping so no coverage is lost:
 
 ### 6. Slim the E2E set to a smoke suite
 
-- [ ] `critical-journeys`,
-- [ ] one `transaction-entry` happy path,
-- [ ] `backup-restore`,
-- [ ] `sync-hub`,
-- [ ] `price-download`
+- [x] **DONE 2026-11-29.** Deleted `user-flows.spec.ts`, `reconcile.spec.ts`,
+      `currency-converter.spec.ts` — every assertion in them has a Vitest
+      counterpart from step 5 (verified one-to-one by test name, see step 5
+      list). Kept as the smoke set (38 tests in 5 files, down from 55):
+- [x] `critical-journeys` (app shell + route sweep),
+- [x] one `transaction-entry` happy path (the spec is a single test already),
+- [x] `backup-restore` (real OPFS/download round-trip, signatures, encryption),
+- [x] `sync-hub`,
+- [x] `price-download` (incl. the `/api/proxy` key + host-allowlist checks)
 
 the browser-only behavior (PWA shell, real OPFS round-trip, P2P, proxy).
+`fixtures.ts` helpers (`addTransaction`, `fab`, `loadDemoData`) are all still
+used by the remaining specs. Spec list in `testing-strategy.md` updated.
+
+A flake surfaced in the smoke set itself and was fixed in the app, not retried:
+`price-download.spec.ts` "proxy URL and key … remembered" raced the settings
+page's async initial load — the form was editable while `loadData()` was still
+running, so the test's fill was clobbered by the loaded (empty) values and
+saved as empty. `src/routes/settings/+page.svelte` now disables the form
+controls and the save FAB until `loaded` (same pattern as
+`HistorySettings.svelte`), so Playwright's `fill` waits for readiness.
 
 ### 7. Per-batch checks
 

@@ -101,6 +101,8 @@
 	let notificationTime = $state<string>(NOTIFICATION_TIME_DEFAULT);
 	let proxyUrl = $state('');
 	let proxyKey = $state('');
+	// The form stays disabled until the initial load has populated the fields, so an
+	// edit made while loadData() is still running is not clobbered when it completes.
 	let loaded = $state(false);
 	let demoActive = $state(false);
 	let showDemoLoadConfirm = $state(false);
@@ -612,6 +614,7 @@
 					type="text"
 					placeholder="Assets:Investments"
 					bind:value={rootInvestmentAccount}
+					disabled={!loaded}
 				/>
 				{#if rootInvestmentDirty}
 					<button
@@ -639,6 +642,7 @@
 						type="text"
 						placeholder="EUR, USD…"
 						bind:value={currency}
+						disabled={!loaded}
 					/>
 					{#if currencyDirty}
 						<button
@@ -660,7 +664,12 @@
 		<div class="flex items-center gap-3">
 			<label for="date-format" class="flex-1 text-sm font-medium">Long Date Format</label>
 			<div class="flex shrink-0 items-center gap-1">
-				<select id="date-format" class="select select-sm w-40 rounded" bind:value={dateFormat}>
+				<select
+					id="date-format"
+					class="select select-sm w-40 rounded"
+					bind:value={dateFormat}
+					disabled={!loaded}
+				>
 					{#each dateFormatOptions as opt}
 						<option value={opt.value}>{opt.label}</option>
 					{/each}
@@ -685,6 +694,7 @@
 					id="short-date-format"
 					class="select select-sm w-40 rounded"
 					bind:value={shortDateFormat}
+					disabled={!loaded}
 				>
 					{#each shortDateFormatOptions as opt}
 						<option value={opt.value}>{opt.label}</option>
@@ -764,6 +774,7 @@
 				type="checkbox"
 				bind:checked={notificationsEnabled}
 				onchange={onNotificationsToggle}
+				disabled={!loaded}
 			/>
 		</div>
 
@@ -774,7 +785,7 @@
 				class="input input-sm w-28 shrink-0"
 				type="time"
 				bind:value={notificationTime}
-				disabled={!notificationsEnabled}
+				disabled={!loaded || !notificationsEnabled}
 			/>
 		</div>
 	</CashierCardTemplate>
@@ -790,6 +801,7 @@
 				class="toggle toggle-success shrink-0 bg-transparent bg-none"
 				type="checkbox"
 				bind:checked={ledgerCacheEnabled}
+				disabled={!loaded}
 			/>
 		</div>
 	</CashierCardTemplate>
@@ -813,6 +825,7 @@
 					autocomplete="off"
 					placeholder="https://…/api/proxy"
 					bind:value={proxyUrl}
+					disabled={!loaded}
 				/>
 				{#if proxyUrlDirty}
 					<button
@@ -837,6 +850,7 @@
 					autocomplete="off"
 					placeholder="Only when the proxy is protected"
 					bind:value={proxyKey}
+					disabled={!loaded}
 				/>
 				{#if proxyKeyDirty}
 					<button
@@ -872,6 +886,7 @@
 					type="checkbox"
 					checked={syncOptions[row.option]}
 					onchange={(e) => syncOptions.set(row.option, e.currentTarget.checked)}
+					disabled={!loaded}
 				/>
 				<label for="sync-{row.option}" class="flex-1 text-sm font-medium">{row.label}</label>
 				<a
@@ -986,7 +1001,7 @@
 		</CashierCardTemplate>
 	</div>
 
-	<Fab Icon={Check} onclick={saveSettings} />
+	<Fab Icon={Check} onclick={saveSettings} disabled={!loaded} />
 
 	{#if destroyTarget}
 		<DestroyStoreDialog target={destroyTarget} onclose={onDestroyClosed} />
