@@ -17,12 +17,15 @@ import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { getXactStore, subscribeXactStore } from '#lib/storage/xactStoreRegistry';
 import type { RemoteStore } from '#lib/sync/remoteStore';
 import { getDeviceId } from '#lib/sync/ydocDevices';
+import { noteSnapshotsRemoved } from './copyState';
 import { loadHistoryOptions } from './options';
 
 export const HISTORY_DIR = `${CASHIER_DATA_DIR}/history`;
 const KEEP_FILE = 'keep.json';
 /** `<time>_<device id>.json.gz`; the time sorts as text. */
-const SNAPSHOT_NAME = /^\d{8}T\d{9}Z_.+\.json\.gz$/;
+export const SNAPSHOT_NAME = /^\d{8}T\d{9}Z_.+\.json\.gz$/;
+export const snapshotName = (createdAt: string, device: string) =>
+	`${createdAt.replace(/[-:.]/g, '')}_${device}.json.gz`;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long after the last change the rules are checked, so that a run of changes counts once. */
 const CHECK_DELAY_MS = 5000;
@@ -150,6 +153,11 @@ function countChanged(before: Records, after: Records): number {
 
 // --- the files ---
 
+/** A snapshot's file as it is saved here, or null when it is gone. */
+export async function snapshotFile(name: string): Promise<Uint8Array<ArrayBuffer> | null> {
+	return (await files.get(name)) as Uint8Array<ArrayBuffer> | null;
+}
+
 async function readContent(name: string): Promise<Record<string, unknown>> {
 	const bytes = await files.get(name);
 	if (!bytes) throw new Error(`The snapshot ${name} is gone`);
@@ -243,12 +251,15 @@ async function prune(): Promise<void> {
 	// Throws when Keep cannot be told: nothing is removed then.
 	const keep = await readKeep();
 	const removable = (await listSnapshots()).filter((s) => s.own && !s.keep);
-	for (const { name } of removable.slice(limit)) {
+	const removed = removable.slice(limit).map((s) => s.name);
+	for (const name of removed) {
 		await files.delete(name);
 		infos.delete(name);
 		delete keep[name];
+		// One at a time, so that a copy is not forgotten when a later removal fails.
+		await noteSnapshotsRemoved([name]);
 	}
-	if (removable.length > limit) await writeKeep(keep);
+	if (removed.length) await writeKeep(keep);
 }
 
 /** Saves `data` as a new snapshot. Throws unless it is saved for certain. */
@@ -261,7 +272,7 @@ async function save(reason: SnapshotReason, data: CurrentData, now: Date): Promi
 	// A name that is taken (two in the same millisecond) gets the next millisecond.
 	for (let time = now.getTime(); ; time++) {
 		const createdAt = new Date(time).toISOString();
-		const name = `${createdAt.replace(/[-:.]/g, '')}_${device}.json.gz`;
+		const name = snapshotName(createdAt, device);
 		const info: SnapshotInfo = { createdAt, device, reason, counts };
 		const bytes = await encodeSnapshot(info, data.states);
 		if (!(await files.put(name, bytes, { onlyIfAbsent: true }))) continue;
@@ -275,6 +286,7 @@ async function save(reason: SnapshotReason, data: CurrentData, now: Date): Promi
 		// The snapshot is saved: a failed clean-up is no reason to say it is not.
 		await prune().catch((e) => console.warn('[history] Could not remove old snapshots:', e));
 		await deviceSettings.delete(DeviceSettingKeys.historyFirstDataAt);
+		for (const listener of listeners) listener();
 		return name;
 	}
 }
@@ -353,7 +365,7 @@ export function setKeep(name: string, keep: boolean): Promise<void> {
 
 const listeners = new Set<() => void>();
 
-/** Calls `callback` after an automatic or safety snapshot was made. Returns the unsubscribe function. */
+/** Calls `callback` after a snapshot was made. Returns the unsubscribe function. */
 export function onSnapshotSaved(callback: () => void): () => void {
 	listeners.add(callback);
 	return () => listeners.delete(callback);
@@ -369,11 +381,9 @@ export function watchHistory(): () => void {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let stopped = false;
 	const check = () =>
-		void checkHistory()
-			.then((name) => {
-				if (name) for (const listener of listeners) listener();
-			})
-			.catch((e) => console.warn('[history] Could not make an automatic snapshot:', e));
+		void checkHistory().catch((e) =>
+			console.warn('[history] Could not make an automatic snapshot:', e)
+		);
 	const changed = () => {
 		clearTimeout(timer);
 		timer = setTimeout(check, CHECK_DELAY_MS);

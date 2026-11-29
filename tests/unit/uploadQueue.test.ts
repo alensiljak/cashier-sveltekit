@@ -30,6 +30,8 @@ vi.mock('#lib/utils/notifier', () => ({
 
 import db from '#lib/data/db';
 import { DeviceSettingKeys, deviceSettings } from '#lib/settings';
+import { setHistoryFiles } from '#lib/services/history/history';
+import { MemoryRemoteStore } from '#lib/sync/remoteStore';
 import {
 	flush,
 	refreshWaiting,
@@ -96,6 +98,8 @@ beforeEach(async () => {
 	// What a previous test left as the delta-sync progress would say the folder holds more than it does.
 	await db.deviceSettings.clear();
 	resetDeltaSyncRegistry();
+	// No snapshots, unless a test makes one (see historyCopies.test.ts).
+	setHistoryFiles(new MemoryRemoteStore());
 	dbName = `test-upload-queue-${++dbCounter}`;
 	store = await openStore();
 	await store.append(xact());
@@ -156,7 +160,7 @@ describe('what waits', () => {
 
 		expect(stores.map((s) => s.kind)).toEqual(['xacts']);
 		expect(stores[0].changes).toMatchObject([{ action: 'add', record: { payee: 'Shop' } }]);
-		expect(waitingCount(stores)).toBe(1);
+		expect(waitingCount(queue())).toBe(1);
 		expect(get).not.toHaveBeenCalled();
 		expect(list).not.toHaveBeenCalled();
 	});
@@ -233,7 +237,7 @@ describe('while offline', () => {
 		await flush('webdav');
 
 		expect(deltaPuts()).toEqual([]);
-		expect(waitingCount(queue().waiting)).toBe(1);
+		expect(waitingCount(queue())).toBe(1);
 		expect(mocks.notifyFailure).not.toHaveBeenCalled();
 
 		online.mockReturnValue(true);
@@ -270,7 +274,7 @@ describe('automatic upload off', () => {
 		await flush('webdav');
 
 		expect(deltaPuts()).toEqual([]);
-		expect(waitingCount(queue().waiting)).toBe(1);
+		expect(waitingCount(queue())).toBe(1);
 	});
 
 	it('uploads on Upload now', async () => {

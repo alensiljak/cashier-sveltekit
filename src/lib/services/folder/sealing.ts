@@ -136,6 +136,11 @@ export class SealedRemoteStore implements RemoteStore {
 		private readonly sealing: Sealing
 	) {}
 
+	/** Whether the folder's files are encrypted. */
+	get encrypted(): boolean {
+		return this.sealing.write !== null;
+	}
+
 	list(prefix: string): Promise<RemoteObjectInfo[]> {
 		return this.inner.list(prefix);
 	}

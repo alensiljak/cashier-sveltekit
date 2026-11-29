@@ -168,7 +168,8 @@ export const DEVICE_RULES: Record<ValueOf<typeof DeviceSettingKeys>, BackupRule>
 	[DeviceSettingKeys.enableBankingBalances]: 'excluded',
 	[DeviceSettingKeys.securityKey]: { wholeSecret: 'securityKey' },
 	[DeviceSettingKeys.securityKeyHash]: 'plain',
-	[DeviceSettingKeys.historyFirstDataAt]: 'excluded'
+	[DeviceSettingKeys.historyFirstDataAt]: 'excluded',
+	[DeviceSettingKeys.historyCopies]: 'excluded'
 };
 /**
  * The device settings that travel in a backup outside the credentials group, with their secret

@@ -305,7 +305,10 @@ export const DeviceSettingKeys = {
 	securityKeyHash: 'securityKeyHash',
 	// When this device first had data for its history and no snapshot of it yet, from which the
 	// days to the first automatic one count. Shape: ISO string.
-	historyFirstDataAt: 'history.first-data-at'
+	historyFirstDataAt: 'history.first-data-at',
+	// Which history snapshots this device uploaded to a channel's folder, key
+	// `<this>:<folder id>`. Shape: CopyState (see services/history/copyState.ts). Device-only.
+	historyCopies: 'history.copies'
 } as const;
 
 /** The keys a shared setting can be written under. The importer configs have one each. */
@@ -328,7 +331,7 @@ export const isSharedSettingKey = (key: string): key is SettingKey =>
 export type DeviceSettingKey =
 	| (typeof DeviceSettingKeys)[keyof typeof DeviceSettingKeys]
 	| `${typeof DeviceSettingKeys.deltaSyncState | typeof DeviceSettingKeys.deltaSyncEpoch}:${string}`
-	| `${typeof DeviceSettingKeys.storageState}:${string}`;
+	| `${typeof DeviceSettingKeys.storageState | typeof DeviceSettingKeys.historyCopies}:${string}`;
 
 /** Imported on demand: the store's modules import this one. */
 const settingsStore = async () =>

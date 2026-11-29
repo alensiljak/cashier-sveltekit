@@ -14,7 +14,13 @@
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import Settings2Icon from '@lucide/svelte/icons/settings-2';
 	import { syncOptions } from '#lib/services/syncOptions.svelte';
-	import { flush, refreshAllWaiting, uploadQueue, waitingCount } from '#lib/services/uploadQueue';
+	import {
+		flush,
+		refreshAllWaiting,
+		uploadQueue,
+		waitingCount,
+		waitingText
+	} from '#lib/services/uploadQueue';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
 	import { syncHub } from '#lib/sync/hub';
 	import { checkWithNotice, syncWithNotice } from '#lib/sync/hubActions';
@@ -150,13 +156,11 @@
 							{/if}
 						</div>
 
-						{#if queue?.waiting.length && channel.id !== 'peer'}
+						{#if queue && waitingCount(queue) && channel.id !== 'peer'}
 							{@const id = channel.id}
-							{@const count = waitingCount(queue.waiting)}
 							<p class="flex flex-wrap items-center gap-2 text-sm" data-testid="waiting-{id}">
 								<ArrowUpIcon size={14} />
-								{count}
-								{count === 1 ? 'change waits' : 'changes wait'} to be uploaded.
+								{waitingText(queue)}
 								<a class="link" href={channel.href}>Preview</a>
 								<button
 									type="button"

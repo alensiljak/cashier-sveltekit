@@ -259,13 +259,14 @@ Done, except for the e2e tests, which have not been run since the change, and th
 
 ### Step 16c: history in the channels
 
-[Design](../backup.md#where-they-are). Needs step 16b.
+[Design](../backup.md#where-they-are). Needs step 16b. Done, except for the test by hand. The code is in `services/history/copies.ts` and `services/folder/snapshotForm.ts`.
 
-- [ ] Copying to the channels: own snapshots only, each once; download another device's when it is opened
-- [ ] **Decided with the user:** snapshots are not uploaded automatically. A waiting one shows as a pending change, in the channel's status and in the notice about uploads. **Upload now** and **Sync now** upload them. Review this in daily use
-- [ ] Snapshots in remote storage have the form of a saved file; converting them when the encryption or the security key changes
-- [ ] Removing the copies of removed own snapshots
-- [ ] Tests: a deleted copy does not come back, conversion, a readable snapshot in encrypted storage, a name that does not match the content
+- [x] Copying to the channels: own snapshots only, each once; download another device's when it is opened. Opening has no screen yet: `listCopies` and `downloadSnapshot` are for step 17. A downloaded one is not added to the local history. The History screen shows where this device uploaded each of its snapshots, from what it saved
+- [x] **Decided with the user:** snapshots are not uploaded automatically. A waiting one shows as a pending change, in the channel's status and in the notice about uploads. **Upload now** and **Sync now** upload them. Review this in daily use
+- [x] Snapshots in remote storage have the form of a saved file; converting them when the encryption or the security key changes
+- [x] Removing the copies of removed own snapshots
+- [x] Tests: a deleted copy does not come back, conversion, a readable snapshot in encrypted storage, a name that does not match the content (`tests/unit/historyCopies.test.ts`)
+- [ ] By hand, with S3 and WebDAV: a waiting snapshot on the Sync page, the home card and the channel page; **Upload now** and **Sync now**; automatic upload leaving it; changing the security key and turning encryption off with copies present; a copy downloaded by hand and opened on the restore page
 
 ## Step 17: sources, the browser and restore
 
@@ -273,6 +274,7 @@ Done, except for the e2e tests, which have not been run since the change, and th
 
 - [ ] One way to open a source: snapshot, saved file, remote storage, peer
 - [ ] The browser: the content of a source and its differences from this device
+- [ ] The History screen lists the snapshots that the channels hold, those of other devices too, with where each has copies, and opens them
 - [ ] Partial restore, writing the chosen records as new changes
 - [ ] Full restore, with a safety snapshot; the warning for lists without history
 - [ ] Initialize, including the case where both sides have data

@@ -29,15 +29,17 @@ export async function channelFolder(id: Folder['channel']): Promise<Folder> {
 async function checkFolder(folder: Folder): Promise<ChannelCheck> {
 	const { fetchCrdtSyncStatus } = await import('#lib/services/folder/crdtSync');
 	const { fetchFileSyncStatus } = await import('#lib/services/folder/fileCompare');
-	const [crdt, overview] = await Promise.all([
+	const { waitingSnapshots } = await import('#lib/services/history/copies');
+	const [crdt, overview, snapshots] = await Promise.all([
 		fetchCrdtSyncStatus(folder),
-		fetchFileSyncStatus(folder)
+		fetchFileSyncStatus(folder),
+		waitingSnapshots(folder.id)
 	]);
 	const stores = Object.values(crdt);
 	const files: FileCounts = { ...overview.beancount };
 	const pending = {
 		// What waits for the user is not in sync: it counts as changes the storage lacks.
-		upload: stores.some((s) => s.upload || s.held) || files.upload > 0,
+		upload: stores.some((s) => s.upload || s.held) || files.upload > 0 || snapshots.length > 0,
 		download: stores.some((s) => s.download) || files.download > 0,
 		files
 	};

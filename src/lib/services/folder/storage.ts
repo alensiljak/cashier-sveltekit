@@ -29,6 +29,7 @@ import {
 	unseal,
 	type FolderKey
 } from './sealing';
+import { convertedSnapshot, SNAPSHOT_PREFIX } from './snapshotForm';
 import { askAboutStorage } from './storageQuestion';
 import { discardProgress, loadStorageState, updateStorageState } from './storageState';
 
@@ -47,7 +48,7 @@ export interface Folder {
 }
 
 /** Everything of Cashier's that a folder holds, besides the marker. */
-const FILE_PREFIXES = ['crdt/', 'data/', 'manifests/', 'devices/', 'revocations/'];
+const FILE_PREFIXES = ['crdt/', 'data/', 'manifests/', 'devices/', 'revocations/', SNAPSHOT_PREFIX];
 
 export type StorageIssue =
 	/** Encryption needs the security key, and this device has none saved. */
@@ -132,7 +133,7 @@ function serial<T>(folder: Folder, task: () => Promise<T>): Promise<T> {
 export async function openFolder(
 	folder: Folder,
 	{ passive = false }: { passive?: boolean } = {}
-): Promise<RemoteStore> {
+): Promise<SealedRemoteStore> {
 	try {
 		return await serial(folder, () => open(folder, passive, 0));
 	} catch (e) {
@@ -148,7 +149,7 @@ const sealedStore = (folder: Folder, marker: StorageMarker, key: FolderKey | nul
 	});
 
 /** `depth` stops a folder that keeps changing from being looked at forever. */
-async function open(folder: Folder, passive: boolean, depth: number): Promise<RemoteStore> {
+async function open(folder: Folder, passive: boolean, depth: number): Promise<SealedRemoteStore> {
 	const fail = (issue: StorageIssue) => new StorageError(issue, folder);
 	if (depth > 3) throw new Error(`${folder.label} keeps changing. Try again later.`);
 	const again = () => open(folder, passive, depth + 1);
@@ -362,6 +363,26 @@ async function resume(
 		return fromEntry ? null : raw;
 	};
 
+	/** Snapshots dealt with: telling the form of one takes a key derivation, so once is enough. */
+	const snapshots = new Set<string>();
+	const newContentOf = async (name: string): Promise<Uint8Array | null> => {
+		const isSnapshot = name.startsWith(SNAPSHOT_PREFIX);
+		if (snapshots.has(name)) return null;
+		const raw = await folder.files.get(name);
+		if (!raw) return null;
+		if (!isSnapshot) {
+			const content = await contentOf(name, raw);
+			return content && to ? seal(to, name, content) : content;
+		}
+		const converted = await convertedSnapshot(
+			raw as Uint8Array<ArrayBuffer>,
+			from ? passphrases.from : null,
+			to ? passphrases.to : null
+		);
+		if (!converted) snapshots.add(name);
+		return converted;
+	};
+
 	// A second pass finds what another device wrote while the first one ran.
 	for (let pass = 0; pass < 3; pass++) {
 		const names: string[] = [];
@@ -370,10 +391,10 @@ async function resume(
 		}
 		let converted = 0;
 		for (const [index, name] of names.entries()) {
-			const raw = await folder.files.get(name);
-			const content = raw ? await contentOf(name, raw) : null;
+			const content = await newContentOf(name);
 			if (content) {
-				await folder.files.put(name, to ? await seal(to, name, content) : content);
+				await folder.files.put(name, content);
+				if (name.startsWith(SNAPSHOT_PREFIX)) snapshots.add(name);
 				converted++;
 			}
 			onProgress?.(index + 1, names.length);

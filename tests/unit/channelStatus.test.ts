@@ -29,11 +29,16 @@ vi.mock('#lib/utils/opfslib', () => ({
 import { fetchCrdtSyncStatus, syncFolderNow } from '#lib/services/folder/crdtSync';
 import { fetchFileSyncStatus } from '#lib/services/folder/fileCompare';
 import { webDavFolder } from '#lib/services/folder/folders';
+import { setHistoryFiles } from '#lib/services/history/history';
+import { MemoryRemoteStore } from '#lib/sync/remoteStore';
 import { getScxStore } from '#lib/storage/scxStoreRegistry';
 import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { getXactStore } from '#lib/storage/xactStoreRegistry';
 import type { WebDavClient } from '#lib/utils/webdav';
 import { FakeWebDavServer } from '../helpers/fakeWebDav';
+
+// No snapshots: their copies are tested in historyCopies.test.ts.
+setHistoryFiles(new MemoryRemoteStore());
 
 const server = new FakeWebDavServer();
 const folder = async () => ({

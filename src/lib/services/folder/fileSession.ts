@@ -38,7 +38,8 @@ export type SyncOutcome =
 	| 'error';
 
 export interface SyncLine {
-	item: SyncItem;
+	/** `history` for the copies of snapshots, which only Sync now and the upload queue transfer. */
+	item: SyncItem | 'history';
 	/** Logical path, e.g. `files/2024/main.bean`, or a CRDT object key. */
 	path: string;
 	outcome: SyncOutcome;

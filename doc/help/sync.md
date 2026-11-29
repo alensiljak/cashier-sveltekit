@@ -12,7 +12,7 @@ What S3 and WebDAV keep can be [encrypted](/help/storage-encryption), and is by 
 
 **Check** compares everything a channel carries with this device: the shared settings, the working set, the scheduled transactions and the Beancount files. **In sync** means all of it matches.
 
-**Sync now** transfers what changed on one side. On S3 and WebDAV that includes new and changed Beancount files, in both directions. With Peer Sync, this device pulls the files that are newer on the other one; it sends none.
+**Sync now** transfers what changed on one side. On S3 and WebDAV that includes new and changed Beancount files, in both directions, and it uploads waiting [history snapshots](/help/history). With Peer Sync, this device pulls the files that are newer on the other one; it sends none.
 
 Some things wait for you, and Cashier says how many: a file changed on both sides, and a file deleted on one side. Nothing is overwritten or deleted without being asked. After **Sync now** on the S3 or WebDAV page, you can settle them right there, or open **Review files**.
 
@@ -25,6 +25,8 @@ The Sync page and the home screen show how many changes wait. On the channel's p
 **Upload changes automatically**, on the S3 and WebDAV configuration pages, sends them 2 minutes after your last change. You can set another time, which applies to both. An upload is also tried when you leave the app, when the connection returns and when the app starts. A phone may not let the one on leaving finish; the changes then go at the next chance. A failed upload is tried again after 1, 5, 15 and then every 30 minutes, and **Retry** or **Upload now** tries at once. When Cashier needs an answer from you first, for example for the security key, it does not retry on a timer. Automatic upload does not download.
 
 It is worth turning on: it gets a second copy off the device soon after a change.
+
+**History snapshots** of this device wait too, but they are never uploaded automatically: only **Upload now** and **Sync now** send them. Until then the channel is not in sync. See [History](/help/history).
 
 ## Sync is not a backup
 

@@ -289,7 +289,8 @@ export interface FolderSyncRun {
 
 /**
  * Sync now: everything the channel carries. Transfers what changed on one side, and leaves the
- * conflicts and deletions of Beancount files to the user.
+ * conflicts and deletions of Beancount files to the user. This device's waiting history
+ * snapshots are uploaded too.
  */
 export async function syncFolderNow(
 	folder: Folder,
@@ -298,6 +299,10 @@ export async function syncFolderNow(
 	// Asked for by the user, so what the storage holds has a place to go.
 	await getReadyScxStore();
 	const lines = await syncStores(folder, onLine);
+	// After the stores, so that a safety snapshot made for what they brought in goes too. Imported
+	// on demand: the history's copies use this module's neighbours.
+	const { copySnapshots } = await import('#lib/services/history/copies');
+	lines.push(...(await copySnapshots(folder, onLine)));
 	let session: FileSession | null = null;
 	try {
 		session = await openSession(folder);

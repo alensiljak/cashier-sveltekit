@@ -7,6 +7,7 @@
 		refreshAllWaiting,
 		uploadQueue,
 		waitingCount,
+		waitingText,
 		type UploadChannel
 	} from '#lib/services/uploadQueue';
 	import CloudIcon from '@lucide/svelte/icons/cloud';
@@ -110,12 +111,12 @@
 {/snippet}
 
 {#snippet waitingBadge(id: UploadChannel)}
-	{@const count = waitingCount($uploadQueue[id].waiting)}
+	{@const count = waitingCount($uploadQueue[id])}
 	{#if count}
 		<a
 			href="/sync/{id}"
 			class="badge badge-warning badge-sm gap-0.5"
-			title="Changes waiting to be uploaded"
+			title={waitingText($uploadQueue[id])}
 			aria-label="{count} waiting to be uploaded"
 		>
 			<ArrowUpIcon size={12} />{count}
@@ -189,15 +190,13 @@
 		Sync
 	{/snippet}
 	{#snippet menu()}
-		<a href="/settings#sync-options"aria-label="Sync settings" title="Sync settings">
+		<a href="/settings#sync-options" aria-label="Sync settings" title="Sync settings">
 			<Settings2Icon />
 		</a>
 	{/snippet}
 	{#snippet content()}
 		{#if noOptions}
-			<p class="text-sm opacity-60">
-				No sync options selected. Choose them in Settings → Sync.
-			</p>
+			<p class="text-sm opacity-60">No sync options selected. Choose them in Settings → Sync.</p>
 		{:else}
 			<div class="space-y-3 px-2">
 				{#if syncOptions.webdav}

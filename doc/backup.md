@@ -214,10 +214,11 @@ The history is a store of its own in `.cashier/` in OPFS, and works without remo
 
 Snapshots are copied to the channels that are on:
 
-- A snapshot has a unique name with its time and device ID, and never changes, so copying has no conflicts. Copies are matched by name, as a channel may encrypt its own.
+- A snapshot has a unique name with its time and device ID, and never changes, so copying has no conflicts. Copies are matched by name, as a channel may encrypt its own. They are in `history/` in the folder, under the name they have on the device, encrypted or not.
 - **Snapshots are not uploaded automatically.** They wait for the user. A waiting one shows as a pending change: the channel is not in sync, and the notice about uploads says that snapshots wait. **Upload now** and **Sync now** upload them. Changes of current data are uploaded as before, automatically where that is on. How this works in daily use is to be reviewed.
-- **A device uploads and removes only its own snapshots.** It uploads each one once to each channel and remembers that, so a copy deleted there does not come back.
-- Another device's snapshot is downloaded when it is opened.
+- **A device uploads and removes only its own snapshots.** It uploads each one once to each channel and remembers that, so a copy deleted there does not come back. What it remembers is discarded with the other progress when the storage is [initialized again](#upload-queue).
+- A copy is removed only after the device removed the snapshot itself, and has noted that. A history that is merely missing, as after losing the app's files, removes nothing. The removal goes with the next **Upload now** or **Sync now**, and does not count as a pending change.
+- Another device's snapshot is downloaded when it is opened. It is not added to the history here: nothing would remove it, and after a restore from that device it could count as this device's own.
 - Each device keeps its newest 20 snapshots, apart from the [kept ones](#history-screen). One removed before it was uploaded never reaches a channel.
 
 **In remote storage a snapshot is an exception** to the way [other files are stored](#encryption-in-remote-storage). It has the form of a saved file, encrypted in encrypted storage and not in readable storage, so that a file downloaded by hand opens with nothing but what locked it. It does not use the marker, and its file name is not authenticated. In its place:
@@ -252,12 +253,12 @@ The user saves a snapshot to a file, with the groups of [Data](#data), and opens
 
 Every saved file and snapshot is signed with the key of the device that made it, whether encrypted or not. No further key exchange is needed: a device ID is derived from its public key, and trusting a device saves that key. The file carries the public key. The signature covers the whole content, so also the time, the device and the reason.
 
-| What the app finds          | What it tells the user                                       | Can it be restored?       |
-| --------------------------- | ------------------------------------------------------------ | ------------------------- |
-| signed by a trusted device  | that device made it, and it was not changed since            | yes                       |
-| signed by an unknown device | it was not changed since, but who signed it is not known     | after a security warning  |
-| no signature                | where it comes from is not known (so for formats 1 and 2)    | after a security warning  |
-| a signature that is wrong   | it was changed or damaged                                    | no                        |
+| What the app finds          | What it tells the user                                    | Can it be restored?      |
+| --------------------------- | --------------------------------------------------------- | ------------------------ |
+| signed by a trusted device  | that device made it, and it was not changed since         | yes                      |
+| signed by an unknown device | it was not changed since, but who signed it is not known  | after a security warning |
+| no signature                | where it comes from is not known (so for formats 1 and 2) | after a security warning |
+| a signature that is wrong   | it was changed or damaged                                 | no                       |
 
 The warning can be overridden, because no device that the file's maker was known to may be left, as after losing every device.
 
@@ -521,7 +522,8 @@ These belong in the help pages too.
 | shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                                         |
 | status and Sync now for all the data of a channel; the same page for S3 and WebDAV                                                           |                                                                                         |
 | the upload queue: indicator, preview, delay, tries on leaving, reconnect and start, and retries                                              |                                                                                         |
-| history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen, which only lists them                  | copies of the history in the channels                                     |
+| history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen, which only lists them                  |                                                                                         |
+| copies of the history in the channels, their conversion, and downloading one without a screen for it                                         | listing and opening other devices' snapshots on the History screen                      |
 | signed files and snapshots; the restore page says who signed one, warns, and refuses a wrong signature                                       |                                                                                         |
 
 Until the new parts are built, the app behaves as the help pages describe.

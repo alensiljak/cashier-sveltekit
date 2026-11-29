@@ -13,6 +13,7 @@
 		type Snapshot,
 		type SnapshotReason
 	} from '#lib/services/history/history';
+	import { copyLocations } from '#lib/services/history/copies';
 	import { peerOf } from '#lib/sync/identityMigration';
 	import Notifier from '#lib/utils/notifier';
 
@@ -30,6 +31,15 @@
 	let snapshots = $state<Snapshot[]>();
 	let deviceNames = $state<Record<string, string>>({});
 	let saving = $state(false);
+	/** The channels each snapshot was uploaded to, by name. */
+	let copies = $state.raw(new Map<string, ('s3' | 'webdav')[]>());
+
+	const CHANNELS = { s3: 'S3', webdav: 'WebDAV' };
+
+	function places({ name }: Snapshot): string {
+		const uploaded = copies.get(name)?.map((channel) => CHANNELS[channel]);
+		return uploaded ? `On this device · Uploaded to ${uploaded.join(' and ')}` : 'On this device';
+	}
 
 	const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -37,6 +47,7 @@
 		try {
 			const list = await listSnapshots();
 			const peers = await db.peers.toArray();
+			copies = await copyLocations();
 			deviceNames = Object.fromEntries(
 				list.map((s) => [s.device, peerOf(peers, s.device)?.name ?? s.device.slice(0, 8)])
 			);
@@ -104,7 +115,9 @@
 								<span class="block text-sm">{REASONS[snapshot.reason] ?? snapshot.reason}</span>
 								<span class="block text-xs opacity-70">{contents(snapshot)}</span>
 								<span class="block text-xs opacity-70">
-									Made by {snapshot.own ? 'this device' : deviceNames[snapshot.device]} · On this device
+									Made by {snapshot.own ? 'this device' : deviceNames[snapshot.device]} · {places(
+										snapshot
+									)}
 								</span>
 							</span>
 							{#if snapshot.own}

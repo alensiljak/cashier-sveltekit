@@ -43,7 +43,7 @@
 	};
 
 	const queue = $derived($uploadQueue[channel]);
-	const count = $derived(waitingCount(queue.waiting));
+	const count = $derived(waitingCount(queue));
 
 	let auto = $state(false);
 	let delay = $state(DEFAULT_UPLOAD_DELAY_MINUTES);
@@ -88,8 +88,16 @@
 		</div>
 
 		{#if !count}
-			<p class="text-xs text-base-content/60">No changes are waiting.</p>
+			<p class="text-xs text-base-content/60">Nothing is waiting.</p>
 		{:else}
+			{#if queue.snapshots.length}
+				<p class="text-xs">
+					{queue.snapshots.length}
+					{queue.snapshots.length === 1 ? 'history snapshot waits' : 'history snapshots wait'}. Only
+					<strong>Upload now</strong>
+					and <strong>Sync now</strong> upload snapshots.
+				</p>
+			{/if}
 			<details class="text-sm">
 				<summary class="cursor-pointer text-xs">Preview</summary>
 				{#each queue.waiting as store (store.kind)}
@@ -115,6 +123,17 @@
 						<p class="text-xs text-base-content/60">and {store.changes.length - SHOWN} more</p>
 					{/if}
 				{/each}
+				{#if queue.snapshots.length}
+					<h3 class="pt-2 text-xs font-semibold">History snapshots</h3>
+					<ul class="space-y-1 pt-1">
+						{#each queue.snapshots.slice(0, SHOWN) as createdAt (createdAt)}
+							<li class="rounded-box bg-base-300 p-2">{new Date(createdAt).toLocaleString()}</li>
+						{/each}
+					</ul>
+					{#if queue.snapshots.length > SHOWN}
+						<p class="text-xs text-base-content/60">and {queue.snapshots.length - SHOWN} more</p>
+					{/if}
+				{/if}
 			</details>
 		{/if}
 

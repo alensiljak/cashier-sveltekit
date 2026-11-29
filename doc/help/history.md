@@ -28,8 +28,20 @@ You can change the numbers, and turn automatic and safety snapshots off. These s
 
 Each device keeps its newest 20 snapshots, and removes older ones. **Keep** exempts a snapshot from that. It is on at first for those you save by hand.
 
+## Copies in S3 and WebDAV
+
+Snapshots can be copied to the S3 bucket and the WebDAV folder you sync with. This is not automatic, even with **Upload changes automatically** on. A new snapshot waits: the channel shows that something is waiting, and **Upload now** or **Sync now** uploads it. The list shows where each one was uploaded.
+
+- A device uploads only the snapshots it made, each one once to each place. If you delete a copy there, it is not uploaded again. If you set up the storage anew from this device, all of them are.
+- When the app removes an old snapshot from this device, the next **Upload now** or **Sync now** that runs removes its copy too. **Upload now** needs something waiting. An old snapshot removed before it was uploaded never gets there. If the app's data is lost, the copies stay.
+- In [encrypted storage](/help/storage-encryption) a copy is encrypted with your security key. Changing the key, or turning encryption on or off, converts the copies with the other files.
+- A copy is stored like a [Backup](/help/backup) file, in the `history` folder. If you download one by hand, the Backup page can open it, and asks for the security key if it is encrypted.
+
+**The app cannot open copies yet.** It does not list the snapshots of your other devices.
+
 ## Limits
 
-- The history is on this device only. It is not yet copied to S3 or WebDAV, so it is lost with the app's data, for example when the browser's site data is cleared or the device is lost. Destroying a store or **Erase this device** keeps it.
+- Until it is uploaded, a snapshot is on this device only, and is lost with the app's data, for example when the browser's site data is cleared or the device is lost. Destroying a store or **Erase this device** keeps it.
 - It is not encrypted on the device, just like the data itself.
+- Whoever can delete in the storage can delete the copies there.
 - A record that was created and deleted between two snapshots is in none of them.

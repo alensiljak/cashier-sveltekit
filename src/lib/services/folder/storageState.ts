@@ -3,6 +3,7 @@
  * about syncing with it.
  */
 import { DeviceSettingKeys, deviceSettings } from '#lib/settings';
+import { copyStateKey } from '#lib/services/history/copyState';
 
 export interface StorageState {
 	/** The storage this device has used here; another one has replaced it when this differs. */
@@ -35,7 +36,8 @@ export async function updateStorageState(
 /**
  * Discards the saved sync and upload progress for a channel's storage, so that the app does not
  * think the data is there already: the delta-sync progress, what was last synced of each
- * Beancount file, and what was announced there. The next sync starts from the beginning.
+ * Beancount file, which history snapshots were uploaded, and what was announced there. The next
+ * sync starts from the beginning.
  */
 export async function discardProgress(folder: {
 	id: string;
@@ -53,4 +55,5 @@ export async function discardProgress(folder: {
 			? [DeviceSettingKeys.s3SyncBase, DeviceSettingKeys.s3SyncEquiv, DeviceSettingKeys.s3LastSync]
 			: [DeviceSettingKeys.webdavSyncBase, DeviceSettingKeys.webdavSyncEquiv];
 	for (const key of keys) await deviceSettings.delete(key);
+	await deviceSettings.delete(copyStateKey(folder.id));
 }

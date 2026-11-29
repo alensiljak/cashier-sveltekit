@@ -1,12 +1,13 @@
 /**
  * The upload queue of the channels that keep files, S3 and WebDAV (see
- * doc/backup.md#upload-queue). It covers the shared settings, the working set and the scheduled
- * transactions, not the Beancount files.
+ * doc/backup.md#upload-queue). It covers the shared settings, the working set, the scheduled
+ * transactions and the history snapshots, not the Beancount files.
  *
- * What waits is what delta sync has saved for each folder (its outbox), so it survives closing
- * the app. This module decides when it is sent: some time after the last change, when the app is
- * left, when the connection returns, when the app starts, and again after a failure. Each channel
- * has its own switch for these automatic uploads; `flush` with `manual` is **Upload now**.
+ * What waits of the changes is what delta sync has saved for each folder (its outbox), so it
+ * survives closing the app. This module decides when it is sent: some time after the last change,
+ * when the app is left, when the connection returns, when the app starts, and again after a
+ * failure. Each channel has its own switch for these automatic uploads; `flush` with `manual` is
+ * **Upload now**. History snapshots wait too, but only **Upload now** sends them.
  *
  * Everything that opens a store is imported on demand: the store modules import this one.
  */
@@ -17,6 +18,7 @@ import type { DocKind } from '#lib/sync/ydocDevices';
 // Types only: these modules pull in the store registries, which import this one.
 import type { WaitingStore } from '#lib/services/folder/crdtSync';
 import type { Folder } from '#lib/services/folder/storage';
+import type { SyncLine } from '#lib/services/folder/fileSession';
 
 export type UploadChannel = 's3' | 'webdav';
 
@@ -43,6 +45,8 @@ const FAILURE_NOTICE_MS = 10_000;
 export interface ChannelQueue {
 	/** What waits to be uploaded, per store; empty when nothing does. */
 	waiting: WaitingStore[];
+	/** History snapshots that were not uploaded, by when each was made, oldest first. */
+	snapshots: string[];
 	uploading: boolean;
 	/** Why the last upload failed, until one succeeds or nothing waits. */
 	error?: string;
@@ -50,7 +54,12 @@ export interface ChannelQueue {
 	lastUpload: Date | null;
 }
 
-const emptyQueue = (): ChannelQueue => ({ waiting: [], uploading: false, lastUpload: null });
+const emptyQueue = (): ChannelQueue => ({
+	waiting: [],
+	snapshots: [],
+	uploading: false,
+	lastUpload: null
+});
 
 const emptyQueues = (): Record<UploadChannel, ChannelQueue> => ({
 	s3: emptyQueue(),
@@ -64,8 +73,26 @@ function patch(channel: UploadChannel, change: Partial<ChannelQueue>): void {
 }
 
 /** How many changes wait. A store that has something to send without a record to show counts as one. */
-export const waitingCount = (waiting: WaitingStore[]): number =>
+const changeCount = (waiting: WaitingStore[]): number =>
 	waiting.reduce((n, store) => n + Math.max(store.changes.length, 1), 0);
+
+/** How many changes and history snapshots wait. */
+export const waitingCount = (queue: ChannelQueue): number =>
+	changeCount(queue.waiting) + queue.snapshots.length;
+
+const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+const snapshotsLabel = (n: number) => counted(n, 'history snapshot');
+
+/** "2 changes and 1 history snapshot wait to be uploaded." */
+export function waitingText(queue: ChannelQueue): string {
+	const changes = changeCount(queue.waiting);
+	const snapshots = queue.snapshots.length;
+	const parts = [
+		changes ? counted(changes, 'change') : '',
+		snapshots ? snapshotsLabel(snapshots) : ''
+	].filter(Boolean);
+	return `${parts.join(' and ')} ${changes + snapshots === 1 ? 'waits' : 'wait'} to be uploaded.`;
+}
 
 export async function uploadDelayMinutes(): Promise<number> {
 	const minutes = await deviceSettings.get<number>(DeviceSettingKeys.uploadDelayMinutes);
@@ -95,11 +122,35 @@ async function countWaiting(folder: Folder): Promise<WaitingStore[]> {
 	return waitingFor(folder.id);
 }
 
+/** A history that cannot be read must not stop the changes from being uploaded. */
+async function listWaitingSnapshots(folder: Folder): Promise<string[]> {
+	try {
+		const { waitingSnapshots } = await import('#lib/services/history/copies');
+		return (await waitingSnapshots(folder.id)).map((s) => s.createdAt);
+	} catch (e) {
+		console.warn('[upload-queue] Could not look at the history:', e);
+		return [];
+	}
+}
+
+/** Looks again at which snapshots wait, without touching the stores. */
+async function refreshSnapshots(channel: UploadChannel): Promise<void> {
+	try {
+		const folder = await activeFolder(channel);
+		patch(channel, { snapshots: folder ? await listWaitingSnapshots(folder) : [] });
+	} catch (e) {
+		console.warn(`[upload-queue] Could not look at what waits for ${LABELS[channel]}:`, e);
+	}
+}
+
 /** Looks again at what waits for a channel. Needs no connection. */
 export async function refreshWaiting(channel: UploadChannel): Promise<void> {
 	try {
 		const folder = await activeFolder(channel);
-		patch(channel, { waiting: folder ? await countWaiting(folder) : [] });
+		patch(channel, {
+			waiting: folder ? await countWaiting(folder) : [],
+			snapshots: folder ? await listWaitingSnapshots(folder) : []
+		});
 	} catch (e) {
 		console.warn(`[upload-queue] Could not look at what waits for ${LABELS[channel]}:`, e);
 	}
@@ -139,9 +190,10 @@ const KIND_LABELS: Record<DocKind, string> = {
 	scx: 'scheduled transactions'
 };
 
-/** "Shared settings, working set and scheduled transactions", for those of `kinds`. */
-function kindsLabel(kinds: DocKind[]): string {
+/** "Shared settings, working set and 2 history snapshots", for what was uploaded. */
+function uploadedLabel(kinds: DocKind[], snapshots: number): string {
 	const names = kinds.map((kind) => KIND_LABELS[kind]);
+	if (snapshots) names.push(snapshotsLabel(snapshots));
 	const text =
 		names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '');
 	return text.charAt(0).toUpperCase() + text.slice(1);
@@ -178,18 +230,23 @@ async function run(channel: UploadChannel, manual: boolean): Promise<string[]> {
 		const folder = await activeFolder(channel);
 		if (!folder) {
 			clearRetry(channel);
-			patch(channel, { waiting: [], error: undefined });
+			patch(channel, { waiting: [], snapshots: [], error: undefined });
 			return [];
 		}
 		auto = await isAutoUpload(channel);
 		const waiting = await countWaiting(folder);
-		patch(channel, { waiting });
-		if (!waiting.length) {
+		const snapshots = await listWaitingSnapshots(folder);
+		patch(channel, { waiting, snapshots });
+		if (!waiting.length && !snapshots.length) {
 			clearRetry(channel);
 			patch(channel, { error: undefined });
 			return [];
 		}
-		if (!manual && !auto) return [];
+		// Snapshots are never uploaded automatically: without a change, there is nothing to do.
+		if (!manual && (!auto || !waiting.length)) {
+			if (!waiting.length) clearRetry(channel);
+			return [];
+		}
 		// The return of the connection starts the next attempt.
 		if (!navigator.onLine) {
 			if (!manual) return [];
@@ -208,16 +265,26 @@ async function run(channel: UploadChannel, manual: boolean): Promise<string[]> {
 
 		const stayed = new Set(notUploaded.map((l) => kindOf(l.item as Parameters<typeof kindOf>[0])));
 		const uploaded = kinds.filter((kind) => !stayed.has(kind));
-		if (uploaded.length) {
-			patch(channel, { lastUpload: new Date() });
-			Notifier.success(`${kindsLabel(uploaded)} uploaded to ${LABELS[channel]}`);
+
+		let copies: SyncLine[] = [];
+		if (manual && snapshots.length) {
+			const { copySnapshots } = await import('#lib/services/history/copies');
+			copies = await copySnapshots(folder);
 		}
-		if (!notUploaded.length) {
+		const copied = copies.filter((l) => l.outcome === 'uploaded').length;
+
+		if (uploaded.length || copied) {
+			patch(channel, { lastUpload: new Date() });
+			Notifier.success(`${uploadedLabel(uploaded, copied)} uploaded to ${LABELS[channel]}`);
+		}
+		const problems = [...notUploaded, ...copies.filter((l) => l.outcome === 'error')];
+		if (!problems.length) {
 			clearRetry(channel);
 			patch(channel, { error: undefined });
 			return [];
 		}
-		const messages = [...new Set(notUploaded.map((l) => l.message ?? l.path))];
+		const messages = [...new Set(problems.map((l) => l.message ?? l.path))];
+		// A timer retries only changes, as it would not upload a snapshot.
 		failed(channel, messages, { manual, auto, canRetry: notUploaded.some((l) => !l.held) });
 		return messages;
 	} catch (e) {
@@ -227,7 +294,7 @@ async function run(channel: UploadChannel, manual: boolean): Promise<string[]> {
 		return [message];
 	} finally {
 		patch(channel, { uploading: false });
-		if (get(uploadQueue)[channel].waiting.length) await refreshWaiting(channel);
+		if (waitingCount(get(uploadQueue)[channel])) await refreshWaiting(channel);
 	}
 }
 
@@ -293,7 +360,20 @@ export function startUploadQueue(): () => void {
 	window.addEventListener('pagehide', attempt);
 	document.addEventListener('visibilitychange', onVisibility);
 	attempt();
+
+	// A new snapshot is shown as waiting; it is not uploaded.
+	let stopped = false;
+	let unwatch: (() => void) | undefined;
+	void import('#lib/services/history/history')
+		.then(({ onSnapshotSaved }) => {
+			if (stopped) return;
+			unwatch = onSnapshotSaved(() => void Promise.all(UPLOAD_CHANNELS.map(refreshSnapshots)));
+		})
+		.catch((e) => console.warn('[upload-queue] Could not watch the history:', e));
+
 	return () => {
+		stopped = true;
+		unwatch?.();
 		window.removeEventListener('online', attempt);
 		window.removeEventListener('pagehide', attempt);
 		document.removeEventListener('visibilitychange', onVisibility);
