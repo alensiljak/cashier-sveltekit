@@ -14,6 +14,8 @@ Every snapshot holds the same three things, however it was made:
 
 The list shows how many records of each it has. A snapshot does not hold the settings of this device, trusted devices, credentials or Beancount files. A backup file can hold the first three, if you choose them.
 
+A snapshot is signed by the device that made it, like a [Backup](/help/backup) file.
+
 ## When snapshots are made
 
 - **Automatic:** after 30 records have changed since the latest snapshot, or after any change once it is 7 days old. Changes that arrive by sync count too. The app checks after changes and when it starts, so without changes no snapshot is made.

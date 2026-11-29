@@ -163,14 +163,15 @@ describe('createBackup', () => {
 		expect(JSON.parse(await createBackup(basic))).toEqual({
 			version: BACKUP_VERSION,
 			settings: expect.any(String),
-			scx: expect.any(String)
+			scx: expect.any(String),
+			createdAt: expect.any(String)
 		});
 	});
 
 	it('holds only the chosen sections', async () => {
 		const backup = JSON.parse(await createBackup({ sections: ['scx'] }));
 
-		expect(Object.keys(backup).sort()).toEqual(['scx', 'version']);
+		expect(Object.keys(backup).sort()).toEqual(['createdAt', 'scx', 'version']);
 	});
 });
 
@@ -184,7 +185,9 @@ describe('restoreBackup', () => {
 
 		expect(await settingKeys()).toEqual(['currency', 'theme']);
 		expect(await payees()).toEqual(['Rent', 'Gym']);
-		expect(await createBackup(basic)).toBe(backup);
+		// Apart from the time it was made.
+		const { createdAt: _, ...saved } = JSON.parse(backup);
+		expect(JSON.parse(await createBackup(basic))).toMatchObject(saved);
 	});
 
 	it('overwrites shared settings and deletes none', async () => {

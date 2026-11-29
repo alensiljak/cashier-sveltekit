@@ -7,7 +7,8 @@
     the existing data.
 
     Files are encrypted unless that is switched off, which most tests do, to read
-    and change what was downloaded.
+    and change what was downloaded. Downloads are signed: a changed copy has its
+    signature removed, and a file without one is restored only past a warning.
 */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -76,10 +77,20 @@ const selection = (page: Page) => page.getByRole('group', { name: 'Restore selec
 const restoreButton = (page: Page) =>
 	selection(page).getByRole('button', { name: 'Restore', exact: true });
 
-/** Selects a file on /backup and restores it. */
+/** The box that has to be ticked before a file of unverified origin can be restored. */
+const acceptOrigin = (page: Page) => selection(page).getByLabel(/Restore it anyway/);
+
+/** Selects an unsigned file on /backup and restores it, past its warning. */
 async function restore(page: Page, content: string) {
 	await chooseFile(page, content);
+	await acceptOrigin(page).check();
 	await restoreButton(page).click();
+}
+
+/** A downloaded file without its signature, which no longer fits once the file is changed. */
+function unsigned(backup: BackupFile) {
+	const { signature: _, ...rest } = backup as BackupFile & { signature?: unknown };
+	return rest;
 }
 
 /** What the page reports after the list of `withScxList(…, [rent])` was added. */
@@ -99,7 +110,7 @@ const settingsOf = (backup: BackupFile) =>
 
 /** A copy of `backup` as an older file, which holds lists in place of saved states. */
 const withScxList = (backup: BackupFile, list: unknown[]) =>
-	JSON.stringify({ ...backup, version: 2, settings: settingsOf(backup), scx: list });
+	JSON.stringify({ ...unsigned(backup), version: 2, settings: settingsOf(backup), scx: list });
 
 const payees = (backup: BackupFile) =>
 	records<{ transaction?: { payee?: string } }>(backup.scx, 'scx').map((s) => s.transaction?.payee);
@@ -167,6 +178,9 @@ test('a new device can restore a backup from onboarding', async ({ page }) => {
 			JSON.stringify({ version: 2, settings: [{ key: 'currency', value: '"EUR"' }], scx: [rent] })
 		)
 	});
+	// Nothing says where the file comes from: it takes a decision to restore it.
+	await expect(restoreButton(page)).toBeDisabled();
+	await acceptOrigin(page).check();
 	// The stores are new: there is nothing to destroy.
 	await expect(selection(page).getByText(/merged: would add 1,/)).toBeVisible();
 	await expect(selection(page).getByRole('button', { name: /Destroy local/ })).toBeHidden();
@@ -183,7 +197,11 @@ test('shared settings can be left out of a backup and of a restore', async ({ de
 	const original = await downloadBackup(page);
 
 	const changed = settingsOf(original).slice(1);
-	await chooseFile(page, JSON.stringify({ ...original, version: 2, settings: changed, scx: [] }));
+	await chooseFile(
+		page,
+		JSON.stringify({ ...unsigned(original), version: 2, settings: changed, scx: [] })
+	);
+	await acceptOrigin(page).check();
 	await selection(page).getByLabel('Shared settings').uncheck();
 	await restoreButton(page).click();
 	await expect(page.getByText('Restored from backup.json.')).toBeVisible();
@@ -193,6 +211,20 @@ test('shared settings can be left out of a backup and of a restore', async ({ de
 	const without = parse((await download(page)).bytes);
 	expect(without.settings).toBeUndefined();
 	expect(without.scx).toBeDefined();
+});
+
+test('a signed backup needs no warning, and a changed one is refused', async ({
+	demoPage: page
+}) => {
+	const original = await downloadBackup(page);
+
+	await chooseFile(page, JSON.stringify(original));
+	await expect(selection(page).getByText(/Signed by this device/)).toBeVisible();
+	await expect(acceptOrigin(page)).toBeHidden();
+
+	await chooseFile(page, JSON.stringify({ ...original, extra: true }));
+	await expect(page.getByText(/signature of the file is wrong/)).toBeVisible();
+	await expect(selection(page)).toBeHidden();
 });
 
 test('an invalid backup is rejected and existing data is kept', async ({ demoPage: page }) => {

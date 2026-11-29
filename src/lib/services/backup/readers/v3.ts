@@ -13,8 +13,10 @@
  *
  * `device` and `peers` together are "This device".
  *
- * A history snapshot is such a file with the first three only, and `snapshot`: when it was made,
- * by which device, why, and its record counts. A restore does not read that.
+ * A saved file says when it was made (`createdAt`). A history snapshot is such a file with the
+ * first three sections only, and `snapshot`: when it was made, by which device, why, and its
+ * record counts. Either is signed, by a last member `signature` (../signature.ts). A restore
+ * reads none of these.
  *
  * The keys below are what files of this format hold.
  */

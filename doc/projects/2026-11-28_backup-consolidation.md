@@ -249,10 +249,13 @@ Done, except for the test by hand. The code is in `src/lib/services/history/`.
 
 [Design](../backup.md#signed-files). **Decided with the user.** It changes the saved files of step 15 too, as format 3 is not released.
 
-- [ ] Sign saved files and snapshots with the device key
-- [ ] The restore page says who signed a file; a security warning that can be overridden for an unknown or no signature; a wrong signature is refused
-- [ ] `scripts/read_backup.py` and the samples of format 3
-- [ ] Tests: each row of the table in the design
+Done, except for the e2e tests, which have not been run since the change, and the test by hand.
+
+- [x] Sign saved files and snapshots with the device key (`services/backup/signature.ts`). Saved files now say when they were made
+- [x] The restore page says who signed a file; a security warning that can be overridden for an unknown or no signature, also for a read-only device; a wrong signature is refused
+- [x] `scripts/read_backup.py` checks signatures. The samples of format 3 were signed with a key that was thrown away, with their data unchanged
+- [x] Tests: each row of the table in the design (`tests/unit/fileSignature.test.ts`), the script, and the restore page in `tests/e2e/backup-restore.spec.ts`
+- [ ] By hand: restore a file made on another device, before and after trusting it; share a signed file from a phone as plain JSON and restore it
 
 ### Step 16c: history in the channels
 

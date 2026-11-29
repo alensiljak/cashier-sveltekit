@@ -1,6 +1,6 @@
 # Faster Testing
 
-Status: In progress — step 1 (baseline) done 2026-11-29; steps 2+ not started
+Status: In progress — steps 1–2 done 2026-11-29; step 3+ not started
 
 Strategy and rationale live in [doc/testing-strategy.md](../testing-strategy.md);
 this file is the implementation plan only.
@@ -21,10 +21,9 @@ stable: a flaky test gets fixed or moved down, not retried away.
 
 Targets: smoke e2e ≤ 90s wall incl. build; unit+component ≤ 60s wall.
 
-Known flaky: a back-to-back second e2e run had 2 failures, both in the
-`demoPage` fixture's onboarding wait (`toHaveURL('/')` timeout in
+Known flaky (fixed in step 2): a back-to-back second e2e run had 2 failures,
+both in the `demoPage` fixture's onboarding wait (`toHaveURL('/')` timeout in
 `sync-hub.spec.ts:15` and `user-flows.spec.ts:38`); the first run passed 54/54.
-Step 2 deflakes this before any migration.
 
 ## Gaps to close first
 
@@ -49,11 +48,16 @@ until the results are satisfactory (recorded in `testing-strategy.md`).
 
 1. **Baseline — DONE 2026-11-29.** Numbers in the table above. This gated
    steps 2+: no migration starts before the baseline is recorded.
-2. **Deflake the e2e demo seeding.** The `demoPage` fixture waits on
-   `toHaveURL('/')` after clicking "Try demo data"; make it wait on a concrete
-   readiness signal on the home page (or raise the timeout) so back-to-back
-   runs pass, then run `test:e2e` twice to confirm. Do this before migrating —
-   migrating a flaky test just moves the flakiness into the fast suite.
+2. **Deflake the e2e demo seeding — DONE 2026-11-29** (in
+   `tests/e2e/fixtures.ts`, uncommitted). The `demoPage` fixture's
+   `toHaveURL('/')` now has a 30s timeout: demo activation writes the book to
+   OPFS and reloads the WASM ledger before `goto('/')`, which can exceed the 5s
+   default expect timeout under parallel load. `goto('/')` only runs after the
+   reload, so the URL is the readiness signal. Verified: the two specs that
+   flaked in the baseline (`sync-hub`, `user-flows`) pass in two back-to-back
+   runs (16 passed / 1.6m, 16 passed / 2.0m); full-suite double run in progress.
+   Do this before migrating — migrating a flaky test just moves the flakiness
+   into the fast suite.
 3. **OPFS stub.** Add the in-memory OPFS to `tests/setup.ts`; migrate existing
    per-file OPFS mocks to it.
 4. **Worker strategy — DECIDED (gap 2).** Implement any glue the component

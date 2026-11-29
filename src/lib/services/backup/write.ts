@@ -1,6 +1,7 @@
 /**
  * Writes backup files, in the latest format only. What the format holds is described by its
- * reader (readers/v3.ts), and how a whole file is encrypted by envelope.ts.
+ * reader (readers/v3.ts), how it is signed by signature.ts, and how a whole file is encrypted by
+ * envelope.ts.
  */
 import { ISODATEFORMAT, LONGTIMEFORMAT } from '#lib/constants';
 import db from '#lib/data/db';
@@ -21,6 +22,7 @@ import {
 } from './model';
 import { CREDENTIAL_SETTINGS, PORTABLE_DEVICE_KEYS, type SettingStore } from './rules';
 import { checkPassphrase, holdsSecret, secretId, stripSecrets } from './secrets';
+import { signContent } from './signature';
 
 export const BACKUP_VERSION = 3;
 
@@ -51,11 +53,13 @@ export async function encodeSnapshot(
 	for (const [section, state] of Object.entries(states) as [DataSection, Uint8Array][]) {
 		backup[section] = toBase64(state);
 	}
-	return compressBackup(JSON.stringify(backup));
+	return compressBackup(await signContent(JSON.stringify(backup)));
 }
 
 interface BackupFile {
 	version: number;
+	/** When a saved file was made; a snapshot says it in `snapshot`. */
+	createdAt?: string;
 	snapshot?: SnapshotInfo;
 	settings?: string;
 	scx?: string;
@@ -188,7 +192,9 @@ export async function createBackup(options: BackupOptions = {}) {
 	// Such a file would be refused on restore: only the credentials were chosen, and there are none.
 	if (Object.keys(backup).length === 1) throw new Error('There is nothing to back up');
 
-	return JSON.stringify(backup);
+	backup.createdAt = new Date().toISOString();
+
+	return signContent(JSON.stringify(backup));
 }
 
 function downloadFile(blob: Blob, fileName: string) {

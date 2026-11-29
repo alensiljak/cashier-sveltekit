@@ -80,10 +80,12 @@ set by the config). `tests/e2e/fixtures.ts`:
 - `demoPage` — demo book loaded via onboarding, fresh OPFS/IndexedDB per test
 - `errors` (auto) — fails on any uncaught page/console error
 
-Known flaky: the `demoPage` onboarding wait — 2 failures in a back-to-back run
-on 2026-11-29 (`sync-hub.spec.ts:15`, `user-flows.spec.ts:38`). Deflaking is
-step 2 of the [faster-testing plan](projects/2026-11-29_faster-testing.md). A
-flaky test gets fixed or moved down a layer, not retried away.
+Flakiness rule: a flaky test gets fixed or moved down a layer, not retried
+away. First case, deflaked 2026-11-29 (step 2 of the [faster-testing
+plan](projects/2026-11-29_faster-testing.md)): the `demoPage` onboarding wait
+had 2 failures in a back-to-back run (`sync-hub.spec.ts:15`,
+`user-flows.spec.ts:38`) — it now waits on `toHaveURL('/')` with a 30s timeout,
+since demo activation reloads the WASM ledger before navigating.
 
 Specs: `critical-journeys`, `user-flows`, `transaction-entry`, `reconcile`,
 `backup-restore`, `sync-hub`, `price-download`, `currency-converter`.

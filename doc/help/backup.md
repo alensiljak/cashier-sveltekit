@@ -27,7 +27,11 @@ Where the browser cannot share a compressed file that is not encrypted, Share se
 
 **Without the key or passphrase that locked a file, nothing in it can be recovered.** Changing your security key does not relock files saved earlier, so keep the previous one as long as you keep them.
 
-With encryption off, anyone who gets the file can read and change it.
+With encryption off, anyone who gets the file can read it. A change to it shows through the signature.
+
+### Signature
+
+Every file, encrypted or not, is **signed** by the device that makes it, so that a restore can tell who made it and whether it was changed since. There is nothing to set up. A signature does not hide anything: that is what encryption does. A signed file cannot be edited, not even reformatted. A device that still has an ID of the earlier kind (see [Peer Sync](/help/peer-sync)) saves unsigned files.
 
 ### Credentials
 
@@ -55,6 +59,22 @@ Older backups can hold a separate passphrase for S3 or WebDAV. Restoring them no
 On a new device, choose **Restore from backup** on the welcome screen. It sets up an empty app and opens the Backup screen.
 
 Click **Choose backup file…** and select a backup file. For an encrypted one, the page asks for what locked it, the security key or the file's own passphrase, and you click **Open**. It may be an earlier security key than the one you use now. The page then shows the file's format version, whether it is compressed and encrypted, and whether it has credentials. Groups the file does not have are greyed out. Choose what to restore and click **Restore**.
+
+### Who made the file
+
+The page also says who signed the file:
+
+| The file                                | What happens                                                       |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| signed by this device or a trusted one  | you can restore it                                                 |
+| signed by an unknown device             | security warning: it was not changed, but who signed it is unknown |
+| signed by a device you set to read-only | security warning                                                   |
+| not signed, as all older files          | security warning: where it comes from is not known                 |
+| signed, but the signature is wrong      | it was changed or damaged, and cannot be restored                  |
+
+To restore a file with a warning, tick **I trust where this file comes from**. Do that only if you do: a forged file can change your data, add trusted devices and replace your connections, and what you restore can sync to your other devices.
+
+**On a new or erased device, expect the warning**, as it trusts no device yet. An unknown device is shown with its fingerprint (such as `7KQ2-M9XA`), which you can compare with the one you know for it. If your security key opened the file, whoever encrypted it had that key. A signature cannot tell you that there is a newer file.
 
 Restoring changes this device only. If you sync afterwards, anything in the backup that was never synced reaches your other devices too.
 

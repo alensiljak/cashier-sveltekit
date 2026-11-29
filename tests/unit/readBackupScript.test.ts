@@ -5,6 +5,10 @@
     without it the tests are skipped.
 */
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
 /** What opens the encrypted sample, and the credentials of the format 2 one. */
@@ -13,14 +17,17 @@ const TIMEOUT = 120_000;
 
 const hasUv = spawnSync('uv', ['--version']).status === 0;
 
-function read(name: string, args: string[] = [], input = '') {
-	const run = spawnSync(
-		'uv',
-		['run', 'scripts/read_backup.py', `tests/data/backup/${name}`, ...args],
-		{ input, encoding: 'utf8', timeout: TIMEOUT }
-	);
+function readAt(path: string, args: string[] = [], input = '') {
+	const run = spawnSync('uv', ['run', 'scripts/read_backup.py', path, ...args], {
+		input,
+		encoding: 'utf8',
+		timeout: TIMEOUT
+	});
 	return { status: run.status, out: run.stdout, err: run.stderr };
 }
+
+const read = (name: string, args: string[] = [], input = '') =>
+	readAt(`tests/data/backup/${name}`, args, input);
 
 function readJson(name: string, args: string[] = [], input = '') {
 	const run = read(name, args, input);
@@ -54,6 +61,25 @@ describe.skipIf(!hasUv)('read_backup.py', { timeout: TIMEOUT }, () => {
 		expect(backup.workingSet.map((x: { payee: string }) => x.payee)).toEqual(['Sample Grocer']);
 		expect(backup.device.settings.peerName).toBe('Sample phone');
 		expect(backup).not.toHaveProperty('credentials');
+	});
+
+	it('checks the signature, and says so when it is wrong', () => {
+		expect(readJson('v3.json.gz').signature).toMatch(/^valid, signed by device \w{4}-\w{4} /);
+		expect(readJson('v2.json').signature).toBe('not signed');
+
+		const text = gunzipSync(readFileSync('tests/data/backup/v3.json.gz')).toString('utf8');
+		const dir = mkdtempSync(join(tmpdir(), 'cashier-backup-'));
+		try {
+			const path = join(dir, 'changed.json.gz');
+			writeFileSync(path, gzipSync(text.replace('Sample phone', 'Another phone')));
+			const run = readAt(path);
+
+			expect(run.status).toBe(2);
+			expect(run.err).toContain('the signature is wrong');
+			expect(JSON.parse(run.out).signature).toMatch(/^WRONG/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	it('opens an encrypted file, and hides its credentials unless told to show them', () => {

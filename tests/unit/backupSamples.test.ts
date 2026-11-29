@@ -5,7 +5,7 @@
     Never regenerate or edit a sample: it stands for files people already have. v1.json
     was written by the last release of format 1 (the code before commit 23bfd8b2), v2.json
     by format 2, and the two v3 files by format 3 when it was completed: one encrypted, with the
-    credentials, and one not. Format 3 is not released yet, so its samples change with the format
+    credentials, and one not; both are signed, by a key that was thrown away. Format 3 is not released yet, so its samples change with the format
     (see doc/projects/2026-11-28_backup-consolidation.md).
 */
 import { readFileSync } from 'node:fs';
@@ -24,7 +24,13 @@ import { setScxStore } from '#lib/storage/scxStoreRegistry';
 import { CrdtSettingsStore } from '#lib/storage/crdtSettingsStore';
 import { setSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { setXactStore } from '#lib/storage/xactStoreRegistry';
-import { decodeBackup, fileLock, inspectBackup, restoreBackup } from '#lib/services/backup';
+import {
+	decodeBackup,
+	fileLock,
+	fileOrigin,
+	inspectBackup,
+	restoreBackup
+} from '#lib/services/backup';
 
 const sample = (name: string) => readFileSync(`tests/data/backup/${name}.json`, 'utf8');
 
@@ -218,6 +224,15 @@ describe('version 3 samples', () => {
 			hasSecrets: true,
 			credentials: CREDENTIALS
 		});
+	});
+
+	it('are signed, by a device that is not known here', async () => {
+		for (const file of [await plain(), await encrypted()]) {
+			expect(await fileOrigin(file.content)).toMatchObject({
+				kind: 'unknown',
+				createdAt: '2026-11-29T00:00:00.000Z'
+			});
+		}
 	});
 
 	it('restores with the credentials', async () => {

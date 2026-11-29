@@ -108,6 +108,13 @@
 	let restoreCompressed = $state(false);
 	let restoreEncrypted = $state(false);
 	let restoreInfo = $state<BackupService.BackupInfo>();
+	/** Who signed the chosen file. */
+	let restoreOrigin = $state<BackupService.FileOrigin>();
+	/** It was opened with a security key, so whoever encrypted it had that key. */
+	let openedWithSecurityKey = $state(false);
+	/** The user chose to restore the file although its origin is not verified. */
+	let originAccepted = $state(false);
+	const originWarning = $derived(!!restoreOrigin && BackupService.needsWarning(restoreOrigin));
 	let restoreSelected = $state<BackupService.BackupSection[]>([]);
 	let restorePassphrase = $state('');
 	let notice = $state<{ refresh: () => Promise<void> }>();
@@ -139,7 +146,8 @@
 	Notifier.init();
 
 	function closeRestore() {
-		restoreContent = restoreInfo = preview = undefined;
+		restoreContent = restoreInfo = restoreOrigin = preview = undefined;
+		originAccepted = false;
 		lockedFile = undefined;
 		restorePassphrase = fileKey = '';
 	}
@@ -296,6 +304,11 @@
 	async function openFile(name: string, bytes: Uint8Array<ArrayBuffer>, key?: string) {
 		const { content, compressed, encrypted } = await BackupService.decodeBackup(bytes, key);
 		const info = BackupService.inspectBackup(content);
+		// Told by the devices trusted here now, before anything of the file is restored.
+		const origin = await BackupService.fileOrigin(content);
+		openedWithSecurityKey = encrypted && BackupService.fileLock(bytes) === 'securityKey';
+		restoreOrigin = origin;
+		originAccepted = false;
 		restoreCompressed = compressed;
 		restoreEncrypted = encrypted;
 		restoreInfo = info;
@@ -322,8 +335,26 @@
 		}
 	}
 
+	function describeOrigin(origin: BackupService.FileOrigin): string {
+		if (origin.kind === 'unsigned') {
+			return 'Not signed: where this file comes from is not known.';
+		}
+		const when = origin.createdAt ? ` on ${new Date(origin.createdAt).toLocaleString()}` : '';
+		const device = `${origin.name ?? 'a device'} (${origin.fingerprint})`;
+		switch (origin.kind) {
+			case 'own':
+				return `Signed by this device${when}, and not changed since.`;
+			case 'trusted':
+				return `Signed by ${device}, a trusted device${when}, and not changed since.`;
+			case 'read-only':
+				return `Signed by ${device}${when}, and not changed since. That device is set to read-only.`;
+			default:
+				return `Signed by an unknown device (${origin.fingerprint})${when}. The file was not changed since, but who signed it is not known.`;
+		}
+	}
+
 	async function onRestoreClick() {
-		if (!restoreContent) return;
+		if (!restoreContent || (originWarning && !originAccepted)) return;
 		restoreMessages = [];
 		busy = true;
 		try {
@@ -664,6 +695,37 @@
 							Change file
 						</button>
 					</div>
+					{#if restoreOrigin && !originWarning}
+						<p class="mb-3 text-sm" data-testid="file-origin">{describeOrigin(restoreOrigin)}</p>
+					{:else if restoreOrigin}
+						<div
+							class="border-warning rounded-box mb-3 space-y-2 border-2 p-3 text-sm"
+							data-testid="file-origin"
+						>
+							<p class="flex items-start gap-2">
+								<TriangleAlert size={18} class="text-warning shrink-0" />
+								<span>
+									<strong>Security warning.</strong>
+									{describeOrigin(restoreOrigin)}
+								</span>
+							</p>
+							{#if openedWithSecurityKey}
+								<p>Your security key opened it, so whoever encrypted it had that key.</p>
+							{/if}
+							<p>
+								A forged file can change your data, add trusted devices and replace connections.
+								What you restore can then sync to your other devices.
+							</p>
+							<label class="flex cursor-pointer items-start gap-2">
+								<input
+									type="checkbox"
+									class="checkbox checkbox-sm checkbox-warning"
+									bind:checked={originAccepted}
+								/>
+								<span>I trust where this file comes from. Restore it anyway.</span>
+							</label>
+						</div>
+					{/if}
 					<ul class="space-y-1">
 						{#each BackupService.ALL_SECTIONS as section (section)}
 							{@const present = restoreInfo.sections.includes(section)}
@@ -769,7 +831,10 @@
 						<button
 							type="button"
 							class="btn btn-primary text-primary-content"
-							disabled={busy || !preview || restoreSelected.length === 0}
+							disabled={busy ||
+								!preview ||
+								restoreSelected.length === 0 ||
+								(originWarning && !originAccepted)}
 							onclick={onRestoreClick}
 						>
 							Restore
@@ -795,5 +860,4 @@
 
 {#if awaitingKey}
 	<SecurityKeyDialog purpose={awaitingKey.purpose} onclose={onKeyEntered} />
-
 {/if}

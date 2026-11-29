@@ -19,6 +19,7 @@ import { sectionsOf, type BackupData, type BackupSection } from './model';
 import { readV1 } from './readers/v1';
 import { readV2 } from './readers/v2';
 import { readV3 } from './readers/v3';
+import { verifyContent } from './signature';
 import { BACKUP_VERSION } from './write';
 
 export type {
@@ -42,6 +43,7 @@ export {
 	type FileEncryption
 } from './write';
 export { fileLock, WrongFileKeyError, type FileLock } from './envelope';
+export { fileOrigin, needsWarning, WrongSignatureError, type FileOrigin } from './signature';
 
 export interface BackupContent {
 	/** The file's JSON, which the functions below work with. */
@@ -142,24 +144,31 @@ export function inspectBackup(content: string): BackupInfo {
 	};
 }
 
+/** Reads a file that is about to be used: one with a wrong signature is refused. */
+async function readVerified(content: string): Promise<BackupData> {
+	await verifyContent(content);
+	return readBackup(content);
+}
+
 /** What restoring a backup file would do to each transaction store it holds. */
 export async function previewRestore(content: string): Promise<StoreOutcomes> {
-	return previewStores(readBackup(content));
+	return previewStores(await readVerified(content));
 }
 
 /** How many trusted devices restoring a backup file would add. */
 export async function previewRestoredPeers(content: string): Promise<number> {
-	return previewPeers(readBackup(content));
+	return previewPeers(await readVerified(content));
 }
 
 /**
  * Restores a backup file (see `applyBackup`). The file is validated before anything is written,
- * so an invalid file keeps existing data.
+ * so an invalid file keeps existing data, and so does one with a wrong signature. Warning the
+ * user about an unsigned file, or one of an unknown signer, is for the caller (see `fileOrigin`).
  * @param content JSON contents of the backup file
  */
 export async function restoreBackup(
 	content: string,
 	options: RestoreOptions = {}
 ): Promise<RestoreResult> {
-	return applyBackup(readBackup(content), options);
+	return applyBackup(await readVerified(content), options);
 }

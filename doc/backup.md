@@ -261,6 +261,11 @@ Every saved file and snapshot is signed with the key of the device that made it,
 
 The warning can be overridden, because no device that the file's maker was known to may be left, as after losing every device.
 
+- **The device's own signature** counts as a trusted one.
+- **A device set to read-only** gets the warning too, as its data is otherwise ignored.
+- **Trust is judged by the key** saved when the device was trusted here, before anything of the file is restored.
+- A snapshot that names another device than its signer has a wrong signature.
+
 A device that is [initialized](#joining-a-device) gets the public keys of the trusted devices then, and it syncs only with trusted devices. What signatures cannot do, and the cases still to be worked out:
 
 - A blank device trusts nobody, and the trusted devices inside a file cannot vouch for that file. That the security key opens an encrypted file shows that whoever encrypted it had the key. An unencrypted one stays unverified, unless the user recognises the fingerprint.
@@ -269,7 +274,7 @@ A device that is [initialized](#joining-a-device) gets the public keys of the tr
 
 ### Reading a file outside Cashier
 
-`scripts/read_backup.py` writes a file's content as readable JSON on the user's computer (`uv run scripts/read_backup.py <file>`). Decrypting alone is not enough, as the stores are saved as encoded Yjs state. It asks for what locked the file, shows credentials only when told to, and its output is not protected. It follows the file format, and has to change with it. It reads formats 1 to 3, and its test (`tests/unit/readBackupScript.test.ts`) runs it on their samples.
+`scripts/read_backup.py` writes a file's content as readable JSON on the user's computer (`uv run scripts/read_backup.py <file>`). Decrypting alone is not enough, as the stores are saved as encoded Yjs state. It asks for what locked the file, shows credentials only when told to, and its output is not protected. It follows the file format, and has to change with it. It checks the signature and says who signed the file, but cannot know whether that device is trusted. It reads formats 1 to 3, and its test (`tests/unit/readBackupScript.test.ts`) runs it on their samples.
 
 ## Security key
 
@@ -431,6 +436,7 @@ A full restore from a list is **not reliable** with sync. Without history, sync 
 
 - The file is gzipped with `CompressionStream` (`.json.gz`), before it is encrypted. Encryption and compression are detected from the content (magic bytes), not the file name. Plain JSON is accepted.
 - Both transaction stores, and the shared settings, are saved as Yjs state.
+- A [signed](#signed-files) file, from format 3 on, says when it was made (`createdAt`; a snapshot says it in `snapshot`) and ends with one more member, `,"signature":{"publicKey":…,"sig":…}}`. The signature (ECDSA P-256 with SHA-256) covers `["cashier-file-v1", publicKey, SHA-256 of the text without that member]`. The file stays plain JSON, and nothing has to write JSON the same way twice to check it. A signature in any other form counts as wrong, so a signed file cannot be edited or reformatted.
 - Credentials are an ordinary part of the content, each setting whole. Only the encryption of the whole file protects them.
 - It says what it holds, so that a screen can show it. A group that is not in the file is greyed out.
 - The whole file is checked before anything is written or destroyed.
@@ -453,6 +459,7 @@ Each format version is read by its own module, which keeps the history visible a
 services/backup/
   index.ts       decrypt, decompress, detect the version, choose the reader
   envelope.ts    the encryption of a whole file
+  signature.ts   signing a file, and telling who signed one
   model.ts       the data a restore works with
   secrets.ts     secret fields, and the encrypted credentials of format 2
   readers/       one module per format version: validate and convert (shared checks in common.ts)
@@ -514,6 +521,7 @@ These belong in the help pages too.
 | shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                                         |
 | status and Sync now for all the data of a channel; the same page for S3 and WebDAV                                                           |                                                                                         |
 | the upload queue: indicator, preview, delay, tries on leaving, reconnect and start, and retries                                              |                                                                                         |
-| history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen, which only lists them                  | signed files; copies of the history in the channels                                     |
+| history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen, which only lists them                  | copies of the history in the channels                                     |
+| signed files and snapshots; the restore page says who signed one, warns, and refuses a wrong signature                                       |                                                                                         |
 
 Until the new parts are built, the app behaves as the help pages describe.
