@@ -123,10 +123,11 @@ Specs (smoke only, since step 6 of the faster-testing plan): `critical-journeys`
 console errors — exhaustive per-route render coverage lives in Vitest, see
 `tests/components/routeSmoke.test.ts`), one `transaction-entry` happy path,
 `backup-restore`
-(real download/OPFS round-trip, signatures, encryption), `sync-hub`,
-`price-download` (incl. the `/api/proxy` key + host-allowlist checks).
-`user-flows`, `reconcile` and `currency-converter` were removed in step 6 —
-every assertion moved to Vitest (verified one-to-one by test name):
+(real download/OPFS round-trip, signatures, encryption),
+`api-proxy` (the `/api/proxy` key + host-allowlist checks over real HTTP).
+`user-flows`, `reconcile`, `currency-converter`, `sync-hub` and the
+`price-download` page flows were removed — every assertion moved to Vitest
+or a narrower E2E spec (verified one-to-one by test name):
 `user-flows` → `tests/components/xact-actions.test.ts`,
 `tests/components/scheduledFlows.test.ts`,
 `tests/unit/workingSetPersistence.integration.test.ts`,
@@ -134,7 +135,13 @@ every assertion moved to Vitest (verified one-to-one by test name):
 `tests/unit/fullTextSearch.demo.integration.test.ts`; `reconcile` →
 `tests/unit/reconcile.integration.test.ts`; `currency-converter` →
 `tests/components/currency-converter.test.ts` +
-`tests/unit/ledgerWorkerConvert.integration.test.ts`.
+`tests/unit/ledgerWorkerConvert.integration.test.ts`; `sync-hub` →
+`tests/components/syncHub.test.ts` (the link assertions check the anchors'
+`href`; real navigation stays E2E); `price-download` →
+`tests/components/priceDownload.test.ts` (layout, picker round-trip, proxy
+settings; "reload" = remount, navigation asserted on the goto mock) +
+`tests/e2e/api-proxy.spec.ts` (the `/api/proxy` HTTP wiring, which needs the
+real server).
 Not yet covered: OPFS import/sync round-trip; WebDAV/S3
 against a real server.
 

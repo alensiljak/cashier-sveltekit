@@ -203,6 +203,15 @@ export function stubBrowserGaps() {
 	el.setPointerCapture ??= () => {};
 	el.releasePointerCapture ??= () => {};
 	el.scrollIntoView ??= () => {};
+	// jsdom has no Web Animations API; Svelte transitions call element.animate.
+	el.animate ??= () => ({
+		onfinish: null as null | (() => void),
+		finished: Promise.resolve(),
+		play() {},
+		pause() {},
+		finish() {},
+		cancel() {}
+	});
 	const dlg = window.HTMLDialogElement.prototype as unknown as Record<string, unknown>;
 	dlg.showModal ??= function (this: HTMLDialogElement) {
 		this.open = true;
