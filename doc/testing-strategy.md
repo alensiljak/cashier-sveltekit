@@ -69,8 +69,14 @@ Targeted only: components with real interactive state/logic — currently
 `DragReorderList` — plus page-flow tests that render route `+page.svelte`
 components directly (`transaction-entry`, `xact-actions`, `scheduledFlows`,
 `currency-converter`): fill the form, click through the pickers, save, assert
-on DOM and store state. Skip pure-display components; the E2E route sweep
-covers them.
+on DOM and store state. Skip pure-display components; render coverage for
+them comes from `routeSmoke.test.ts`, which renders every `+page.svelte`
+under `src/routes` (globbed via `import.meta.glob`) in one shared jsdom
+context — demo book seeded once, real `+page.ts` `load` functions run, the
+`LedgerWorkerClient` mock backed by the real WASM engine over the demo book —
+and asserts each route mounts without throwing and produces content. The E2E
+route sweep remains for real-browser render + no-console-error checks on the
+main pages.
 
 Pattern (`PostingEditor.test.ts`): seed `mainStore` stores in `beforeEach`,
 `vi.mock('$app/navigation')` for `goto`, assert on DOM and store state.
@@ -113,7 +119,10 @@ empty. The settings form is now disabled until the load completes (`loaded` in
 readiness signal.
 
 Specs (smoke only, since step 6 of the faster-testing plan): `critical-journeys`
-(app shell + route sweep), one `transaction-entry` happy path, `backup-restore`
+(app shell + route sweep of the ~19 main pages: title + demo content + no
+console errors — exhaustive per-route render coverage lives in Vitest, see
+`tests/components/routeSmoke.test.ts`), one `transaction-entry` happy path,
+`backup-restore`
 (real download/OPFS round-trip, signatures, encryption), `sync-hub`,
 `price-download` (incl. the `/api/proxy` key + host-allowlist checks).
 `user-flows`, `reconcile` and `currency-converter` were removed in step 6 —
@@ -161,6 +170,8 @@ files dropping. Full numbers in the
 ## Out of scope
 
 - Visual regression testing
-- Broad component coverage — targeted only
-- Exhaustive per-route E2E — the route sweep checks render + no errors only
+- Broad component coverage — targeted only (pure-display render coverage is
+  the `routeSmoke.test.ts` sweep, not per-component tests)
+- Exhaustive per-route E2E — the E2E route sweep checks render + no errors on
+  the main pages only; all routes get render smoke in Vitest instead
 - E2E in CI — everything is run manually via `verify` for now; CI unchanged

@@ -137,7 +137,7 @@ controls and the save FAB until `loaded` (same pattern as
       client-boundary mock was needed.
 
 | Command (main @ b1b797b4)          | Result                       | Wall time               | Target | Met                                                   |
-|------------------------------------|------------------------------|-------------------------|--------|-------------------------------------------------------|
+| ---------------------------------- | ---------------------------- | ----------------------- | ------ | ----------------------------------------------------- |
 | `npm run test:coverage`            | 140 files / 1843 tests, pass | 51.9s                   | —      | —                                                     |
 | `npm run test:e2e` (smoke, record) | 38/38 pass                   | ~110s incl. build (~6s) | ≤ 90s  | no — down from ~166s / 55 tests, tracked under step 8 |
 | `npm run test:unit`                | 140 files / 1843 tests, pass | 38.1s (vitest 36.1s)    | ≤ 60s  | yes                                                   |
@@ -146,7 +146,7 @@ Coverage over `src/lib/**` (v8), main vs pre-migration 539fc076 — same
 17,676-line denominator, `src/lib` unchanged between the two commits:
 
 | Metric     | @ 539fc076 (128 files / 1800 tests) | @ b1b797b4 (140 files / 1843 tests) | Delta   |
-|------------|-------------------------------------|-------------------------------------|---------|
+| ---------- | ----------------------------------- | ----------------------------------- | ------- |
 | Statements | 44.08%                              | 47.47%                              | +3.39pp |
 | Branches   | 47.99%                              | 49.81%                              | +1.82pp |
 | Functions  | 41.81%                              | 45.07%                              | +3.26pp |
@@ -157,7 +157,7 @@ migrated-flow files; already-covered files (reconcile, scheduled, CRDT
 stores/search, BQL, demo service) held flat at their previous floor:
 
 | File                                        | Before | After           |
-|---------------------------------------------|--------|-----------------|
+| ------------------------------------------- | ------ | --------------- |
 | `src/lib/components/XactEditor.svelte`      | 0/261  | 249/261 (95.4%) |
 | `src/lib/components/ScheduleEditor.svelte`  | 0/62   | 62/62 (100%)    |
 | `src/lib/components/DragReorderList.svelte` | 0/91   | 90/91 (98.9%)   |
