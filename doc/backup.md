@@ -363,7 +363,7 @@ One action, for a lost, stolen, replaced or abandoned device, separate from merg
 
 - It asks for the security key.
 - If the device has records that are not merged, it says so and asks for confirmation. It does not block the removal, and does not merge them. It also reminds the user of the device's snapshots, which are deleted. If this cannot be checked, it says that.
-- It deletes the device's data in remote storage, its snapshots included, removes it from sync here, and tells the other devices with a signed record. Storage that cannot be reached is cleaned up later, and shown as pending.
+- It deletes the device's data in remote storage, its snapshots included, removes it from sync here, and tells the other devices with a signed record. Storage that cannot be reached is cleaned up later, and shown as pending. This needs no automatic upload, as the user asked for it. If the device is approved again first, its data there stays.
 
 ### Signing out
 
@@ -547,7 +547,7 @@ These belong in the help pages too.
 | pairing by invitation with approval; introductions; remove and evict                                                                         |                                                                       |
 | the script that reads files of the built formats                                                                                             |                                                                       |
 | the security key: set, enter, replace, forgotten (erase this device); asked before exporting credentials and changing a connection's address |                                                                       |
-| keeping sync complete after a removal, without screens                                                                                       |                                                                       |
+| keeping sync complete after a removal, and removing a device with its storage clean-up, without screens                                      |                                                                       |
 | shared settings without secrets or the settings of one device                                                                                |                                                                       |
 | shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                       |
 | status and Sync now for all the data of a channel; the same page for S3 and WebDAV                                                           |                                                                       |

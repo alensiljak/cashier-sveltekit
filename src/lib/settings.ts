@@ -308,7 +308,10 @@ export const DeviceSettingKeys = {
 	historyFirstDataAt: 'history.first-data-at',
 	// Which history snapshots this device uploaded to a channel's folder, key
 	// `<this>:<folder id>`. Shape: CopyState (see services/history/copyState.ts). Device-only.
-	historyCopies: 'history.copies'
+	historyCopies: 'history.copies',
+	// Removed devices whose data is still to be deleted from a channel's folder. Shape:
+	// PendingRemoval[] (see services/removal.ts). Device-only.
+	pendingRemovals: 'sync.pending-removals'
 } as const;
 
 /** The keys a shared setting can be written under. The importer configs have one each. */

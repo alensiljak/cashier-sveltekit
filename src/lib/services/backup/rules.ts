@@ -169,7 +169,9 @@ export const DEVICE_RULES: Record<ValueOf<typeof DeviceSettingKeys>, BackupRule>
 	[DeviceSettingKeys.securityKey]: { wholeSecret: 'securityKey' },
 	[DeviceSettingKeys.securityKeyHash]: 'plain',
 	[DeviceSettingKeys.historyFirstDataAt]: 'excluded',
-	[DeviceSettingKeys.historyCopies]: 'excluded'
+	[DeviceSettingKeys.historyCopies]: 'excluded',
+	// Work this device still has to do in its storage.
+	[DeviceSettingKeys.pendingRemovals]: 'excluded'
 };
 /**
  * The device settings that travel in a backup outside the credentials group, with their secret

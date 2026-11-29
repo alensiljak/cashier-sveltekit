@@ -643,14 +643,14 @@ export class PeerPresence {
 	}
 
 	/**
-	 * Evicts a trusted device from the group: signs the record, drops its trust here and tells the
-	 * connected devices, which pass it on. Returns the record (to publish to the bucket).
+	 * Evicts a device from the group, trusted here or not: signs the record, drops its trust here
+	 * and tells the connected devices, which pass it on. Returns the record (to publish to the
+	 * bucket).
 	 */
 	async evictPeer(persistentId: string): Promise<RevocationRecord> {
-		const target = this.trustedPeers.find((p) => p.id === persistentId);
-		if (!target) throw new Error('This device is not trusted here.');
 		if (persistentId === this.myId) throw new Error('A device cannot evict itself.');
-		const record = await signRevocation(await getDeviceKey(), this.myId, target.id);
+		const target = this.trustedPeers.find((p) => p.id === persistentId) ?? null;
+		const record = await signRevocation(await getDeviceKey(), this.myId, persistentId);
 		await this.applyAccepted([
 			{ record, evictor: { name: this.myName } as TrustedPeer, subject: target, self: false }
 		]);

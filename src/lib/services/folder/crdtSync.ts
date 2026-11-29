@@ -298,6 +298,9 @@ export async function syncFolderNow(
 ): Promise<FolderSyncRun> {
 	// Asked for by the user, so what the storage holds has a place to go.
 	await getReadyScxStore();
+	// What is left of a removed device goes first. Imported on demand, as it uses this module.
+	const { cleanUpRemovals } = await import('#lib/services/removal');
+	await cleanUpRemovals(folder);
 	const lines = await syncStores(folder, onLine);
 	// After the stores, so that a safety snapshot made for what they brought in goes too. Imported
 	// on demand: the history's copies use this module's neighbours.

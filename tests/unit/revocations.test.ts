@@ -307,7 +307,15 @@ describe('what an eviction blocks on a device', () => {
 		expect(await db.peers.get(old.id)).toBeUndefined();
 		expect(presence.evicted.has(old.id)).toBe(true);
 		await expect(presence.evictPeer(me)).rejects.toThrow();
-		await expect(presence.evictPeer('nobody')).rejects.toThrow('not trusted');
+	});
+
+	it('evicts a device that is not trusted here too', async () => {
+		const presence = new PeerPresence();
+		await presence.init();
+
+		await presence.evictPeer('stranger');
+
+		expect(presence.evicted.has('stranger')).toBe(true);
 	});
 });
 

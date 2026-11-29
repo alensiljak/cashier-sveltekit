@@ -122,6 +122,16 @@ async function countWaiting(folder: Folder): Promise<WaitingStore[]> {
 	return waitingFor(folder.id);
 }
 
+/** A removal that cannot be looked at must not stop the changes from being uploaded either. */
+async function cleanUpRemovals(folder: Folder): Promise<void> {
+	try {
+		const removal = await import('#lib/services/removal');
+		await removal.cleanUpRemovals(folder);
+	} catch (e) {
+		console.warn('[upload-queue] Could not clean up after a removed device:', e);
+	}
+}
+
 /** A history that cannot be read must not stop the changes from being uploaded. */
 async function listWaitingSnapshots(folder: Folder): Promise<string[]> {
 	try {
@@ -234,6 +244,8 @@ async function run(channel: UploadChannel, manual: boolean): Promise<string[]> {
 			return [];
 		}
 		auto = await isAutoUpload(channel);
+		// Cleaning up after a removed device was asked for, so it goes also without automatic upload.
+		if (navigator.onLine) await cleanUpRemovals(folder);
 		const waiting = await countWaiting(folder);
 		const snapshots = await listWaitingSnapshots(folder);
 		patch(channel, { waiting, snapshots });

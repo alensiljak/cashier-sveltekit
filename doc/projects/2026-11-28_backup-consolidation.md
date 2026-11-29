@@ -298,7 +298,8 @@ except for the test by hand and what is noted below.
 
 - [x] One Devices page for all channels, with last activity and where each device has data (`/sync/devices`, `services/devices.ts`, `tests/unit/devices.test.ts`). It takes the place of Trusted Devices and of the lists on the S3 and WebDAV pages. Until **Remove** below, it keeps Remove, Evict, removing unseen devices and the deletion of a device's WebDAV files
 - [ ] By hand, with S3 and WebDAV: the Devices page, also offline and with a device not yet trusted; **Delete WebDAV files**; **Compact now** on the WebDAV page
-- [ ] **Remove**: the security key, the confirmation about unmerged records and snapshots, deletion in all storage, pending when unreachable. It replaces Remove, Evict, removing unseen devices and the clean-up on the WebDAV page
+- [x] **Remove**, part a, without screens (`services/removal.ts`, `tests/unit/removal.test.ts`): the signed record, deletion in all storage without merging, pending when unreachable and tried again by **Sync now** and the upload queue. It removes untrusted devices too. A new removal replaces the record in the storage
+- [ ] **Remove**, part b: the security key, the confirmation about unmerged records and snapshots (also when that cannot be checked), one **Remove** on the Devices page that shows what is pending. It replaces Remove, Evict, removing unseen devices and **Delete WebDAV files**; then the eviction texts and the help follow, and this device gets no notice of its own removals
 - [ ] Signing out, checked before every upload and download. It also removes what `storage-state:*` holds of passphrases, and `s3-earlier-passphrase`
 - [ ] Joining again after a removal. The device's saved progress says the storage holds what was deleted with its objects, so it has to send its whole state again
 - [ ] Removing when the newest snapshot is signed by the removed device and this device does not trust it. `removeDevice` refuses then
