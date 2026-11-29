@@ -45,8 +45,8 @@
 			</div>
 			<p class="text-sm">
 				There are shared settings in {request.source} from devices that are not trusted. Yours are not
-				synced until you trust at least one, so that the two can be compared. One may be an earlier
-				installation on this device.
+				synced until you trust at least one, so that the two can be compared. One may be an earlier installation
+				on this device.
 			</p>
 			<p class="text-warning text-sm">
 				Trusting applies to everything: the device's transactions and scheduled transactions are
@@ -69,11 +69,9 @@
 								{#if d.readOnly}
 									<span class="block text-xs opacity-70">
 										Set to read-only. To sync with it, change that on
-										<a
-											class="link"
-											href="/settings/trusted-devices"
-											onclick={() => trustRequest.set(null)}>Trusted Devices</a
-										>.
+										<a class="link" href="/sync/devices" onclick={() => trustRequest.set(null)}>
+											Devices
+										</a>.
 									</span>
 								{:else if d.replaces}
 									<span class="block text-xs opacity-70">

@@ -110,13 +110,12 @@ describe('price download page (/prices/download, demo book)', () => {
 		await waitFor(() => {
 			expect(page.getByRole('heading', { name: 'Providers' })).toBeTruthy();
 		});
-		let download: HTMLElement;
 		await waitFor(() => {
-			download = page.getByRole('button', { name: /Download 2 prices/ });
-			expect(download).toBeTruthy();
+			expect(page.getByRole('button', { name: /Download 2 prices/ })).toBeTruthy();
 		});
-		expect((download as HTMLButtonElement).disabled).toBe(false);
-		expect(download!.textContent).toContain('1 provider');
+		const download = page.getByRole('button', { name: /Download 2 prices/ }) as HTMLButtonElement;
+		expect(download.disabled).toBe(false);
+		expect(download.textContent).toContain('1 provider');
 
 		// Sections are collapsed by default and the open state is remembered.
 		const untagged = sectionWithTitle(page.container, 'Untagged');

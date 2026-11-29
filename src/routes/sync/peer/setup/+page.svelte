@@ -203,11 +203,11 @@
 			</div>
 		</div>
 
-		<!-- Trusted Devices -->
-		<a href="/settings/trusted-devices" class="card bg-base-200 shadow-sm">
+		<!-- Devices -->
+		<a href="/sync/devices" class="card bg-base-200 shadow-sm">
 			<div class="card-body flex-row items-center justify-between gap-3 p-4">
 				<div>
-					<p class="text-sm font-semibold">Trusted devices</p>
+					<p class="text-sm font-semibold">Devices</p>
 					<p class="text-xs opacity-60">
 						Manage which devices to sync with. Also used by WebDAV and S3.
 					</p>

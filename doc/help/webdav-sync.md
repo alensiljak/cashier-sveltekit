@@ -23,9 +23,9 @@ The first three are merged: only the changes since the last upload are sent, as 
 
 If other devices have uploaded shared settings to the folder, you have to trust at least one of them before yours sync. The first time shared settings that were set up separately meet, Cashier asks about those that differ. See [Sync](/help/sync).
 
-**Files from all devices**, at the bottom of the page, lists the devices that have uploaded to the folder. Only what trusted devices uploaded is merged into yours. Tap **Trust** on an unknown device to add it, or open **Manage trusted devices** to mark a device read-only or remove its trust. The trash icon deletes a device's files from the folder; if the device is trusted, its changes are merged here and kept for the other devices first.
+Only what trusted devices uploaded is merged into yours. **Devices**, further down the page, opens [the list of devices](/help/devices), where you trust a device, mark it read-only, remove it, or delete its files from the folder.
 
-The uploaded changes pile up in the folder. **Compact now** (above the list of devices) folds them into one snapshot and deletes the files every device has already applied. This also happens automatically after enough uploads. A device that was away for a long time simply takes the snapshot.
+The uploaded changes pile up in the folder. **Compact now** (at the bottom of the page) folds them into one snapshot and deletes the files every device has already applied. This also happens automatically after enough uploads. A device that was away for a long time simply takes the snapshot.
 
 **Upload changes automatically**, in **WebDAV Config**, uploads the shared settings, the working set and the scheduled transactions after you change them. See [Uploading changes](/help/sync).
 

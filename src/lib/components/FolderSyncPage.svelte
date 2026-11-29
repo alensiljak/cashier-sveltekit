@@ -3,7 +3,7 @@
 	 * The sync page of a channel that keeps files, the same for S3 and WebDAV: Sync now, what waits
 	 * to be uploaded, and one row for each kind of data with its status.
 	 */
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
@@ -15,7 +15,8 @@
 	import type { CompareStatus, ItemKey } from '#lib/services/s3StatusView';
 	import { fetchCrdtSyncStatus, runSync } from '#lib/services/folder/crdtSync';
 	import { fetchFileSyncStatus, type FileSyncOverview } from '#lib/services/folder/fileCompare';
-	import { configuredFolders } from '#lib/services/folder/folders';
+	import { configuredFolders, loadWebDavSettings } from '#lib/services/folder/folders';
+	import { WebDavClient } from '#lib/utils/webdav';
 	import type { Folder } from '#lib/services/folder/storage';
 	import {
 		getLastSync,
@@ -38,19 +39,18 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import CloudDownloadIcon from '@lucide/svelte/icons/cloud-download';
 	import CloudUploadIcon from '@lucide/svelte/icons/cloud-upload';
+	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import MonitorSmartphoneIcon from '@lucide/svelte/icons/monitor-smartphone';
+	import PackageIcon from '@lucide/svelte/icons/package';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 
 	interface Props {
 		channel: Folder['channel'];
-		/** The devices that use the storage. Told to read them again with `refreshes`. */
-		devices?: Snippet;
-		/** The status was read again, e.g. after a sync. */
-		onrefresh?: () => void | Promise<void>;
 	}
 
-	let { channel, devices, onrefresh }: Props = $props();
+	let { channel }: Props = $props();
 
 	const label = $derived(channel === 's3' ? 'S3' : 'WebDAV');
 	const where = $derived(channel === 's3' ? 'bucket' : 'folder');
@@ -95,11 +95,7 @@
 		compareError = '';
 		try {
 			// A listing only, so it works without a key.
-			[overview] = await Promise.all([
-				fetchRemoteOverview(folder),
-				loadLastSync(),
-				onrefresh?.()
-			]);
+			[overview] = await Promise.all([fetchRemoteOverview(folder), loadLastSync()]);
 			// The comparison decrypts the data, so the storage has to open.
 			fileStatus = null;
 			crdtStatus = null;
@@ -136,6 +132,31 @@
 	const badgeFor = (key: ItemKey) => view.badgeFor(compare, key);
 	const describeItem = (item: RemoteOverview[ItemKey], key: ItemKey) =>
 		view.describeItem(item, key, where);
+
+	let compacting = $state(false);
+
+	/** Folds the uploaded changes into a snapshot and deletes what that makes unnecessary. */
+	async function compactNow() {
+		compacting = true;
+		try {
+			const dav = await loadWebDavSettings();
+			if (!dav?.url) throw new Error('WebDAV is not configured');
+			const { compactWebDavNow } = await import('#lib/services/webdavDelta');
+			const results = Object.values(
+				await compactWebDavNow(new WebDavClient(dav.url, dav.username, dav.password))
+			);
+			const deleted = results.reduce((n, r) => n + (r?.deleted ?? 0), 0);
+			const skipped = results.find((r) => r?.skipped)?.skipped;
+			if (skipped) Notifier.error(`Not compacted: ${skipped}`);
+			else
+				Notifier.success(deleted ? `Compacted: ${deleted} file(s) removed` : 'Nothing to compact');
+		} catch (e) {
+			Notifier.error(`Compaction failed: ${describeError(e)}`);
+		} finally {
+			compacting = false;
+			void refreshStatus();
+		}
+	}
 
 	let overwriteDialog = $state<HTMLDialogElement>();
 	let overwriteItem = $state<SyncItem | null>(null);
@@ -352,7 +373,29 @@
 					onsettled={refreshStatus}
 				/>
 
-				{@render devices?.()}
+				<a class="rounded-box bg-base-200 flex items-center gap-3 p-3" href="/sync/devices">
+					<MonitorSmartphoneIcon size={20} />
+					<span class="min-w-0 flex-1">
+						<span class="block text-base font-semibold">Devices</span>
+						<span class="block text-xs opacity-70">
+							Who uses the {where}, and which devices you trust.
+						</span>
+					</span>
+					<ChevronRightIcon size={16} />
+				</a>
+
+				{#if channel === 'webdav'}
+					<button
+						type="button"
+						class="btn btn-ghost btn-sm w-full"
+						disabled={busy || compacting}
+						title="Fold the uploaded changes into a snapshot and delete those every device has"
+						onclick={compactNow}
+					>
+						<PackageIcon size={14} />
+						{compacting ? 'Compacting…' : 'Compact now'}
+					</button>
+				{/if}
 			</div>
 		</section>
 	{/if}
@@ -361,8 +404,8 @@
 		<div class="modal-box">
 			<h3 class="text-lg font-bold">Overwrite newer data?</h3>
 			<p class="py-3 text-sm">
-				The {where} has newer data for {statusRows.find((r) => r.key === overwriteItem)?.label} that
-				this device has not downloaded.
+				The {where} has newer data for {statusRows.find((r) => r.key === overwriteItem)?.label} that this
+				device has not downloaded.
 			</p>
 			<p class="py-3 text-sm text-base-content/70">
 				Uploading may overwrite it. Download first to avoid losing changes.
@@ -370,7 +413,10 @@
 			<div class="modal-action">
 				<form method="dialog" class="flex gap-2">
 					<button class="btn btn-ghost">Cancel</button>
-					<button class="btn btn-error" onclick={() => overwriteItem && run('upload', overwriteItem)}>
+					<button
+						class="btn btn-error"
+						onclick={() => overwriteItem && run('upload', overwriteItem)}
+					>
 						Upload anyway
 					</button>
 				</form>

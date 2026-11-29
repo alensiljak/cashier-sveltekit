@@ -100,7 +100,7 @@ After restoring on a new device:
 
 **Restore trusted devices only from a file you trust.** A trusted device can send data to this one. The page shows how many the file holds and how many would be added. Devices already on the list, and ones you evicted, are not added.
 
-An old backup can trust a device that you evicted later. A new device does not know about the eviction until it receives it from another one, so check the Trusted Devices page after restoring an old file.
+An old backup can trust a device that you evicted later. A new device does not know about the eviction until it receives it from another one, so check the [Devices](/help/devices) page after restoring an old file.
 
 ### Merging and starting over
 
@@ -129,7 +129,7 @@ If a restore adds nothing to a store, the page says so and keeps the file select
 
 ### The old device
 
-The backup remembers which device it was made on. After a restore on a different device that has never synced, this device reads what the old one uploaded to S3 or WebDAV as its own, so none of its changes are missed. A notice (here and on Trusted Devices) asks what became of the old device:
+The backup remembers which device it was made on. After a restore on a different device that has never synced, this device reads what the old one uploaded to S3 or WebDAV as its own, so none of its changes are missed. A notice (here and on Devices) asks what became of the old device:
 
 - **It is lost** — at the next sync its files are merged here and removed from the bucket.
 - **It is still in use** — nothing is removed, and the old device is paired and trusted like any other.

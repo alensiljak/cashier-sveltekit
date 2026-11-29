@@ -35,9 +35,9 @@ You do not have to invite a new device from every device. Once a device you trus
 
 ## Trusted devices
 
-Only trusted peers can be selected as a sync source. You can rename a trusted device on the **Trusted Devices** page; the name it announces is kept next to your label.
+Only trusted peers can be selected as a sync source. You can rename a trusted device on the [Devices](/help/devices) page; the name it announces is kept next to your label.
 
-Trusted devices are remembered and listed on the **Trusted Devices** page (open it from the **Trusted devices** card on Peer Sync Setup, or from the WebDAV and S3 sync pages). There you can mark a device **read-only** — it stays on the list but its data is ignored — or remove trust at any time.
+Trusted devices are remembered and listed on the **Devices** page (open it from the **Devices** card on Peer Sync Setup, from the WebDAV and S3 sync pages, or from the menu). There you can mark a device **read-only** — it stays on the list but its data is ignored — or remove trust at any time.
 
 The same list is used by WebDAV and S3 sync: they merge data only from trusted devices, so you can manage trust there even if you never use Peer Sync.
 

@@ -7,6 +7,7 @@
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import FileDownIcon from '@lucide/svelte/icons/file-down';
 	import HistoryIcon from '@lucide/svelte/icons/history';
+	import MonitorSmartphoneIcon from '@lucide/svelte/icons/monitor-smartphone';
 	import FolderOpenIcon from '@lucide/svelte/icons/folder-open';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
@@ -289,6 +290,18 @@
 		<!-- Other ways to move data -->
 		<h2 class="pt-2 text-lg font-semibold">More</h2>
 		<ul class="space-y-2">
+			<li>
+				<a class="rounded-box bg-base-200 flex items-center gap-3 p-3" href="/sync/devices">
+					<MonitorSmartphoneIcon size={20} />
+					<span class="min-w-0 flex-1">
+						<span class="block text-base font-semibold">Devices</span>
+						<span class="block text-xs opacity-70">
+							Your devices, their trust, and where each has data.
+						</span>
+					</span>
+					<ChevronRightIcon size={16} />
+				</a>
+			</li>
 			<li>
 				<a class="rounded-box bg-base-200 flex items-center gap-3 p-3" href="/sync/history">
 					<HistoryIcon size={20} />

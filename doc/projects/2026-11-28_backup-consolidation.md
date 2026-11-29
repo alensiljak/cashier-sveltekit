@@ -296,7 +296,8 @@ except for the test by hand and what is noted below.
 
 [Design](../backup.md#devices). Needs steps 9, 12, 13 and 16.
 
-- [ ] One Devices page for all channels, with last activity and where each device has data
+- [x] One Devices page for all channels, with last activity and where each device has data (`/sync/devices`, `services/devices.ts`, `tests/unit/devices.test.ts`). It takes the place of Trusted Devices and of the lists on the S3 and WebDAV pages. Until **Remove** below, it keeps Remove, Evict, removing unseen devices and the deletion of a device's WebDAV files
+- [ ] By hand, with S3 and WebDAV: the Devices page, also offline and with a device not yet trusted; **Delete WebDAV files**; **Compact now** on the WebDAV page
 - [ ] **Remove**: the security key, the confirmation about unmerged records and snapshots, deletion in all storage, pending when unreachable. It replaces Remove, Evict, removing unseen devices and the clean-up on the WebDAV page
 - [ ] Signing out, checked before every upload and download. It also removes what `storage-state:*` holds of passphrases, and `s3-earlier-passphrase`
 - [ ] Joining again after a removal. The device's saved progress says the storage holds what was deleted with its objects, so it has to send its whole state again

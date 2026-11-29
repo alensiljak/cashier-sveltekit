@@ -254,7 +254,7 @@
 		Data is merged only from trusted devices. If other devices have uploaded shared settings, trust at
 		least one of them, or yours are not synced.
 	</p>
-	<a href="/settings/trusted-devices" class="link text-xs">Manage trusted devices</a>
+	<a href="/sync/devices" class="link text-xs">Manage trusted devices</a>
 </div>
 
 {#if trusting}

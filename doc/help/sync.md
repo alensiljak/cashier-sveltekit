@@ -6,7 +6,7 @@ Sync keeps your devices up to date with each other by exchanging changes, again 
 - **S3** — through a bucket in S3-compatible storage. Its page works like the [WebDAV one](/help/webdav-sync).
 - [Peer Sync](/help/peer-sync) — directly between two devices that are online at the same time.
 
-What S3 and WebDAV keep can be [encrypted](/help/storage-encryption), and is by default.
+What S3 and WebDAV keep can be [encrypted](/help/storage-encryption), and is by default. The [Devices](/help/devices) page lists your devices for all channels.
 
 ## Status and Sync now
 
@@ -52,7 +52,7 @@ Until you choose, the shared settings are not synced; everything else is. **Late
 
 If other devices have uploaded shared settings to S3 or WebDAV, **trust at least one of them** before your settings can sync. Cashier then asks you: tick the devices you know, after checking their names and fingerprints, and tap **Trust**. Trusting covers everything, so a trusted device's transactions and scheduled transactions are merged too. If settings differ, you are then asked which to keep. If you used **All from this device**, settings that only the other device has are still added.
 
-**Later** closes the question. Your shared settings wait, and it comes back at the next sync. You can also tap **Trust** on the S3 or WebDAV page. If you cleared the app's data or installed it again, one of the devices may be your own earlier installation. A device set to read-only does not count; change that on **Trusted Devices**.
+**Later** closes the question. Your shared settings wait, and it comes back at the next sync. You can also tap **Trust** on the [Devices](/help/devices) page. If you cleared the app's data or installed it again, one of the devices may be your own earlier installation. A device set to read-only does not count; change that on **Devices**.
 
 Your other device still has to trust this one before it receives your changes.
 

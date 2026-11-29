@@ -15,6 +15,7 @@
 	import ChartPieIcon from '@lucide/svelte/icons/chart-pie';
 	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import HistoryIcon from '@lucide/svelte/icons/history';
+	import MonitorSmartphoneIcon from '@lucide/svelte/icons/monitor-smartphone';
 	import WrenchIcon from '@lucide/svelte/icons/wrench';
 	import CircleQuestionMarkIcon from '@lucide/svelte/icons/circle-question-mark';
 	import HouseIcon from '@lucide/svelte/icons/house';
@@ -476,6 +477,18 @@
 							>
 								<DatabaseIcon />
 								<span>Backup</span>
+							</a>
+						</li>
+						<li>
+							<a
+								href="/sync/devices"
+								class="flex w-full items-center gap-2 py-2 {page.url.pathname === '/sync/devices'
+									? 'active bg-secondary text-secondary-content'
+									: ''}"
+								onclick={closeDrawer}
+							>
+								<MonitorSmartphoneIcon />
+								<span>Devices</span>
 							</a>
 						</li>
 						<li>
