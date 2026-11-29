@@ -74,7 +74,12 @@
 
 	async function onDeleteAllConfirmed() {
 		closeModal();
-		await (await getXactStore()).clear();
+		try {
+			await (await getXactStore()).clear();
+		} catch (e) {
+			Notifier.error(e instanceof Error ? e.message : 'Failed to delete the transactions');
+			return;
+		}
 		// Re-parse the full book in the background — keeps the fullLedgerService
 		// cache and the "modified" change indicator in sync (same pattern as
 		// every other working-set mutation; see doc/architecture.md).
@@ -160,8 +165,10 @@
 			<button
 				type="button"
 				class="btn btn-primary text-primary-content"
-				onclick={onDeleteAllConfirmed}>OK</button
+				onclick={onDeleteAllConfirmed}
 			>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>

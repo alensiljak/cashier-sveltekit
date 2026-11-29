@@ -4,6 +4,7 @@ import { ulid } from 'ulid';
 import notifier from '#lib/utils/notifier';
 import { scheduleUpload } from '#lib/services/uploadQueue';
 import type { DocKind } from '#lib/sync/ydocDevices';
+import { beforeRiskyOperation } from './safetyHook';
 
 /** Transaction origin of updates merged in from another device, so live sync doesn't echo them back. */
 export const REMOTE_ORIGIN = 'remote';
@@ -578,6 +579,7 @@ export abstract class CrdtDocStore<R> {
 			if (this._records.size > 0) {
 				throw new Error('Delete all records before resetting');
 			}
+			await beforeRiskyOperation('reset');
 			const meta = readMeta(this._doc);
 			const retired = toVector(meta.retired);
 			for (const [client, clock] of Y.decodeStateVector(Y.encodeStateVector(this._doc))) {
@@ -639,6 +641,8 @@ export abstract class CrdtDocStore<R> {
 				throw new AdoptDeclinedError();
 			}
 		}
+
+		await beforeRiskyOperation('adopt');
 
 		const next = new Y.Doc();
 		await this.replaceDoc(next, () => {
@@ -721,6 +725,7 @@ export abstract class CrdtDocStore<R> {
 
 	async clear(): Promise<void> {
 		await this.ready();
+		await beforeRiskyOperation('delete-all');
 		this.doc.transact(() => this.records.clear());
 		this.uploadChanges();
 		await this.flush();

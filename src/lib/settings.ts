@@ -125,7 +125,17 @@ export const SettingKeys = {
 	priceIgnored: 'prices.ignored',
 	// disabledProviders: string[] — provider ids switched off on a provider's settings page.
 	// Disabled providers are skipped by the book-driven download. Default: none (all on).
-	priceDisabledProviders: 'prices.disabledProviders'
+	priceDisabledProviders: 'prices.disabledProviders',
+	// History snapshots (doc/backup.md#history); the defaults are in services/history/options.ts.
+	// Whether automatic and safety snapshots are made. Boolean; default on.
+	historyAutomatic: 'history.automatic',
+	historySafety: 'history.safety',
+	// An automatic snapshot is made after this many changed records, or after any change once the
+	// latest one is this many days old.
+	historyChanges: 'history.changes',
+	historyDays: 'history.days',
+	// How many snapshots each device keeps, apart from those marked Keep.
+	historyLimit: 'history.limit'
 } as const;
 
 /**
@@ -292,7 +302,10 @@ export const DeviceSettingKeys = {
 	securityKey: 'securityKey',
 	// A salted, deliberately slow hash of the security key, to check what the user types. Not a
 	// credential: it stays when the credentials are removed (see services/securityKey.ts).
-	securityKeyHash: 'securityKeyHash'
+	securityKeyHash: 'securityKeyHash',
+	// When this device first had data for its history and no snapshot of it yet, from which the
+	// days to the first automatic one count. Shape: ISO string.
+	historyFirstDataAt: 'history.first-data-at'
 } as const;
 
 /** The keys a shared setting can be written under. The importer configs have one each. */

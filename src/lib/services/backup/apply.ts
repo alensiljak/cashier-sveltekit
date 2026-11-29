@@ -13,6 +13,7 @@ import { WrongPassphraseError } from '#lib/services/s3Crypto';
 import { getReadyScxStore } from '#lib/services/scxService';
 import { DeviceSettingKeys, deviceSettings } from '#lib/settings';
 import { AdoptDeclinedError } from '#lib/storage/crdtDocStore';
+import { beforeRiskyOperation } from '#lib/storage/safetyHook';
 import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { getXactStore } from '#lib/storage/xactStoreRegistry';
 import { getDeviceId } from '#lib/sync/ydocDevices';
@@ -180,6 +181,10 @@ export async function applyBackup(
 	let incoming = device?.settings.filter((s) => PORTABLE_DEVICE_KEYS.includes(s.key));
 	const guarded = await guardSecurityKey(incoming, credentials);
 	({ incoming, credentials } = guarded);
+	// Before anything is written.
+	if (sections.some((s) => s === 'settings' || s === 'scx' || s === 'workingSet')) {
+		await beforeRiskyOperation('restore');
+	}
 	const result: RestoreResult = {
 		restored: sections,
 		secrets: secretsResult,

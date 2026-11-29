@@ -152,7 +152,7 @@ The S3 and WebDAV pages are the same: Sync now, the upload queue, and a row for 
 
 ### Upload queue
 
-Changes wait in a saved queue for each channel. Several channels can be on. The queue holds changes of the shared settings, the working set and the scheduled transactions. **Beancount files are not in it**: Cashier does not edit them. Should it do so later, uploading them is designed separately. The queue is what delta sync saves for each storage, so there is no second record of the changes.
+Changes wait in a saved queue for each channel. Several channels can be on. The queue holds changes of the shared settings, the working set and the scheduled transactions. [History snapshots](#where-they-are) wait there too, but only the user uploads them, and the rest of this section is about the changes. **Beancount files are not in it**: Cashier does not edit them. Should it do so later, uploading them is designed separately. The queue is what delta sync saves for each storage, so there is no second record of the changes.
 
 - The app shows that changes are waiting. They can be previewed, and uploaded at once with **Upload now**.
 - Each channel has its own automatic upload setting. The upload starts 2 minutes after the last change, and the time can be set, one for all channels.
@@ -185,7 +185,9 @@ A new device that enters a new key for one storage replaces its security key, so
 
 ## History
 
-A snapshot holds the shared settings and both transaction stores, the stores as saved state with their history.
+A snapshot holds the shared settings and both transaction stores, the stores as saved state with their history. **Every snapshot in the history holds these three, however it was made**, so that there is nothing to guess about one. This device and credentials are not in it. The data is what matters: the rest can be set up again, and credentials must not be saved unencrypted in OPFS. A saved file, made by hand, holds what the user selects.
+
+A snapshot has the form of a [saved file](#saved-files). It also says when it was made, by which device and why, and how many records of each of the three it holds. A store that was never set up on the device is left out, as are shared settings that hold nothing.
 
 ### When one is made
 
@@ -197,7 +199,14 @@ A snapshot holds the shared settings and both transaction stores, the stores as 
 
 The numbers of changes and days, and of snapshots kept, can be set, and the settings are shared. Automatic and safety snapshots can each be turned off. The rules are checked after changes and when the app starts, not on a timer. A safety snapshot is saved on the device before the operation, so it works offline.
 
+- **What counts as a change:** the records of the three that were added, edited or deleted since this device's latest snapshot, of any kind, each counted once. What sync brought in counts too. With no snapshot yet, the comparison is with nothing, and the days count from when the app first finds data.
+- **Delete all** in the journal is the operation that clears many records. No import writes over data: the importers only add. A reset also covers the one the app makes by itself.
+- **Nothing to protect, nothing made:** none is made of stores that are all empty. A safety snapshot is also left out when the latest snapshot holds the same records.
+- **A safety snapshot that cannot be saved stops the operation.** The user can turn safety snapshots off.
+
 History does not hold every record that was ever there: one created and deleted between two snapshots is not in it.
+
+A history snapshot is not a compaction snapshot of [delta sync](#channels). Current data is rebuilt from the compaction snapshots and the deltas alone: no change that comes later needs a history snapshot.
 
 ### Where they are
 
@@ -206,15 +215,22 @@ The history is a store of its own in `.cashier/` in OPFS, and works without remo
 Snapshots are copied to the channels that are on:
 
 - A snapshot has a unique name with its time and device ID, and never changes, so copying has no conflicts. Copies are matched by name, as a channel may encrypt its own.
+- **Snapshots are not uploaded automatically.** They wait for the user. A waiting one shows as a pending change: the channel is not in sync, and the notice about uploads says that snapshots wait. **Upload now** and **Sync now** upload them. Changes of current data are uploaded as before, automatically where that is on. How this works in daily use is to be reviewed.
 - **A device uploads and removes only its own snapshots.** It uploads each one once to each channel and remembers that, so a copy deleted there does not come back.
 - Another device's snapshot is downloaded when it is opened.
-- Each device keeps its newest 20 automatic and safety snapshots.
+- Each device keeps its newest 20 snapshots, apart from the [kept ones](#history-screen). One removed before it was uploaded never reaches a channel.
+
+**In remote storage a snapshot is an exception** to the way [other files are stored](#encryption-in-remote-storage). It has the form of a saved file, encrypted in encrypted storage and not in readable storage, so that a file downloaded by hand opens with nothing but what locked it. It does not use the marker, and its file name is not authenticated. In its place:
+
+- The [signature](#signed-files) covers the time, the device and the reason inside the file, and the app checks them against the file name.
+- As with other files, a readable one is refused in encrypted storage.
+- Turning encryption on or off, or changing the security key, converts the snapshots separately: each is opened as it was and written anew. Its content and signature stay.
 
 ### History screen
 
 It lists the snapshots. Each entry shows why it was made, its device and date, and where its copies are. Opening one opens the [browser](#partial-restore).
 
-**Keep** exempts a snapshot from automatic removal, and is initially on for those made by hand. Only the device that made a snapshot can set it, on its own entries. That is enough, as no other device removes the snapshot automatically. It is saved on the device, beside the history, as the snapshot itself never changes.
+**Keep** exempts a snapshot from automatic removal, and is initially on for those made by hand. With it off, such a snapshot counts among the newest 20 like any other. Only the device that made a snapshot can set it, on its own entries. That is enough, as no other device removes the snapshot automatically. It is saved on the device, beside the history, as the snapshot itself never changes.
 
 There is one term, snapshot. A saved file is a snapshot kept outside Cashier, and is not another kind of thing.
 
@@ -229,8 +245,27 @@ The user saves a snapshot to a file, with the groups of [Data](#data), and opens
 - A snapshot in encrypted remote storage has the same form. Downloaded, it opens as a saved file with the security key. A single delta cannot rebuild anything.
 - An encrypted file is shared only as it is. Where a browser cannot share it, it has to be downloaded.
 - The names end in `.json` (plain), `.json.gz` (compressed) or `.json.gz.enc` (compressed and encrypted). The app goes by the content, not the name. Sharing an encrypted file from a phone has to be tested.
-- Automatic snapshots do not hold **This device**.
-- An unencrypted file can be edited by anyone who gets it. Restore trusted devices only from a file you trust.
+- Snapshots in the history do not hold **This device** or credentials.
+- An unencrypted file can be edited by anyone who gets it. A [signature](#signed-files) shows that, but restore trusted devices only from a file you trust.
+
+### Signed files
+
+Every saved file and snapshot is signed with the key of the device that made it, whether encrypted or not. No further key exchange is needed: a device ID is derived from its public key, and trusting a device saves that key. The file carries the public key. The signature covers the whole content, so also the time, the device and the reason.
+
+| What the app finds          | What it tells the user                                       | Can it be restored?       |
+| --------------------------- | ------------------------------------------------------------ | ------------------------- |
+| signed by a trusted device  | that device made it, and it was not changed since            | yes                       |
+| signed by an unknown device | it was not changed since, but who signed it is not known     | after a security warning  |
+| no signature                | where it comes from is not known (so for formats 1 and 2)    | after a security warning  |
+| a signature that is wrong   | it was changed or damaged                                    | no                        |
+
+The warning can be overridden, because no device that the file's maker was known to may be left, as after losing every device.
+
+A device that is [initialized](#joining-a-device) gets the public keys of the trusted devices then, and it syncs only with trusted devices. What signatures cannot do, and the cases still to be worked out:
+
+- A blank device trusts nobody, and the trusted devices inside a file cannot vouch for that file. That the security key opens an encrypted file shows that whoever encrypted it had the key. An unencrypted one stays unverified, unless the user recognises the fingerprint.
+- Signatures do not show that newer snapshots were deleted and an old, genuine one left.
+- To be worked out later: files of a removed device, of a device that has only an ID of the earlier kind and cannot sign, and of the earlier identity of a device that was set up again.
 
 ### Reading a file outside Cashier
 
@@ -462,7 +497,7 @@ These belong in the help pages too.
 
 | Built                                                                                                                                        | Not built                                                                               |
 | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | history, the History screen, the browser and partial restore                            |
+| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | the browser and partial restore                                                         |
 | one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | sending connections and the security key at joining, and the QR code                    |
 | the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | the Devices page, removal and sign-out as above, with the security key before a removal |
 | the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   |                                                                                         |
@@ -479,5 +514,6 @@ These belong in the help pages too.
 | shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                                         |
 | status and Sync now for all the data of a channel; the same page for S3 and WebDAV                                                           |                                                                                         |
 | the upload queue: indicator, preview, delay, tries on leaving, reconnect and start, and retries                                              |                                                                                         |
+| history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen, which only lists them                  | signed files; copies of the history in the channels                                     |
 
 Until the new parts are built, the app behaves as the help pages describe.

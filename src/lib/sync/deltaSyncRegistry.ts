@@ -6,6 +6,7 @@
 import db from '#lib/data/db';
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import { BUCKET_ORIGIN, setAdoptConfirm } from '#lib/storage/crdtDocStore';
+import { beforeRiskyOperation } from '#lib/storage/safetyHook';
 import { validateRecord as validateXact } from '#lib/storage/crdtXactRecord';
 import { validateRecord as validateScx } from '#lib/storage/crdtScxRecord';
 import { DeltaSync, DOC_KINDS, type DeltaDoc, type Hold } from './deltaSync';
@@ -218,6 +219,9 @@ export async function destroyLocalStore(
 	kind: DocKind,
 	store: DeltaDoc & { destroy(): Promise<void> }
 ): Promise<void> {
+	while (destroying.has(kind)) await destroying.get(kind);
+	// Before anything else: if it fails, the saved sync progress must stay as it is.
+	await beforeRiskyOperation('destroy');
 	while (destroying.has(kind)) await destroying.get(kind);
 	const run = (async () => {
 		const open = [...registry].filter(([id]) => id.startsWith(`${kind}|`));

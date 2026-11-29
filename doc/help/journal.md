@@ -9,5 +9,5 @@ Tap the **+** button (bottom-right) to record a new transaction.
 Use the toolbar menu (⋮) for:
 
 - **Export** — export the on-device journal.
-- **Delete All** — permanently erase every transaction stored on this device (asks for confirmation first).
+- **Delete All** — permanently erase every transaction stored on this device (asks for confirmation first). A safety snapshot is saved in the [History](/help/history) before it.
 - **Import Ledger item** — import a transaction from a ledger file.

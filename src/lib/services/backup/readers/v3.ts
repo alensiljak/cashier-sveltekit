@@ -13,6 +13,9 @@
  *
  * `device` and `peers` together are "This device".
  *
+ * A history snapshot is such a file with the first three only, and `snapshot`: when it was made,
+ * by which device, why, and its record counts. A restore does not read that.
+ *
  * The keys below are what files of this format hold.
  */
 import * as Y from 'yjs';

@@ -232,14 +232,37 @@ Done, apart from what steps 18 and 19 use it for.
 
 ## Step 16: history
 
-[Design](../backup.md#history). Needs steps 13 and 15.
+[Design](../backup.md#history). Needs steps 13 and 15. Split in three, each leaving the app working.
 
-- [ ] The history store in `.cashier/`: shared settings and both transaction stores, named by time and device
-- [ ] Automatic snapshots by changes and age, safety snapshots before the operations listed in the design, and **Save snapshot now**; the values and the two switches in the settings
-- [ ] Copying to the channels: own snapshots only, each once; download another device's when opened
-- [ ] Removal of old own snapshots, and **Keep**
-- [ ] The History screen
-- [ ] Tests: the rules, offline safety snapshots, a deleted copy does not come back, history survives destroy
+### Step 16a: history on the device
+
+Done, except for the test by hand. The code is in `src/lib/services/history/`.
+
+- [x] The history store in `.cashier/`: shared settings and both transaction stores, named by time and device
+- [x] Automatic snapshots by changes and age, safety snapshots before the operations listed in the design, and **Save snapshot now**; the values and the two switches in the settings, which are shown on the History screen
+- [x] Removal of old own snapshots, and **Keep**
+- [x] The History screen, also in the menu and on the Sync page. **Decided with the user:** it only lists the snapshots; opening one comes with the browser in step 17
+- [x] Tests: the rules, safety snapshots without a connection, history survives destroy (`tests/unit/history.test.ts`)
+- [ ] By hand: **Save snapshot now**, also after a restart; an automatic snapshot after changes; **Delete all**, a destroy and a restore, each with its safety snapshot; Keep and the settings
+
+### Step 16b: signed files
+
+[Design](../backup.md#signed-files). **Decided with the user.** It changes the saved files of step 15 too, as format 3 is not released.
+
+- [ ] Sign saved files and snapshots with the device key
+- [ ] The restore page says who signed a file; a security warning that can be overridden for an unknown or no signature; a wrong signature is refused
+- [ ] `scripts/read_backup.py` and the samples of format 3
+- [ ] Tests: each row of the table in the design
+
+### Step 16c: history in the channels
+
+[Design](../backup.md#where-they-are). Needs step 16b.
+
+- [ ] Copying to the channels: own snapshots only, each once; download another device's when it is opened
+- [ ] **Decided with the user:** snapshots are not uploaded automatically. A waiting one shows as a pending change, in the channel's status and in the notice about uploads. **Upload now** and **Sync now** upload them. Review this in daily use
+- [ ] Snapshots in remote storage have the form of a saved file; converting them when the encryption or the security key changes
+- [ ] Removing the copies of removed own snapshots
+- [ ] Tests: a deleted copy does not come back, conversion, a readable snapshot in encrypted storage, a name that does not match the content
 
 ## Step 17: sources, the browser and restore
 

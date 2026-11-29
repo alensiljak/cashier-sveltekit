@@ -6,6 +6,7 @@
 	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import FileDownIcon from '@lucide/svelte/icons/file-down';
+	import HistoryIcon from '@lucide/svelte/icons/history';
 	import FolderOpenIcon from '@lucide/svelte/icons/folder-open';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
@@ -13,12 +14,7 @@
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import Settings2Icon from '@lucide/svelte/icons/settings-2';
 	import { syncOptions } from '#lib/services/syncOptions.svelte';
-	import {
-		flush,
-		refreshAllWaiting,
-		uploadQueue,
-		waitingCount
-	} from '#lib/services/uploadQueue';
+	import { flush, refreshAllWaiting, uploadQueue, waitingCount } from '#lib/services/uploadQueue';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
 	import { syncHub } from '#lib/sync/hub';
 	import { checkWithNotice, syncWithNotice } from '#lib/sync/hubActions';
@@ -159,7 +155,8 @@
 							{@const count = waitingCount(queue.waiting)}
 							<p class="flex flex-wrap items-center gap-2 text-sm" data-testid="waiting-{id}">
 								<ArrowUpIcon size={14} />
-								{count} {count === 1 ? 'change waits' : 'changes wait'} to be uploaded.
+								{count}
+								{count === 1 ? 'change waits' : 'changes wait'} to be uploaded.
 								<a class="link" href={channel.href}>Preview</a>
 								<button
 									type="button"
@@ -289,6 +286,18 @@
 		<h2 class="pt-2 text-lg font-semibold">More</h2>
 		<ul class="space-y-2">
 			<li>
+				<a class="rounded-box bg-base-200 flex items-center gap-3 p-3" href="/sync/history">
+					<HistoryIcon size={20} />
+					<span class="min-w-0 flex-1">
+						<span class="block text-base font-semibold">History</span>
+						<span class="block text-xs opacity-70">
+							Snapshots of your data as it was, kept on this device.
+						</span>
+					</span>
+					<ChevronRightIcon size={16} />
+				</a>
+			</li>
+			<li>
 				<a class="rounded-box bg-base-200 flex items-center gap-3 p-3" href="/sync/backup-file">
 					<FileDownIcon size={20} />
 					<span class="min-w-0 flex-1">
@@ -313,7 +322,10 @@
 				</a>
 			</li>
 			<li>
-				<a class="rounded-box bg-base-200 flex items-center gap-3 p-3" href="/settings#sync-options">
+				<a
+					class="rounded-box bg-base-200 flex items-center gap-3 p-3"
+					href="/settings#sync-options"
+				>
 					<Settings2Icon size={20} />
 					<span class="min-w-0 flex-1">
 						<span class="block text-base font-semibold">Sync options</span>

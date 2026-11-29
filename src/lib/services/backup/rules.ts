@@ -70,7 +70,12 @@ export const SHARED_RULES: Record<ValueOf<typeof SettingKeys>, 'plain'> = {
 	[SettingKeys.priceCatalogueSelection]: 'plain',
 	[SettingKeys.priceNicknames]: 'plain',
 	[SettingKeys.priceIgnored]: 'plain',
-	[SettingKeys.priceDisabledProviders]: 'plain'
+	[SettingKeys.priceDisabledProviders]: 'plain',
+	[SettingKeys.historyAutomatic]: 'plain',
+	[SettingKeys.historySafety]: 'plain',
+	[SettingKeys.historyChanges]: 'plain',
+	[SettingKeys.historyDays]: 'plain',
+	[SettingKeys.historyLimit]: 'plain'
 };
 
 /**
@@ -162,7 +167,8 @@ export const DEVICE_RULES: Record<ValueOf<typeof DeviceSettingKeys>, BackupRule>
 	[DeviceSettingKeys.enableBankingPendingAuth]: 'excluded',
 	[DeviceSettingKeys.enableBankingBalances]: 'excluded',
 	[DeviceSettingKeys.securityKey]: { wholeSecret: 'securityKey' },
-	[DeviceSettingKeys.securityKeyHash]: 'plain'
+	[DeviceSettingKeys.securityKeyHash]: 'plain',
+	[DeviceSettingKeys.historyFirstDataAt]: 'excluded'
 };
 /**
  * The device settings that travel in a backup outside the credentials group, with their secret

@@ -43,6 +43,8 @@ Switch on the [sync](/help/sync) channels you use. Each has a **Configure** link
 
 Resets an **empty** transaction store, which discards the traces of deleted records. This is shared: your other devices follow the next time they sync.
 
+Before a reset or a destroy, the app saves a safety snapshot in the [History](/help/history).
+
 ## Destroy Stores
 
 Deletes the records **and history** of the shared settings or of a transaction store on this device only, so that you can start over from sync or from a [Backup](/help/backup). It works also when the store is not empty. The [Backup](/help/backup) page offers the same when you restore a file. It deletes nothing on other devices or in remote storage. Live Peer Sync is disconnected, and every other Cashier tab or window has to be closed first.

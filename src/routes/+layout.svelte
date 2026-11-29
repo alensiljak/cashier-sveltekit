@@ -16,8 +16,15 @@
 	import { settingsQuestion } from '#lib/sync/settingsQuestion';
 	import { trustRequest } from '#lib/sync/trustRequest';
 	import { storageQuestion } from '#lib/services/folder/storageQuestion';
+	import { setSafetyHook } from '#lib/storage/safetyHook';
 
 	let { children } = $props();
+
+	// Set before any page can run an operation that removes or replaces data.
+	setSafetyHook(async (operation) => {
+		const { safetySnapshot } = await import('#lib/services/history/history');
+		await safetySnapshot(operation);
+	});
 
 	// Immediate feedback while a client-side navigation is in flight — some
 	// routes take ~1s to render, and without this the tap/click looks like it
@@ -57,6 +64,11 @@
 		} catch (err) {
 			console.error('App initialization failed:', err);
 		}
+		// Whether or not the engine started, as the history does not need it either.
+		void import('#lib/services/history/history')
+			.then(({ watchHistory }) => watchHistory())
+			.catch((err) => console.error('History failed to start:', err));
+
 		// Whether or not the engine started: what waits to be uploaded does not need it.
 		const startUploads = () =>
 			import('#lib/services/uploadQueue')

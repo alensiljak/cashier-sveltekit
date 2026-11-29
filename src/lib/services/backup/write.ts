@@ -24,8 +24,39 @@ import { checkPassphrase, holdsSecret, secretId, stripSecrets } from './secrets'
 
 export const BACKUP_VERSION = 3;
 
+/** The parts of a backup that a history snapshot holds. */
+export type DataSection = Extract<BackupSection, 'settings' | 'workingSet' | 'scx'>;
+
+/** What a history snapshot says about itself. A restore does not need it. */
+export interface SnapshotInfo {
+	/** ISO time. */
+	createdAt: string;
+	/** The ID of the device that made it. */
+	device: string;
+	/** Why it was made (see services/history/history.ts). */
+	reason: string;
+	/** How many records of each it holds. */
+	counts: Record<DataSection, number>;
+}
+
+/**
+ * A history snapshot as it is saved: a backup of the given stores' states, gzipped. A store
+ * without a state is left out.
+ */
+export async function encodeSnapshot(
+	info: SnapshotInfo,
+	states: Partial<Record<DataSection, Uint8Array>>
+): Promise<Uint8Array<ArrayBuffer>> {
+	const backup: BackupFile = { version: BACKUP_VERSION, snapshot: info };
+	for (const [section, state] of Object.entries(states) as [DataSection, Uint8Array][]) {
+		backup[section] = toBase64(state);
+	}
+	return compressBackup(JSON.stringify(backup));
+}
+
 interface BackupFile {
 	version: number;
+	snapshot?: SnapshotInfo;
 	settings?: string;
 	scx?: string;
 	workingSet?: string;
