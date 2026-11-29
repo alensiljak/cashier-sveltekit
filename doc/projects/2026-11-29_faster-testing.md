@@ -55,9 +55,10 @@ until the results are satisfactory (recorded in `testing-strategy.md`).
    default expect timeout under parallel load. `goto('/')` only runs after the
    reload, so the URL is the readiness signal. Verified: the two specs that
    flaked in the baseline (`sync-hub`, `user-flows`) pass in two back-to-back
-   runs (16 passed / 1.6m, 16 passed / 2.0m); full-suite double run in progress.
-   Do this before migrating — migrating a flaky test just moves the flakiness
-   into the fast suite.
+   runs (16 passed / 1.6m, 16 passed / 2.0m), and the full suite passes twice
+   back-to-back (55 passed both, 137s and 144s wall incl. build). Do this before
+   migrating — migrating a flaky test just moves the flakiness into the fast
+   suite.
 3. **OPFS stub.** Add the in-memory OPFS to `tests/setup.ts`; migrate existing
    per-file OPFS mocks to it.
 4. **Worker strategy — DECIDED (gap 2).** Implement any glue the component

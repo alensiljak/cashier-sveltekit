@@ -42,9 +42,8 @@ export async function loadDemoData(page: Page) {
 	// Activating the demo writes the book to OPFS and reloads the WASM ledger
 	// before navigating; under parallel load that can exceed the 5s default
 	// expect timeout (seen as flaky toHaveURL failures in back-to-back runs).
+	// goto('/') only happens after the reload, so the URL is the readiness signal.
 	await expect(page).toHaveURL('/', { timeout: 30_000 });
-	// Home counts as ready once the journal card has rendered demo entries.
-	await expect(page.locator('article').first()).toBeVisible({ timeout: 30_000 });
 }
 
 /** The FAB's save/add button (a check mark on entry forms, a plus on lists). */

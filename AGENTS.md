@@ -53,7 +53,7 @@ Do not run e2e tests after every change. Leave these to the user and notify them
 
 ## Tools
 
-- do not commit changes with git unless specifically asked to.
+- do not commit changes with git in the main workspace unless specifically asked to. Commit when working in worktrees.
 - `node` and `npm` are is available through `mise`.
 - `npm` is the package manager to use.
 - Use ripgrep (`rg`) CLI for fast text search across text files. Prefer over `grep`.
