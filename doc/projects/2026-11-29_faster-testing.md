@@ -1,6 +1,6 @@
 # Faster Testing
 
-Status: In progress — steps 1–2 done 2026-11-29; step 3+ not started
+Status: In progress — steps 1–3 done 2026-11-29; step 4+ not started
 
 Strategy and rationale live in [doc/testing-strategy.md](../testing-strategy.md);
 this file is the implementation plan only.
@@ -59,8 +59,19 @@ until the results are satisfactory (recorded in `testing-strategy.md`).
    back-to-back (55 passed both, 137s and 144s wall incl. build). Do this before
    migrating — migrating a flaky test just moves the flakiness into the fast
    suite.
-3. **OPFS stub.** Add the in-memory OPFS to `tests/setup.ts`; migrate existing
-   per-file OPFS mocks to it.
+3. **OPFS stub — DONE 2026-11-29.** New `tests/helpers/fakeOpfs.ts`: in-memory
+   `FakeOpfsDirectoryHandle`/`FakeOpfsFileHandle` covering the handle API the app
+   uses (getDirectoryHandle/getFileHandle with `create`, `getFile`,
+   `createWritable`, `entries`, `removeEntry` with `recursive`), plus
+   `seedFakeOpfs`/`opfsRoot`/`setOpfsRoot` for seeding and inspection. Installed
+   globally in `tests/setup.ts` (`navigator.storage.getDirectory`), reset to a
+   fresh empty root before every test. Migrated the three per-file handle fakes
+   (`opfsRemoteStore`, `fullTextSearch`, `opfsExport` tests) to it. The four
+   `vi.mock('#lib/utils/opfslib')` module mocks (channelStatus, folderStorage,
+   demoDataService, priceDownloadService.orchestration) stay for now — they mock
+   a service boundary, not OPFS; component tests in step 5 use the real opfslib
+   over the fake. Verified: full `test:unit` green, 1785 passed / 38s
+   (one realm-safety fix in the writable's `write`, see helper comment).
 4. **Worker strategy — DECIDED (gap 2).** Implement any glue the component
    tests need at the client boundary; note the decision in
    `testing-strategy.md`.

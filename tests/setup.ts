@@ -19,11 +19,21 @@
  *    `fake-indexeddb/auto` installs a real (in-memory) IndexedDB implementation
  *    on the global scope so Dexie-backed code runs against actual IndexedDB
  *    semantics instead of being mocked away.
+ * 4. OPFS — jsdom has no `navigator.storage.getDirectory`. `tests/helpers/fakeOpfs.ts`
+ *    installs an in-memory handle tree, reset to empty before every test, so
+ *    opfslib and friends run against real handle semantics. Seed or inspect via
+ *    `opfsRoot()` / `seedFakeOpfs()` / `setOpfsRoot()` from that helper.
  */
 import 'fake-indexeddb/auto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
+import { installFakeOpfs, resetFakeOpfs } from './helpers/fakeOpfs';
+
+installFakeOpfs();
+beforeEach(() => {
+	resetFakeOpfs();
+});
 
 class NoopWorker {
 	onmessage: ((e: MessageEvent) => void) | null = null;

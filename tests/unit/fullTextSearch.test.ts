@@ -2,13 +2,19 @@
     Tests for the OPFS full-text search: term parsing, matching, and the
     OPFS walk (against a fake directory tree).
 */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	loadSearchableFiles,
 	parseSearchTerms,
 	searchInFiles,
 	type SearchFile
 } from '#lib/utils/fullTextSearch';
+import {
+	FakeOpfsDirectoryHandle,
+	FakeOpfsFileHandle,
+	seedFakeOpfs,
+	setOpfsRoot
+} from '../helpers/fakeOpfs';
 
 const file = (path: string, ...lines: string[]): SearchFile => ({ path, lines });
 
@@ -112,34 +118,23 @@ describe('searchInFiles', () => {
 });
 
 describe('loadSearchableFiles', () => {
-	afterEach(() => vi.unstubAllGlobals());
-
-	const fileHandle = (content: string, fail = false) => ({
-		kind: 'file' as const,
-		getFile: async () => {
-			if (fail) throw new Error('locked');
-			return { text: async () => content };
-		}
-	});
-	const dirHandle = (children: Record<string, unknown>): unknown => ({
-		kind: 'directory' as const,
-		entries: async function* () {
-			for (const entry of Object.entries(children)) yield entry;
-		}
-	});
-
 	it('walks OPFS recursively, keeping only searchable files, sorted by path', async () => {
-		const root = dirHandle({
-			'z.txt': fileHandle('last'),
-			'photo.png': fileHandle('binary'),
-			noextension: fileHandle('x'),
-			'.cashier': dirHandle({ 'cache.json': fileHandle('{}') }),
-			books: dirHandle({
-				'main.BEAN': fileHandle('line1\r\nline2\nline3\rline4'),
-				'broken.bean': fileHandle('', true)
-			})
+		const broken = new FakeOpfsFileHandle('broken.bean');
+		broken.getFile = async () => {
+			throw new Error('locked');
+		};
+		const root = new FakeOpfsDirectoryHandle();
+		seedFakeOpfs(root, {
+			'z.txt': 'last',
+			'photo.png': 'binary',
+			noextension: 'x',
+			'.cashier': { 'cache.json': '{}' },
+			books: {
+				'main.BEAN': 'line1\r\nline2\nline3\rline4',
+				'broken.bean': broken
+			}
 		});
-		vi.stubGlobal('navigator', { storage: { getDirectory: async () => root } });
+		setOpfsRoot(root);
 		const progress = vi.fn();
 
 		const files = await loadSearchableFiles(progress);

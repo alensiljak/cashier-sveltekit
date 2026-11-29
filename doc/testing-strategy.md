@@ -71,6 +71,10 @@ them.
 
 Pattern (`PostingEditor.test.ts`): seed `mainStore` stores in `beforeEach`,
 `vi.mock('$app/navigation')` for `goto`, assert on DOM and store state.
+Ledger access is mocked at the `LedgerWorkerClient` boundary (the no-op `Worker`
+stub in `tests/setup.ts` stays); real-WASM coverage lives in the unit/integration
+layer above — in-thread WASM in component tests would reintroduce the cold
+transform cost the 30s `testTimeout` exists for.
 
 ### 3. E2E — `tests/e2e/*.spec.ts` (Playwright)
 

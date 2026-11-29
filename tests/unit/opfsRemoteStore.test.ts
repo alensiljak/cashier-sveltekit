@@ -1,87 +1,17 @@
 /*
     `.cashier/` (or any OPFS directory) as a `RemoteStore`: list, get, put and delete, the same
-    interface S3 and WebDAV implement. OPFS itself is a fake, in-memory directory tree, since
-    jsdom has none.
+    interface S3 and WebDAV implement. OPFS is the shared in-memory fake from
+    `tests/helpers/fakeOpfs.ts`, installed globally in `tests/setup.ts`.
 */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { OpfsRemoteStore } from '#lib/storage/opfsRemoteStore';
+import { FakeOpfsDirectoryHandle, setOpfsRoot } from '../helpers/fakeOpfs';
 
-// --- a minimal in-memory OPFS, just enough for opfslib's handle-based calls ---
-
-class FakeFileHandle {
-	kind = 'file' as const;
-	constructor(public data: Uint8Array = new Uint8Array()) {}
-
-	async getFile() {
-		const data = this.data;
-		return {
-			size: data.length,
-			lastModified: 1700000000000,
-			arrayBuffer: async () => data.buffer.slice(0) as ArrayBuffer
-		};
-	}
-
-	async createWritable() {
-		const chunks: Uint8Array[] = [];
-		return {
-			write: async (chunk: ArrayBuffer | Uint8Array) => {
-				chunks.push(chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk));
-			},
-			close: async () => {
-				const total = chunks.reduce((n, c) => n + c.length, 0);
-				const merged = new Uint8Array(total);
-				let offset = 0;
-				for (const c of chunks) {
-					merged.set(c, offset);
-					offset += c.length;
-				}
-				this.data = merged;
-			}
-		};
-	}
-}
-
-class FakeDirHandle {
-	kind = 'directory' as const;
-	entries_ = new Map<string, FakeDirHandle | FakeFileHandle>();
-
-	async getDirectoryHandle(name: string, opts?: { create?: boolean }) {
-		let h = this.entries_.get(name);
-		if (!h) {
-			if (!opts?.create) throw new DOMException('not found', 'NotFoundError');
-			h = new FakeDirHandle();
-			this.entries_.set(name, h);
-		}
-		if (!(h instanceof FakeDirHandle)) throw new Error(`${name} is a file`);
-		return h;
-	}
-
-	async getFileHandle(name: string, opts?: { create?: boolean }) {
-		let h = this.entries_.get(name);
-		if (!h) {
-			if (!opts?.create) throw new DOMException('not found', 'NotFoundError');
-			h = new FakeFileHandle();
-			this.entries_.set(name, h);
-		}
-		if (!(h instanceof FakeFileHandle)) throw new Error(`${name} is a directory`);
-		return h;
-	}
-
-	async removeEntry(name: string) {
-		if (!this.entries_.has(name)) throw new DOMException('not found', 'NotFoundError');
-		this.entries_.delete(name);
-	}
-
-	async *entries() {
-		for (const [name, handle] of this.entries_) yield [name, handle] as const;
-	}
-}
-
-let root: FakeDirHandle;
+let root: FakeOpfsDirectoryHandle;
 
 beforeEach(() => {
-	root = new FakeDirHandle();
-	vi.stubGlobal('navigator', { storage: { getDirectory: async () => root } });
+	root = new FakeOpfsDirectoryHandle();
+	setOpfsRoot(root);
 });
 
 const bytes = (text: string) => new TextEncoder().encode(text);

@@ -11,32 +11,16 @@ import {
 	exportEntriesToZip
 } from '#lib/utils/opfsExport';
 import { createZipArchive } from '#lib/utils/zip';
+import {
+	FakeOpfsDirectoryHandle,
+	seedFakeOpfs,
+	setOpfsRoot,
+	type OpfsTree
+} from '../helpers/fakeOpfs';
 
-// --- fake File System Access handles ---
+// --- OPFS comes from the shared in-memory fake (tests/helpers/fakeOpfs.ts) ---
 
-type Tree = { [name: string]: string | Tree };
-
-function fakeFile(content: string) {
-	return {
-		kind: 'file' as const,
-		getFile: async () => ({
-			size: new TextEncoder().encode(content).length,
-			text: async () => content,
-			arrayBuffer: async () => new TextEncoder().encode(content).buffer
-		})
-	};
-}
-
-function fakeDir(tree: Tree): FileSystemDirectoryHandle {
-	return {
-		kind: 'directory',
-		entries: async function* () {
-			for (const [name, value] of Object.entries(tree)) {
-				yield [name, typeof value === 'string' ? fakeFile(value) : fakeDir(value)];
-			}
-		}
-	} as unknown as FileSystemDirectoryHandle;
-}
+type Tree = OpfsTree;
 
 /** A writable destination that records what is written where. */
 function fakeDestination() {
@@ -57,7 +41,9 @@ function fakeDestination() {
 }
 
 function stubOpfs(tree: Tree) {
-	vi.stubGlobal('navigator', { storage: { getDirectory: async () => fakeDir(tree) } });
+	const root = new FakeOpfsDirectoryHandle();
+	seedFakeOpfs(root, tree);
+	setOpfsRoot(root);
 }
 
 describe('collectExportableFiles', () => {
