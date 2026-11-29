@@ -18,6 +18,8 @@
 		footer?: Snippet;
 		onclick?: EventHandler;
 		headerStyle?: string;
+		/** Classes for the header section; replaces the default `bg-primary` background. */
+		headerClass?: string;
 		/** Classes for the body section; replaces the default horizontal padding (px-1). */
 		bodyClass?: string;
 	};
@@ -34,6 +36,7 @@
 		footer,
 		onclick,
 		headerStyle,
+		headerClass,
 		bodyClass
 	}: Props = $props();
 </script>
@@ -42,7 +45,11 @@
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <article class="card bg-base-100 rounded-lg" {onclick} role="list">
 	<div class="card-body p-0">
-		<div class="flex rounded-t-lg px-3 py-2 text-lg" class:bg-primary={!headerStyle} style={headerStyle}>
+		<div
+			class={['flex rounded-t-lg px-3 py-2 text-lg', headerClass]}
+			class:bg-primary={!headerStyle && !headerClass}
+			style={headerStyle}
+		>
 			{#if header}{@render header()}{/if}
 			{#if icon}{@render icon()}{:else if Icon}<Icon />{/if}
 			<span class="grow pl-3">
