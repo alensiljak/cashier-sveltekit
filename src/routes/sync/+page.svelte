@@ -2,6 +2,7 @@
 	import { onMount, type Component } from 'svelte';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
+	import SignedOutNotice from '#lib/components/SignedOutNotice.svelte';
 	import CloudIcon from '@lucide/svelte/icons/cloud';
 	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import UsersIcon from '@lucide/svelte/icons/users';
@@ -80,6 +81,8 @@
 	</Toolbar>
 
 	<section class="mx-auto w-full max-w-2xl flex-1 touch-pan-y space-y-4 overflow-y-auto p-4">
+		<SignedOutNotice />
+
 		<!-- Overall state -->
 		{#if overall === 'none'}
 			<div class="alert alert-info text-sm" role="status">

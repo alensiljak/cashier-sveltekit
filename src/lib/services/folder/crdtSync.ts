@@ -6,6 +6,7 @@
 import * as Y from 'yjs';
 import db from '#lib/data/db';
 import { getReadyScxStore } from '#lib/services/scxService';
+import { SignedOutError } from '#lib/services/signOut';
 import { getDeviceId, type DocKind } from '#lib/sync/ydocDevices';
 import {
 	DeltaSync,
@@ -187,10 +188,13 @@ export async function syncCrdt(
 			});
 		}
 	} catch (e) {
-		lines.push({ item, path: prefix, outcome: 'error', message: errorText(e) });
+		const signedOut = e instanceof SignedOutError || undefined;
+		lines.push({ item, path: prefix, outcome: 'error', message: errorText(e), signedOut });
 	}
 	return lines;
 }
+
+const isSignedOut = (lines: SyncLine[]) => lines.some((l) => l.signedOut);
 
 /** The line for a store that is not synced with the folder for now. */
 const heldLine = (item: CrdtItem, held: Hold): SyncLine => ({
@@ -213,6 +217,7 @@ export async function uploadStores(
 	const lines: SyncLine[] = [];
 	for (const item of CRDT_ITEMS) {
 		if (kinds.includes(kindOf(item))) lines.push(...(await syncCrdt(session, 'upload', item)));
+		if (isSignedOut(lines)) break;
 	}
 	return lines.filter((l) => l.outcome === 'error' || l.held);
 }
@@ -274,6 +279,7 @@ export async function syncStores(
 				lines.push(line);
 				onLine?.(line);
 			}
+			if (isSignedOut(lines)) return lines;
 		}
 	}
 	return lines;
@@ -302,6 +308,7 @@ export async function syncFolderNow(
 	const { cleanUpRemovals } = await import('#lib/services/removal');
 	await cleanUpRemovals(folder);
 	const lines = await syncStores(folder, onLine);
+	if (isSignedOut(lines)) return { lines, session: null };
 	// After the stores, so that a safety snapshot made for what they brought in goes too. Imported
 	// on demand: the history's copies use this module's neighbours.
 	const { copySnapshots } = await import('#lib/services/history/copies');
@@ -345,6 +352,7 @@ export async function runSync(
 			lines.push(line);
 			onLine?.(line);
 		}
+		if (isSignedOut(lines)) return lines;
 	}
 	if (items.includes('beancount')) {
 		lines.push(...(await syncFiles(session, direction, onLine)));

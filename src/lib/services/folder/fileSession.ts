@@ -46,6 +46,8 @@ export interface SyncLine {
 	message?: string;
 	/** For `skipped`: the store waits for the user (see `Hold` in sync/deltaSync.ts). */
 	held?: boolean;
+	/** For `error`: this device signed out, so nothing more is synced. */
+	signedOut?: boolean;
 	/** For `pending-delete`: where the file would be deleted. */
 	deletes?: 'storage' | 'device';
 }

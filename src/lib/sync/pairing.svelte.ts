@@ -31,6 +31,7 @@ import {
 	type RelayStrategy
 } from '#lib/sync/peerPresence.svelte';
 import { isValidGroupSecret } from '#lib/sync/syncGroup';
+import { noteSecretsEntered } from '#lib/services/signOut';
 
 /** How long the inviter waits for the joiner to confirm it has the secret and send its file hashes before it leaves. */
 const ACK_TIMEOUT_MS = 20_000;
@@ -456,6 +457,7 @@ export class JoinSession {
 				readmit: true
 			});
 			await this.host.adoptGroupSecret(secret);
+			await noteSecretsEntered();
 			// The group meets on the inviter's network: on any other, the two would never see each other.
 			await this.host.setStrategy(this.invite.strategy);
 			await this.host.markGroupMember(inviter.id);

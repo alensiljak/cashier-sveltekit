@@ -187,6 +187,10 @@ export async function applyBackup(
 		});
 	}
 	unmatched.push(...(await writeDeviceSettings(incoming, credentials, data.device?.settings)));
+	if (credentials.some((c) => SYNC_CREDENTIALS.includes(c.key))) {
+		const { noteSecretsEntered } = await import('#lib/services/signOut');
+		await noteSecretsEntered();
+	}
 	if (device) {
 		const predecessor = await recordPredecessor(device.id, !synced);
 		if (predecessor) result.predecessor = predecessor;
@@ -203,6 +207,13 @@ export async function applyBackup(
 	}
 	return result;
 }
+/** The credentials that open a channel: restoring one is entering it again. */
+const SYNC_CREDENTIALS: string[] = [
+	DeviceSettingKeys.webdavSettings,
+	DeviceSettingKeys.s3Settings,
+	DeviceSettingKeys.securityKey
+];
+
 async function restoreScx(scx: ScxData): Promise<StoreOutcome> {
 	if (!('list' in scx)) return mergeState('scx', scx.state);
 	const added = await (await getReadyScxStore()).addMissing(scx.list);

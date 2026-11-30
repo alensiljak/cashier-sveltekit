@@ -311,7 +311,12 @@ export const DeviceSettingKeys = {
 	historyCopies: 'history.copies',
 	// Removed devices whose data is still to be deleted from a channel's folder. Shape:
 	// PendingRemoval[] (see services/removal.ts). Device-only.
-	pendingRemovals: 'sync.pending-removals'
+	pendingRemovals: 'sync.pending-removals',
+	// What signed this device out, for the notice (see services/signOut.ts). Shape: SignedOut.
+	signedOut: 'sync.signed-out',
+	// When the user last entered the secrets of a connection, the security key or a sync group.
+	// An older removal of this device does not sign it out. Number: ms since the epoch.
+	secretsEnteredAt: 'sync.secrets-entered-at'
 } as const;
 
 /** The keys a shared setting can be written under. The importer configs have one each. */

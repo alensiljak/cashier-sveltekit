@@ -2,7 +2,6 @@
 	import { onMount } from 'svelte';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import Notifier from '#lib/utils/notifier';
-	import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 	import AutoUploadSetting from '#lib/components/AutoUploadSetting.svelte';
 	import { clearRestoreMissing, getRestoreMissing } from '#lib/services/restoreMissing';
 	import { WebDavClient, type WebDavEntry } from '#lib/utils/webdav';
@@ -10,7 +9,11 @@
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import SecurityKeyDialog from '#lib/components/SecurityKeyDialog.svelte';
 	import StorageEncryption from '#lib/components/StorageEncryption.svelte';
-	import { loadWebDavSettings, webDavFolder } from '#lib/services/folder/folders';
+	import {
+		loadWebDavSettings,
+		saveWebDavSettings,
+		webDavFolder
+	} from '#lib/services/folder/folders';
 
 	let url = '';
 	let username = '';
@@ -90,7 +93,7 @@
 	}
 
 	async function write() {
-		await deviceSettings.set(DeviceSettingKeys.webdavSettings, {
+		await saveWebDavSettings({
 			url: savedUrl,
 			username,
 			password,

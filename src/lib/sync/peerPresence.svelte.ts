@@ -40,6 +40,7 @@ import {
 	signRevocation,
 	type AcceptedRevocation
 } from '#lib/sync/revocations';
+import { onSignedOut, removalCounts, signOut } from '#lib/services/signOut';
 import {
 	deviceIdFromPublicKey,
 	fingerprintOfKey,
@@ -349,7 +350,18 @@ export class PeerPresence {
 		await this.reloadRevocations();
 		// Evictions read from a bucket or folder change the trusted list behind this class's back.
 		this.unsubscribeBucketEvictions ??= onRevocationsApplied(() => void this.refreshEvictions());
+		this.unsubscribeSignOut ??= onSignedOut(() => void this.signedOut());
 		this.loaded = true;
+	}
+
+	private unsubscribeSignOut: (() => void) | null = null;
+
+	/** The sync group secret and the TURN credentials are gone: leaves the room that used them. */
+	private async signedOut(): Promise<void> {
+		this.groupId = '';
+		this.iceServers =
+			(await deviceSettings.get<RTCIceServer[]>(DeviceSettingKeys.peerIceServers)) ?? [];
+		await this.leave().catch((e) => console.error('Could not leave after signing out', e));
 	}
 
 	/**
@@ -592,12 +604,22 @@ export class PeerPresence {
 				trusted: this.trustedPeers,
 				tombstones: this.revocations
 			});
-			if (!accepted.length) return;
-			await this.applyAccepted(accepted);
-			await this.broadcastRevocations(
-				accepted.map((a) => a.record),
-				trysteroId
-			);
+			const own = accepted.find((a) => a.self);
+			const others = accepted.filter((a) => !a.self);
+			if (others.length) {
+				await this.applyAccepted(others);
+				await this.broadcastRevocations(
+					others.map((a) => a.record),
+					trysteroId
+				);
+			}
+			// Last, as signing out disconnects.
+			if (own && (await removalCounts(own.record))) {
+				await signOut(own.record, {
+					name: own.evictor.name,
+					fingerprint: own.evictor.fingerprint ?? ''
+				});
+			}
 		} catch (e) {
 			console.error('Could not apply evictions', e);
 		}

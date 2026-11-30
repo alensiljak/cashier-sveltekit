@@ -131,7 +131,12 @@ describe('version 2 sample', () => {
 		},
 		'webdav-settings': webdav(secret('sample-dav-password'))
 	});
-	const bookkeeping = ['previousDeviceId', 'previousDeviceHeld', 'restoreMissing'];
+	const bookkeeping = [
+		'previousDeviceId',
+		'previousDeviceHeld',
+		'restoreMissing',
+		'sync.secrets-entered-at'
+	];
 	const storedDevice = async () =>
 		Object.fromEntries(
 			Object.entries(await stored(db.deviceSettings)).filter(([k]) => !bookkeeping.includes(k))

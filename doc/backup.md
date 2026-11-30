@@ -374,7 +374,7 @@ One action, for a lost, stolen, replaced or abandoned device, separate from merg
 
 ### Signing out
 
-A removed device removes its saved credentials, the security key and the sync group secret among them, when it learns of the removal. It keeps its data and the security key's hash, and says what happened. It checks for removals **before** it uploads or downloads.
+A removed device removes its saved credentials, the security key and the sync group secret among them, when it learns of the removal. All [credentials](#credentials) go; a connection keeps its other fields. It keeps its data and the security key's hash, and says what happened. It checks for removals **before** it uploads or downloads. The removing device publishes its device record in the storage, as the removed one may need it to check the signature. A removal that arrives over Peer Sync counts only from a trusted device.
 
 | What a device finds                                                        | What it does                          |
 | -------------------------------------------------------------------------- | ------------------------------------- |
@@ -542,7 +542,7 @@ These belong in the help pages too.
 | Built                                                                                                                                        | Not built                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | sending connections and the security key at joining, and the QR code |
-| one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | signing out and joining again                                        |
+| one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | joining again after a removal                                        |
 | the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | a listed device as a source                                          |
 | one Devices page for all channels: trust, last activity and where each has data                                                              |                                                                      |
 | the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   |                                                                      |
@@ -555,6 +555,7 @@ These belong in the help pages too.
 | the script that reads files of the built formats                                                                                             |                                                                      |
 | the security key: set, enter, replace, forgotten (erase this device); asked before exporting credentials and changing a connection's address |                                                                      |
 | keeping sync complete after a removal, and **Remove** with the security key and its storage clean-up                                         |                                                                      |
+| signing out a removed device                                                                                                                 |                                                                      |
 | shared settings without secrets or the settings of one device                                                                                |                                                                      |
 | shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                      |
 | status and Sync now for all the data of a channel; the same page for S3 and WebDAV                                                           |                                                                      |

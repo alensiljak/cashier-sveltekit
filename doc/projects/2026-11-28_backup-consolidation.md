@@ -310,11 +310,13 @@ except for the test by hand and what is noted below. The e2e tests have not been
 - [x] **Remove**, part a, without screens (`services/removal.ts`, `tests/unit/removal.test.ts`): the signed record, deletion in all storage without merging, pending when unreachable and tried again by **Sync now** and the upload queue. It removes untrusted devices too. A new removal replaces the record in the storage
 - [x] **Remove**, part b: the security key, the confirmation about unmerged records and snapshots (also when that cannot be checked), and one **Remove** on the Devices page, which replaces Remove, Evict, removing unseen devices and **Delete WebDAV files**. What is pending is shown there, with **Try again** and **Stop trying**. **Trust** now ends a removal, which was passed on to others before. Tests: `tests/components/removeDeviceDialog.test.ts`, `tests/unit/removal.test.ts`, `tests/unit/removeDevice.test.ts`
 - [ ] By hand, with S3 and WebDAV: remove a device with unmerged records, an untrusted one with only its file list, and one while offline, then **Try again**; check on a second device that it learns of the removal
-- [ ] Signing out, checked before every upload and download. It also removes what `storage-state:*` holds of passphrases, and `s3-earlier-passphrase`
-- [ ] Joining again after a removal. The device's saved progress says the storage holds what was deleted with its objects, so it has to send its whole state again
+- [x] Signing out, checked before every upload and download (`services/signOut.ts`, in `openFolder`). It also removes what `storage-state:*` holds of passphrases, and `s3-earlier-passphrase`. The removing device publishes its device record, which the removed one needs to check the signature. Over Peer Sync, only a trusted device can sign a device out
+- [x] Tests of signing out (`tests/unit/signOut.test.ts`): a removal by a device that the removed one never trusted, no sign-out for missing data or unreachable storage, and entering the secrets again. Not tested: the removal over Peer Sync
+- [ ] By hand, with S3 and WebDAV, encrypted and readable: remove a second device, then sync on it; the notice, the credentials that are gone, and nothing uploaded; enter the secrets again. Also with Peer Sync connected
+- [ ] Joining again after a removal. The device's saved progress says the storage holds what was deleted with its objects, so it has to send its whole state again. From reading the code: its deltas are numbered on, and a device that has not applied the deleted ones, such as a new one, stops at the gap unless a compaction snapshot covers it
 - [ ] Removing when the newest snapshot is signed by the removed device and this device does not trust it. `removeDevice` refuses then
 - [ ] Review what becomes of the notice about the previous device after a restore
-- [ ] Tests: each row of the table in the design; a removal by a device that the removed one never trusted; no sign-out for missing data; joining again
+- [ ] Tests: joining again
 
 ## Step 19: joining a device
 

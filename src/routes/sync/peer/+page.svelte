@@ -26,6 +26,7 @@
 	import InviteDialog from '#lib/components/InviteDialog.svelte';
 	import IntroductionRequests from '#lib/components/IntroductionRequests.svelte';
 	import EvictionNotices from '#lib/components/EvictionNotices.svelte';
+	import SignedOutNotice from '#lib/components/SignedOutNotice.svelte';
 	import { encodeInvite, parseInvite } from '#lib/sync/invite';
 	import { goto } from '$app/navigation';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
@@ -186,9 +187,7 @@
 		try {
 			const changed = await peerConnection.syncYdoc(targetId);
 			if (changed) await reloadLedgerFromOpfs();
-			Notifier.success(
-				changed ? 'Working set merged' : 'Working set already in sync'
-			);
+			Notifier.success(changed ? 'Working set merged' : 'Working set already in sync');
 			await checkYdocHash(targetId);
 		} catch (e) {
 			Notifier.error('Sync failed: ' + (e as Error).message);
@@ -356,9 +355,7 @@
 			if (errors.length) Notifier.error('Sync failed: ' + errors.join('; '));
 			else {
 				const files = decisions === 1 ? 'file waits' : 'files wait';
-				Notifier.success(
-					decisions ? `Synced. ${decisions} ${files} for your decision.` : 'Synced'
-				);
+				Notifier.success(decisions ? `Synced. ${decisions} ${files} for your decision.` : 'Synced');
 			}
 		} catch (e) {
 			Notifier.error('Sync failed: ' + (e as Error).message);
@@ -478,7 +475,6 @@
 		joining = false;
 		void goto(`/pair#${encodeInvite(result.payload)}`);
 	}
-
 </script>
 
 {#snippet hashBadge(status: HashStatus | null)}
@@ -720,6 +716,8 @@
 				</div>
 			</div>
 		{/if}
+
+		<SignedOutNotice />
 
 		<EvictionNotices {presence} />
 

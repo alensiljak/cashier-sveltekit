@@ -297,12 +297,15 @@ async function run(channel: UploadChannel, manual: boolean): Promise<string[]> {
 		}
 		const messages = [...new Set(problems.map((l) => l.message ?? l.path))];
 		// A timer retries only changes, as it would not upload a snapshot.
-		failed(channel, messages, { manual, auto, canRetry: notUploaded.some((l) => !l.held) });
+		const canRetry = notUploaded.some((l) => !l.held && !l.signedOut);
+		failed(channel, messages, { manual, auto, canRetry });
 		return messages;
 	} catch (e) {
 		const message = e instanceof Error ? e.message : String(e);
 		const { StorageError } = await import('#lib/services/folder/storage');
-		failed(channel, [message], { manual, auto, canRetry: !(e instanceof StorageError) });
+		const { SignedOutError } = await import('#lib/services/signOut');
+		const canRetry = !(e instanceof StorageError || e instanceof SignedOutError);
+		failed(channel, [message], { manual, auto, canRetry });
 		return [message];
 	} finally {
 		patch(channel, { uploading: false });

@@ -12,7 +12,7 @@ import type { Revocation, RevocationRecord } from '#lib/data/model';
 import { DeviceSettingKeys, deviceSettings } from '#lib/settings';
 import { DOC_KINDS, deviceOfKey, kindPrefix, parseKey } from '#lib/sync/deltaSync';
 import type { DocKind } from '#lib/sync/ydocDevices';
-import { deviceRecordKey } from '#lib/sync/deviceRecords';
+import { announceDevice, deviceRecordKey } from '#lib/sync/deviceRecords';
 import { peerOf } from '#lib/sync/identityMigration';
 import { revocationKey } from '#lib/sync/revocations';
 import { getScxStore } from '#lib/storage/scxStoreRegistry';
@@ -182,6 +182,8 @@ async function cleanFolder(folder: Folder, ids: string[], record: RevocationReco
 	// First, so that the others hear of it even if the rest fails. It replaces the record of an
 	// earlier removal, as the removed device goes by the time in it.
 	const { remote } = await openSignedFolder(folder);
+	// The removed device may not trust this one: it checks the signature with this device's record.
+	await announceDevice(folder.id, remote);
 	await remote.put(revocationKey(record.revoked), new TextEncoder().encode(JSON.stringify(record)));
 
 	const session = await crdtSession(folder);

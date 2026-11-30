@@ -113,8 +113,18 @@ export async function setSecurityKey(newKey: string, currentKey?: string): Promi
 		const { noteKeyReplaced } = await import('#lib/services/folder/storage');
 		await noteKeyReplaced(await configuredFolders(), currentKey!);
 	}
-	await deviceSettings.set(DeviceSettingKeys.securityKey, newKey);
+	await saveCredential(newKey);
 	await deviceSettings.set(DeviceSettingKeys.securityKeyHash, hash);
+}
+
+async function saveCredential(key: string): Promise<void> {
+	const saved = await deviceSettings.get<string>(DeviceSettingKeys.securityKey);
+	await deviceSettings.set(DeviceSettingKeys.securityKey, key);
+	if (saved !== key) {
+		// Imported on demand: signing out reaches the store registries.
+		const { noteSecretsEntered } = await import('#lib/services/signOut');
+		await noteSecretsEntered();
+	}
 }
 
 /**
@@ -123,7 +133,7 @@ export async function setSecurityKey(newKey: string, currentKey?: string): Promi
  */
 export async function saveSecurityKey(key: string, currentKey?: string): Promise<void> {
 	if (await verifySecurityKey(key)) {
-		await deviceSettings.set(DeviceSettingKeys.securityKey, key);
+		await saveCredential(key);
 		return;
 	}
 	await setSecurityKey(key, currentKey);

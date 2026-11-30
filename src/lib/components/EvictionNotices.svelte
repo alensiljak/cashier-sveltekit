@@ -16,19 +16,12 @@
 			<ul class="flex flex-col gap-2">
 				{#each presence.unseenEvictions as e (e.id)}
 					<li class="min-w-0">
-						{#if e.id === presence.myId}
-							<p class="text-warning text-sm">
-								{e.byName || 'A device'} removed <strong>this device</strong>. The others no longer
-								sync with it.
-							</p>
-						{:else}
-							<div class="flex min-w-0 items-baseline text-sm">
-								<DeviceLabel name={e.name || 'A device'} fingerprint={e.fingerprint} />
-							</div>
-							<p class="text-xs opacity-60">
-								Removed by {e.byName || 'a device'}. It is no longer trusted here.
-							</p>
-						{/if}
+						<div class="flex min-w-0 items-baseline text-sm">
+							<DeviceLabel name={e.name || 'A device'} fingerprint={e.fingerprint} />
+						</div>
+						<p class="text-xs opacity-60">
+							Removed by {e.byName || 'a device'}. It is no longer trusted here.
+						</p>
 					</li>
 				{/each}
 			</ul>

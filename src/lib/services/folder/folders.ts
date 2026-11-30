@@ -25,6 +25,16 @@ export interface WebDavSettings {
 export const loadWebDavSettings = () =>
 	deviceSettings.get<WebDavSettings>(DeviceSettingKeys.webdavSettings);
 
+export async function saveWebDavSettings(settings: WebDavSettings): Promise<void> {
+	const saved = await loadWebDavSettings();
+	await deviceSettings.set(DeviceSettingKeys.webdavSettings, settings);
+	if (settings.password && settings.password !== saved?.password) {
+		// Imported on demand: signing out reaches the store registries.
+		const { noteSecretsEntered } = await import('#lib/services/signOut');
+		await noteSecretsEntered();
+	}
+}
+
 export const s3Folder = (cfg: S3Config): Folder => ({
 	id: s3RemoteId(cfg),
 	channel: 's3',

@@ -129,17 +129,27 @@ function serial<T>(folder: Folder, task: () => Promise<T>): Promise<T> {
  *
  * With `passive`, none of that happens, nothing is remembered and nothing is asked: for screens
  * that only look.
+ *
+ * Otherwise this is also where a removed device learns of its removal, before it uploads or
+ * downloads anything: it signs out and `SignedOutError` is thrown (see services/signOut.ts).
  */
 export async function openFolder(
 	folder: Folder,
 	{ passive = false }: { passive?: boolean } = {}
 ): Promise<SealedRemoteStore> {
+	let store: SealedRemoteStore;
 	try {
-		return await serial(folder, () => open(folder, passive, 0));
+		store = await serial(folder, () => open(folder, passive, 0));
 	} catch (e) {
 		if (!passive && e instanceof StorageError) askAboutStorage(e);
 		throw e;
 	}
+	if (!passive) {
+		// Imported on demand: it reaches the store registries, which import the settings.
+		const { checkSignedOut } = await import('#lib/services/signOut');
+		await checkSignedOut(store);
+	}
+	return store;
 }
 
 const sealedStore = (folder: Folder, marker: StorageMarker, key: FolderKey | null) =>

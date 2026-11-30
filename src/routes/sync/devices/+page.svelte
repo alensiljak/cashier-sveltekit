@@ -7,6 +7,7 @@
 	import RestoredDeviceNotice from '#lib/components/RestoredDeviceNotice.svelte';
 	import DeviceLabel from '#lib/components/DeviceLabel.svelte';
 	import EvictionNotices from '#lib/components/EvictionNotices.svelte';
+	import SignedOutNotice from '#lib/components/SignedOutNotice.svelte';
 	import Notifier from '#lib/utils/notifier';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
 	import { trustDevice } from '#lib/sync/ydocDevices';
@@ -149,6 +150,7 @@
 
 	<section class="flex-1 overflow-y-auto touch-pan-y p-4">
 		<div class="mx-auto max-w-2xl space-y-3">
+			<SignedOutNotice />
 			<RestoredDeviceNotice />
 			<EvictionNotices {presence} />
 			<PendingRemovals {pending} onchange={load} />

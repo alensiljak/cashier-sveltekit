@@ -8,8 +8,8 @@
  * an old invite cannot bring it back. A person pairing with the device again clears the tombstone;
  * records older than that are then ignored.
  *
- * Eviction is not a data wipe: the evicted device keeps what it already has, and still holds the
- * bucket passphrase. What changes is that nobody merges from it or serves it any more.
+ * Eviction is not a data wipe: the evicted device keeps what it already has. Nobody merges from it
+ * or serves it any more, and it signs out when it learns of the removal (services/signOut.ts).
  */
 import db from '#lib/data/db';
 import { Revocation, type RevocationRecord, type TrustedPeer } from '#lib/data/model';
@@ -185,9 +185,7 @@ export async function applyRevocation(
 	);
 	// The removed device's data may leave the remote storage: each store is uploaded whole once
 	// (see `DeltaSyncOptions.removals`), automatically where that is on.
-	if (!accepted.self) {
-		scheduleUpload();
-	}
+	scheduleUpload();
 	return rows;
 }
 
@@ -269,11 +267,13 @@ export async function syncBucketRevocations(
 	if (last && Date.now() - last < MIN_INTERVAL_MS) return [];
 	lastRun.set(storeId, Date.now());
 	try {
-		const accepted = await acceptRevocations(await readBucketRevocations(remote), {
+		const found = await acceptRevocations(await readBucketRevocations(remote), {
 			myId,
 			trusted: await db.peers.toArray(),
 			tombstones: await db.revocations.toArray()
 		});
+		// A removal of this device is dealt with when the folder is opened (services/signOut.ts).
+		const accepted = found.filter((a) => !a.self);
 		for (const a of accepted) await applyRevocation(a);
 		if (accepted.length) for (const l of listeners) l();
 		await publishRevocations(remote, recordsToShare(await db.revocations.toArray()));

@@ -43,5 +43,14 @@ export async function loadS3Config(): Promise<S3Config | null> {
 }
 
 export async function saveS3Config(cfg: S3Config): Promise<void> {
+	const saved = await deviceSettings.get<Partial<S3Config>>(DeviceSettingKeys.s3Settings);
 	await deviceSettings.set(DeviceSettingKeys.s3Settings, { ...cfg });
+	const entered = (['accessKeyId', 'secretAccessKey'] as const).some(
+		(field) => !!cfg[field] && cfg[field] !== saved?.[field]
+	);
+	if (entered) {
+		// Imported on demand: signing out reaches the store registries.
+		const { noteSecretsEntered } = await import('#lib/services/signOut');
+		await noteSecretsEntered();
+	}
 }

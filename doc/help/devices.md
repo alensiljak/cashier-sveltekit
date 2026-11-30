@@ -37,9 +37,19 @@ Removing asks for your [security key](/help/storage-encryption). Then:
 - its changes, its list of Beancount files and its snapshots are deleted from S3 and WebDAV. The Beancount files stay, as your devices share them
 - your other devices each upload all their data once, so that the storage stays complete
 
-The removed device keeps the data it has, and its saved credentials. If it was lost or stolen, **change the storage credentials** at your provider, and your security key, if it holds them.
+## On the removed device
 
-To use a removed device again, pair with it again, or tap **Trust** if it is on the list, on each device.
+The removed device **signs out** when it learns of the removal. It does so the next time it goes to your S3 bucket or WebDAV folder, before it uploads or downloads anything. Through Peer Sync, it signs out only if a device it trusts tells it.
+
+- It removes **all its saved credentials**: those of S3, WebDAV, the proxy and TURN servers, API keys, bank and broker tokens and sessions, the [security key](/help/storage-encryption) and the sync group. Addresses and other connection details stay.
+- It keeps its data, and what it needs to recognise your security key.
+- It shows a notice on the Sync, Devices and Peer Sync pages that says which device removed it.
+
+A device can be removed by one it has never trusted, such as a new phone that replaces your only, lost one. So **anyone who can write to your storage can sign a device out**. A bucket or folder that is empty, replaced or unreachable never does.
+
+**Signing out is not a way to erase a device.** It cuts off an ordinary thief, but not one who keeps the device offline, copies its secrets or deletes the removal from the storage. If the device was lost or stolen, **change the storage credentials** at your provider. If you suspect a targeted attack, change your security key too. A device that can no longer reach the storage cannot learn of the removal, so it does not sign out once you have changed the storage credentials.
+
+To use a removed device again, enter its secrets again. A removal made before that no longer signs it out. Then, on each of your other devices, pair with it again, or tap **Trust** if it is on the list.
 
 ## Data still to delete
 
