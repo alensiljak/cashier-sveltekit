@@ -10,7 +10,7 @@
 import * as Y from 'yjs';
 import type { DataSection } from '#lib/services/backup/write';
 import type { SourceInfo } from './sourceInfo';
-import { openBackupContent, fileOrigin, type FileOrigin } from '#lib/services/backup';
+import { openBackupContent, fileOrigin } from '#lib/services/backup';
 import type { BackupData } from '#lib/services/backup/model';
 import { snapshotContent } from '#lib/services/history/history';
 import { downloadSnapshot } from '#lib/services/history/copies';
