@@ -11,7 +11,7 @@
 	import Notifier from '#lib/utils/notifier';
 	import { ensureInitialized, finishInitialization } from '#lib/data/initializer';
 	import { goto } from '$app/navigation';
-	import { navigating } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { announceTab } from '#lib/utils/appTabs';
 	import { settingsQuestion } from '#lib/sync/settingsQuestion';
 	import { trustRequest } from '#lib/sync/trustRequest';
@@ -110,7 +110,8 @@
 	async function initializeApp(): Promise<boolean> {
 		const { needsOnboarding } = await ensureInitialized();
 		if (needsOnboarding) {
-			await goto('/onboarding');
+			// An invite link sets a new device up itself, and a redirect would lose the invite.
+			if (page.url.pathname !== '/pair') await goto('/onboarding');
 			return true;
 		}
 

@@ -20,10 +20,38 @@ The page shows the group's ID, such as `A1B2-C3D4`, and its devices, including t
 ## Adding a device
 
 1. On a device in the group, tap **Add a device**. (**Start a new sync group** opens the same screen.) Tap **Copy code** and get the code to the other device (any chat will do). The code works once and expires after 10 minutes.
-2. On the other device, open Peer Sync, tap **Join with invite code**, paste the code and tap **Join**. If the app is not set up on that device yet, finish setup first. **Share link…** sends a link instead, which opens in the device's default browser; if that is not the browser you use Cashier in, paste the link or code there.
-3. The first device shows `Anna's phone · 7KQ2-M9XA wants to join`. Check that it is the device you invited, then tap **Approve**. Both devices now trust each other, and the second joins the group, using the same discovery network. Pairing also records the Beancount files both devices already hold as the starting point for [Beancount Sync](/help/beancount-sync), so they don't show as conflicts just because they were never synced before.
+2. On the other device, choose **Join with invite code**, on the welcome screen of a new device or on Peer Sync, paste the code and tap **Join**. **Share link…** sends a link instead, which opens in the device's default browser, also on a new device; if that is not the browser you use Cashier in, paste the link or code there.
+3. The first device shows `Anna's phone · 7KQ2-M9XA wants to join`. Check that it is the device you invited, choose what to send it, tap **Approve** and enter your [security key](/help/storage-encryption). If you have none yet, you set it now. Both devices now trust each other, and the second joins the group, using the same discovery network. Pairing also records the Beancount files both devices already hold as the starting point for [Beancount Sync](/help/beancount-sync), so they don't show as conflicts just because they were never synced before.
+4. On the new device, [load your data](#loading-your-data).
 
-Someone who gets hold of the code can only ask to join; nothing is trusted until you tap **Approve**, and an unexpected name or fingerprint shows up on that screen. If you are unsure, tap **Reject**.
+Someone who gets hold of the code can only ask to join. The code and the link hold no secrets, and nothing is trusted or sent until you tap **Approve** and enter your security key. An unexpected name or fingerprint shows up on that screen. If you are unsure, tap **Reject**. **Approving the wrong device gives it what you chose**, so check the fingerprint.
+
+## What the new device receives
+
+Always:
+
+- your security key
+- the devices you trust, and which ones you removed, so it can sync with them. Your other devices still ask you to approve it, see [Introduced devices](#introduced-devices)
+- the sync group
+
+And what you tick. Your connections for sync (WebDAV, S3, TURN servers) are ticked at first. Other credentials, such as API keys, bank and broker access, and the HTTP proxy, are not.
+
+What is sent replaces the same connection on the new device. An exception is the security key: if the new device has another one, it keeps it and says so, and you can change it in Settings.
+
+## Loading your data
+
+Once approved, the new device offers to load your data **from** your S3 bucket or WebDAV folder, if it received a connection, or **from** the device that approved it. For the second, keep Cashier open on that device.
+
+Either opens what is there without changing anything. On a new device, choose **Initialize all**. On a device that has data, you see the differences, see [Restore](/help/backup). Your Beancount files do not come this way: use **Sync now**, or import them.
+
+## Without another device
+
+If you have no other device at hand, choose on the welcome screen:
+
+- **Connect to my storage**, if your data is in S3 or WebDAV. Enter the connection details and your security key, for example from your password manager. Then trust your devices on the [Devices](/help/devices) page, tap **Browse the current data** on the sync page, and choose **Initialize all**.
+- **Restore from backup**, if you have a [backup file](/help/backup).
+
+Your other devices still have to approve the new one before they accept its changes.
 
 A device that was trusted before devices proved their identity (or was trusted through S3 or WebDAV only) shows **Invite again** until it is paired this way. A device that shows **Key changed** is using a different key than the trusted device with the same ID; if you recognise it, [remove](/help/devices) the trusted device and pair again.
 

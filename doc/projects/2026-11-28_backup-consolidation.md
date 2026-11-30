@@ -322,13 +322,19 @@ except for the test by hand and what is noted below. The e2e tests have not been
 
 ## Step 19: joining a device
 
-[Design](../backup.md#joining-a-device).
+[Design](../backup.md#joining-a-device). Done, except for the test by hand. The e2e tests have not been run since the change.
 
-- [ ] After approval, send the chosen connections, the security key, the trusted devices and the sync group secret
-- [ ] Initialize the new device from storage or from the peer
-- [ ] The way without another device, from onboarding
-- [ ] Tests: nothing is sent before approval or in the link; what is not chosen is not sent
-- [ ] By hand: join a phone with a shared link
+- [x] After approval, send the chosen connections, the security key, the trusted devices and the sync group secret (`services/joinData.ts`). Approving asks for the security key. Removed devices are sent too
+- [x] Initialize the new device from storage or from the peer: the join page opens either in the browser (`JoinedSources.svelte`)
+- [x] The way without another device, from onboarding: **Connect to my storage** and **Restore from backup**. **Join with invite code** is there too, and the join page takes a pasted code
+- [x] Fixes: on a new device, an invite link was redirected to onboarding and lost; joining saved the invite's network as a shared setting, so a new device counted as having data and had a value of its own
+- [x] [Looking at a listed device](../backup.md#looking-at-a-listed-device) on the Devices page: **Open** for a trusted, online peer, and the check of its unmerged records in S3 and WebDAV (`CheckDeviceDialog.svelte`, `checkRemoval` in `services/removal.ts`)
+- [x] Fix: that check, also made before a removal, could set the storage up, publish this device's record and apply removals. It now opens the storage passively, and cannot tell where it would have to write
+- [x] Tests: nothing is sent before approval or in the link; what is not chosen is not sent; how what is sent is saved (`tests/unit/pairing.test.ts`, `tests/unit/joinData.test.ts`). The pages have none
+- [x] Tests: looking at a device writes nothing (the storage check: `tests/unit/removal.test.ts`); the check says when it cannot tell (`tests/components/checkDeviceDialog.test.ts`). **Open** has none of its own: reading a peer is in `tests/unit/sourceChannels.test.ts`
+- [ ] By hand: join a phone with a shared link, also one without data; load from the peer, and with S3 or WebDAV from the storage, encrypted and readable
+- [ ] By hand: on a new device, **Connect to my storage** from onboarding, up to **Initialize all**
+- [ ] By hand, with S3 or WebDAV and Peer Sync: look at a trusted online device, an untrusted one with unmerged records, and one with nothing to open
 
 ## Step 20: documentation and release
 
@@ -356,6 +362,7 @@ state of the upload queue (step 14). The e2e tests have not been run since the c
 
 - A directory on the computer's disk as a sync channel
 - The invitation link as a QR code. **Decided with the user:** sharing the link is enough for now
+- Opening a listed device's unmerged records from storage in the browser, to pick some, with a warning for a device that is not trusted
 
 ## Found in the current code
 

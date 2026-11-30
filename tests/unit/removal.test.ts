@@ -46,10 +46,14 @@ import { CrdtSettingsStore } from '#lib/storage/crdtSettingsStore';
 import { CrdtXactStore } from '#lib/storage/crdtXactStore';
 import { setScxStore } from '#lib/storage/scxStoreRegistry';
 import { setSettingsStore } from '#lib/storage/settingsStoreRegistry';
-import { setXactStore } from '#lib/storage/xactStoreRegistry';
+import { getXactStore, setXactStore } from '#lib/storage/xactStoreRegistry';
+import { DeltaSync } from '#lib/sync/deltaSync';
+import { deviceIdFromPublicKey, generateDeviceKey } from '#lib/sync/deviceKey';
+import { publishDeviceRecord } from '#lib/sync/deviceRecords';
+import { SignedRemoteStore } from '#lib/sync/signedObjects';
 import { resetDeltaSyncRegistry } from '#lib/sync/deltaSyncRegistry';
 import { MemoryRemoteStore } from '#lib/sync/remoteStore';
-import { clearTombstones } from '#lib/sync/revocations';
+import { clearTombstones, signRevocation } from '#lib/sync/revocations';
 import { getDeviceId, trustDevice } from '#lib/sync/ydocDevices';
 import { FakeWebDavServer } from '../helpers/fakeWebDav';
 
@@ -196,6 +200,68 @@ describe('before and after', () => {
 
 		expect(check.snapshots).toBe(1);
 		expect(check.unchecked).toMatchObject([{ channel: 'webdav' }]);
+	});
+
+	/** An untrusted device that uploads one transaction to the folder, as delta sync does. */
+	async function uploadFromStranger() {
+		const key = await generateDeviceKey();
+		const id = await deviceIdFromPublicKey(key.publicKey);
+		const self = { id, privateKey: key.privateKey };
+		const sealed = await openFolder(await folder());
+		await publishDeviceRecord(sealed, self, { name: 'Stranger', publicKey: key.publicKey });
+		const store = new CrdtXactStore(`removal-test-stranger-${counter}`, async () => id);
+		await store.initialize();
+		await store.append('2026-01-01 * "Shop" "Food"\n  Expenses:Food  1.00 EUR\n  Assets:Cash\n');
+		const sync = new DeltaSync({
+			kind: 'xacts',
+			deviceId: id,
+			doc: store,
+			remote: new SignedRemoteStore(sealed, { self, publicKeyOf: async () => key.publicKey }),
+			storage: { load: async () => null, save: async () => {} }
+		});
+		await sync.upload();
+		return { id, key };
+	}
+
+	const contents = () => new Map(server.files);
+
+	it('counts what an untrusted device has that is not merged here, and writes nothing', async () => {
+		const { id } = await uploadFromStranger();
+		const before = contents();
+		const mine = await (await getXactStore()).contentHash();
+
+		const check = await checkRemoval([id]);
+
+		expect(check).toMatchObject({ unmerged: { settings: 0, xacts: 1, scx: 0 }, unchecked: [] });
+		expect(contents()).toEqual(before);
+		expect(await (await getXactStore()).contentHash()).toBe(mine);
+		expect(await db.peers.count()).toBe(0);
+	});
+
+	it('applies no removal while looking, not even one of this device', async () => {
+		const { id, key } = await uploadFromStranger();
+		const me = await getDeviceId();
+		server.seed(
+			`revocations/${me}.json`,
+			new TextEncoder().encode(JSON.stringify(await signRevocation(key, id, me)))
+		);
+		const before = contents();
+
+		await checkRemoval([id]);
+
+		expect(contents()).toEqual(before);
+		expect(await deviceSettings.get(DeviceSettingKeys.signedOut)).toBeNull();
+		expect(await db.revocations.count()).toBe(0);
+	});
+
+	it('cannot tell where it would have to set the storage up', async () => {
+		server.seed('crdt/xacts/gone.1.upd', new TextEncoder().encode('x'));
+		const before = contents();
+
+		const check = await checkRemoval(['gone']);
+
+		expect(check.unchecked).toMatchObject([{ channel: 'webdav' }]);
+		expect(contents()).toEqual(before);
 	});
 
 	it('says so when there is no storage to check', async () => {

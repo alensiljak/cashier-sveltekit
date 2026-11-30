@@ -36,6 +36,7 @@ import type { ScxRecord } from '#lib/storage/crdtScxRecord';
 import { announceDevice } from '#lib/sync/deviceRecords';
 import { syncBucketRevocations } from '#lib/sync/revocations';
 import { peerOf } from '#lib/sync/identityMigration';
+import type { RemoteStore } from '#lib/sync/remoteStore';
 import { openSignedFolder } from './folders';
 import type { Folder } from './storage';
 import { syncFiles } from './files';
@@ -89,6 +90,24 @@ export async function deltaSyncFor(s: CrdtSession, item: CrdtItem): Promise<Delt
 	const { remote } = await openSignedFolder(s.folder);
 	await announceDevice(s.folder.id, remote);
 	await syncBucketRevocations(s.folder.id, remote, s.deviceId);
+	return getDeltaSync({
+		kind: kindOf(item),
+		deviceId: s.deviceId,
+		store: await storeOf(item),
+		remote,
+		remoteId: s.folder.id
+	});
+}
+
+/**
+ * A delta sync of a store for looking at what the folder holds: unlike `deltaSyncFor`, it writes
+ * nothing to the folder and applies no removal. `remote` is the folder opened passively.
+ */
+export async function lookingDeltaSync(
+	s: CrdtSession,
+	item: CrdtItem,
+	remote: RemoteStore
+): Promise<DeltaSync> {
 	return getDeltaSync({
 		kind: kindOf(item),
 		deviceId: s.deviceId,

@@ -427,15 +427,38 @@ When the security key is set or changed, a notice says that files saved earlier 
 
 Approving the wrong device gives it what was chosen, so the fingerprint matters. A short code typed by hand would add nothing while a long link still has to be transferred.
 
+- **What can be chosen** is every [credential](#credentials) the device has. The security key always goes, and so do the trusted and removed devices and the sync group secret. The rest of [This device](#this-device) does not. Everything goes in the approval, over the direct connection that the signed hellos are bound to.
+- **It is applied by the rules of a restore:** what is sent replaces the same setting, a set [security key](#security-key) is kept and the device says so, no trusted record is overwritten, and a removed device is not brought back. What is sent about the two devices themselves is not taken.
+- **A new device needs no other setup.** An invite link opens on a device without data too, which is set up once approved.
+- **Joining writes no shared setting** on a device that has none, or it would no longer count as having no data. It uses the invite's discovery network until it has loaded the settings, which name it. If the app is restarted before that, the network is the default one again.
+- **Step 5** offers each configured storage and the approving peer as sources for [the browser](#the-browser), with [Initialize all](#initialize). Beancount files come with **Sync now**.
+
 ### Without another device
 
-The user enters the connection details and secrets, which come from outside the app, for example from a password manager, or opens a saved file. Other devices still approve the newcomer before they accept its changes.
+The user enters the connection details and secrets, which come from outside the app, for example from a password manager, or opens a saved file. Onboarding offers both. With a connection, the user then trusts the devices on the [Devices](#devices) page and opens the storage. Other devices still approve the newcomer before they accept its changes.
 
 ## Devices
 
-One page lists the devices, their trust, their last activity and where each has data. A listed device is also a source, which shows whether it has changes to merge. Devices are told apart by ID and fingerprint, **never by name**, as two can have the same one. Each browser installation is a device of its own, also on the same phone, and restoring does not give a device the old identity.
+One page lists the devices, their trust, their last activity and where each has data. [A listed device](#looking-at-a-listed-device) can also be looked at, before deciding what to do with it. Devices are told apart by ID and fingerprint, **never by name**, as two can have the same one. Each browser installation is a device of its own, also on the same phone, and restoring does not give a device the old identity.
 
 A device can be marked read-only: its data is ignored.
+
+### Looking at a listed device
+
+It shows what the device has that may not be here. Looking writes nothing. What it can show depends on how the device is reached; both are shown where both apply.
+
+| The device                         | What is offered                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------- |
+| trusted and online over Peer Sync  | **Open**: its current data as a source in [the browser](#the-browser)                       |
+| has changes in files in S3, WebDAV | a check: how many records it changed that are not merged here, for each of the three stores |
+| neither                            | nothing. Its snapshots are on the History screen, if there are copies                       |
+
+The two answer different questions:
+
+- **The peer** shows every difference between the two devices. A record shown as changed or deleted may be newer **here**, so bringing it back can restore an old value.
+- **The storage check** counts only the device's changes that wait in its own files. Storage keeps no full copy for each device, and what has been combined into a snapshot no longer says who made it. So nothing waiting does not mean that everything the device ever had is here. Where its files are missing or cannot be read, the check says that it cannot tell. It is the check made before [removing a device](#removing-a-device), and works for an untrusted device too.
+
+To take everything, trust the device and sync. The check offers no records to pick.
 
 ### The device a backup was made on
 
@@ -660,10 +683,9 @@ These belong in the help pages too.
 - copies of the history in the channels, their conversion, and downloading one from the History screen
 - signed files and snapshots; the browser says who signed one, warns, and refuses a wrong signature
 - the browser for every source, with Initialize, partial restore and full restore of the three synced stores, and **Initialize all**
+- joining a device: sending the chosen connections, the security key and the trusted devices, loading from storage or the peer, and the ways in onboarding
+- looking at a listed device: opening a peer, and the check of its unmerged records in storage
 
 ### Not built
 
-- sending connections and the security key at joining
-- a listed device as a source
-
-Until the new parts are built, the app behaves as the help pages describe.
+Nothing of the design. What is left is in the [project plan](projects/2026-11-28_backup-consolidation.md).

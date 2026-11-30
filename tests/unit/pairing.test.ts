@@ -15,6 +15,7 @@ import { InviteSession, JoinSession, type PairingHost } from '#lib/sync/pairing.
 import { buildHello, type HelloMessage, type RelayStrategy } from '#lib/sync/peerPresence.svelte';
 import type { FileFingerprint } from '#lib/sync/SyncSource';
 import { generateGroupSecret } from '#lib/sync/syncGroup';
+import type { JoinChoice } from '#lib/services/joinData';
 
 // ─── an in-memory network ────────────────────────────────────────────────────────────────────
 
@@ -22,6 +23,8 @@ type Handler = ((data: any, ctx: { peerId: string }) => void | Promise<void>) | 
 
 /** A room that connects every pair of rooms with the same name and password, like the relay would. */
 class FakeNet {
+	/** Everything that was sent, by the name of the action. */
+	sent: { name: string; data: unknown }[] = [];
 	private rooms: FakeRoom[] = [];
 	private count = 0;
 
@@ -47,6 +50,7 @@ class FakeNet {
 	}
 
 	deliver(from: FakeRoom, to: string, name: string, data: unknown) {
+		this.sent.push({ name, data: structuredClone(data) });
 		const target = this.rooms.find((r) => r.selfId === to && !r.left);
 		setTimeout(
 			() =>
@@ -141,7 +145,11 @@ interface TestHost extends PairingHost {
 	files: FileFingerprint[];
 	members: string[];
 	fileSyncSeeds: { peerId: string; remote: FileFingerprint[] }[];
+	collections: { joinerId: string; choice: JoinChoice }[];
+	received: { data: unknown; inviterId: string }[];
 }
+
+const CHOICE: JoinChoice = { connections: ['s3'], securityKey: 'the security key' };
 
 async function device(net: FakeNet, name: string, id = `${name}-uuid`): Promise<TestHost> {
 	const key = await generateDeviceKey();
@@ -162,8 +170,22 @@ async function device(net: FakeNet, name: string, id = `${name}-uuid`): Promise<
 		markGroupMember: async (peerId) => {
 			host.members.push(peerId);
 		},
-		setStrategy: async (strategy) => {
+		useStrategy: async (strategy) => {
 			(host as { strategy: RelayStrategy }).strategy = strategy;
+		},
+		collections: [],
+		received: [],
+		collectJoinData: async (joinerId, choice) => {
+			host.collections.push({ joinerId, choice });
+			return {
+				version: 3,
+				peers: { peers: [], revocations: [] },
+				credentials: Object.fromEntries(choice.connections.map((c) => [c, `${name} ${c}`]))
+			};
+		},
+		applyJoinData: async (data, inviterId) => {
+			host.received.push({ data, inviterId });
+			return { received: ['securityKey'], securityKeyKept: false };
 		},
 		members: [],
 		listFileFingerprints: async () => host.files,
@@ -233,7 +255,7 @@ describe('pairing by invite', () => {
 		expect(join.status).not.toBe('approved');
 		expect(b.trustedPeers).toHaveLength(0);
 
-		await invite.approve(candidate.trysteroId);
+		await invite.approve(candidate.trysteroId, CHOICE);
 		await until(() => join.status === 'approved', 'the joiner to be approved');
 
 		expect(invite.status).toBe('approved');
@@ -263,7 +285,7 @@ describe('pairing by invite', () => {
 		await until(() => invite.candidates.length === 1, 'the joiner to show up');
 		expect(b.strategy).toBe('nostr');
 
-		await invite.approve(invite.candidates[0].trysteroId);
+		await invite.approve(invite.candidates[0].trysteroId, CHOICE);
 		await until(() => join.status === 'approved', 'the joiner to be approved');
 
 		expect(b.strategy).toBe('mqtt');
@@ -275,7 +297,7 @@ describe('pairing by invite', () => {
 		const { a, b, invite, join } = await setup({ inviterFiles, joinerFiles });
 
 		await until(() => invite.candidates.length === 1, 'the joiner to show up');
-		await invite.approve(invite.candidates[0].trysteroId);
+		await invite.approve(invite.candidates[0].trysteroId, CHOICE);
 		await until(() => join.status === 'approved', 'the joiner to be approved');
 		await until(
 			() => a.fileSyncSeeds.length === 1 && b.fileSyncSeeds.length === 1,
@@ -324,9 +346,9 @@ describe('pairing by invite', () => {
 		await until(() => invite.candidates.length === 2, 'both joiners to show up');
 
 		const [first, other] = invite.candidates;
-		await invite.approve(first.trysteroId);
+		await invite.approve(first.trysteroId, CHOICE);
 
-		await expect(invite.approve(other.trysteroId)).rejects.toThrow('no longer open');
+		await expect(invite.approve(other.trysteroId, CHOICE)).rejects.toThrow('no longer open');
 		expect(c.trustedPeers).toHaveLength(0);
 		expect(c.secret).toBeNull();
 	});
@@ -400,7 +422,7 @@ describe('pairing by invite', () => {
 		});
 
 		await until(() => invite.candidates.length === 1, 'the joiner to show up');
-		await invite.approve(invite.candidates[0].trysteroId);
+		await invite.approve(invite.candidates[0].trysteroId, CHOICE);
 		await new Promise((r) => setTimeout(r, 50));
 
 		// The inviter is not the device the link names: the joiner trusts nothing and takes no secret.
@@ -428,7 +450,9 @@ describe('pairing by invite', () => {
 		await until(() => invite.candidates.length === 1, 'the joiner to show up');
 
 		expect(invite.candidates[0].issue).toBe('key-mismatch');
-		await expect(invite.approve(invite.candidates[0].trysteroId)).rejects.toThrow('different key');
+		await expect(invite.approve(invite.candidates[0].trysteroId, CHOICE)).rejects.toThrow(
+			'different key'
+		);
 		expect(a.trustedPeers).toEqual([known]);
 		await invite.close();
 	});
@@ -438,7 +462,7 @@ describe('pairing by invite', () => {
 		a.ensureGroupSecret = async () => 'not a secret';
 		await until(() => invite.candidates.length === 1, 'the joiner to show up');
 
-		await invite.approve(invite.candidates[0].trysteroId);
+		await invite.approve(invite.candidates[0].trysteroId, CHOICE);
 		await until(() => join.status === 'error', 'the joiner to refuse');
 
 		expect(b.trustedPeers).toHaveLength(0);
@@ -464,11 +488,74 @@ describe('pairing by invite', () => {
 		await join.start();
 		await until(() => invite.candidates.length === 1, 'the joiner to show up');
 
-		await invite.approve(invite.candidates[0].trysteroId);
+		await invite.approve(invite.candidates[0].trysteroId, CHOICE);
 		await until(() => join.status === 'error', 'the joiner to refuse');
 
 		expect(b.secret).toBeNull();
 		expect(b.trustedPeers).toEqual([known]);
+	});
+});
+
+describe('what joining sends', () => {
+	it('sends only hellos before approval, and nothing of the secrets in the link', async () => {
+		const { net, a, b, invite, join } = await setup();
+		await until(() => invite.candidates.length === 1, 'the joiner to show up');
+		await until(() => join.status === 'waiting', 'the joiner to see the inviter');
+
+		expect(new Set(net.sent.map((m) => m.name))).toEqual(new Set(['hello']));
+		expect(a.collections).toHaveLength(0);
+		expect(b.received).toHaveLength(0);
+		const parsed = parseInvite(invite.link);
+		if (!parsed.ok) throw new Error('bad link');
+		expect(Object.keys(parsed.payload).sort()).toEqual(
+			['exp', 'fingerprint', 'name', 'seed', 'strategy', 'v'].sort()
+		);
+		await invite.close();
+		await join.close();
+	});
+
+	it('hands the joiner what the host collected for the choice', async () => {
+		const { a, b, invite, join } = await setup();
+		await until(() => invite.candidates.length === 1, 'the joiner to show up');
+
+		await invite.approve(invite.candidates[0].trysteroId, CHOICE);
+		await until(() => join.status === 'approved', 'the joiner to be approved');
+
+		expect(a.collections).toEqual([{ joinerId: b.myId, choice: CHOICE }]);
+		expect(b.received).toEqual([
+			{
+				inviterId: a.myId,
+				data: expect.objectContaining({ credentials: { s3: 'Laptop s3' } })
+			}
+		]);
+		expect(join.receipt).toEqual({ received: ['securityKey'], securityKeyKept: false });
+		expect(join.inviterId).toBe(a.myId);
+	});
+
+	it('sends nothing to a device that is turned away', async () => {
+		const { net, a, invite, join } = await setup();
+		await until(() => invite.candidates.length === 1, 'the joiner to show up');
+		await until(() => join.status === 'waiting', 'the joiner to see the inviter');
+
+		await invite.reject(invite.candidates[0].trysteroId);
+		await until(() => join.status === 'rejected', 'the joiner to be rejected');
+
+		expect(a.collections).toHaveLength(0);
+		expect(net.sent.some((m) => m.name === 'pair-approve')).toBe(false);
+	});
+
+	it('sends nothing when what to send cannot be collected, such as with a wrong key', async () => {
+		const { net, a, invite, join } = await setup();
+		a.collectJoinData = async () => {
+			throw new Error('Wrong security key.');
+		};
+		await until(() => invite.candidates.length === 1, 'the joiner to show up');
+
+		await invite.approve(invite.candidates[0].trysteroId, CHOICE);
+
+		expect(invite.status).toBe('error');
+		expect(net.sent.some((m) => m.name === 'pair-approve')).toBe(false);
+		await join.close();
 	});
 });
 

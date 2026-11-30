@@ -55,6 +55,8 @@ import { OpfsSource } from '#lib/sync/OpfsSource';
 import type { FileFingerprint } from '#lib/sync/SyncSource';
 import { initializePeerBaseline } from '#lib/sync/syncBaseline';
 import { getDeviceId } from '#lib/sync/ydocDevices';
+import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
+import type { JoinChoice, JoinData, JoinReceipt } from '#lib/services/joinData';
 import {
 	deriveGroupId,
 	deriveSyncPassword,
@@ -418,6 +420,16 @@ export class PeerPresence {
 	async setStrategy(strategy: RelayStrategy): Promise<void> {
 		this.strategy = strategy;
 		await settings.set(SettingKeys.peerRelayStrategy, strategy);
+	}
+
+	/**
+	 * The network an invite names. It is saved only where this device has shared settings: the app
+	 * writes none by itself, or a new device would count as having data, and have values of its own
+	 * to be asked about. The settings it then loads name the network.
+	 */
+	async useStrategy(strategy: RelayStrategy): Promise<void> {
+		if (await (await getSettingsStore()).hasHistory()) await this.setStrategy(strategy);
+		else this.strategy = strategy;
 	}
 
 	/** Registers an additional trystero action on the shared room (e.g. a sync protocol). Room must already be joined. */
@@ -854,6 +866,24 @@ export class PeerPresence {
 
 	getKey(): Promise<DeviceKey> {
 		return getDeviceKey();
+	}
+
+	// Imported on demand: the restore logic reaches the stores, which pairing alone does not need.
+	async collectJoinData(joinerId: string, choice: JoinChoice): Promise<JoinData> {
+		const { collectJoinData } = await import('#lib/services/joinData');
+		return collectJoinData(joinerId, choice);
+	}
+
+	async applyJoinData(data: unknown, inviterId: string): Promise<JoinReceipt> {
+		const { applyJoinData } = await import('#lib/services/joinData');
+		const previous = await deviceSettings.get<string>(DeviceSettingKeys.previousDeviceId);
+		const receipt = await applyJoinData(data, [this.myId, inviterId, previous ?? '']);
+		// Written behind this class's back.
+		await this.reloadTrustedPeers();
+		await this.reloadRevocations();
+		this.iceServers =
+			(await deviceSettings.get<RTCIceServer[]>(DeviceSettingKeys.peerIceServers)) ?? [];
+		return receipt;
 	}
 
 	/** Beancount files this device holds, exchanged during pairing to seed both sync baselines. */

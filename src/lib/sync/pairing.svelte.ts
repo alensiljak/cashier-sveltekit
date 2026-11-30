@@ -7,8 +7,10 @@
  * - The **joiner** accepts only the hello whose key hashes to the `fingerprint` in the link. Opening
  *   the link is its consent, so it trusts that device once it approves.
  * - The **inviter** lists every verified device that arrives ("Anna's phone · 7KQ2-M9XA wants to
- *   join"). Tapping Approve is what authenticates the joiner, who is otherwise unknown to it. Then
- *   it trusts the joiner, sends the sync group secret and leaves the room, so a link works once.
+ *   join"). Approving is what authenticates the joiner, who is otherwise unknown to it. Then it
+ *   trusts the joiner, sends the sync group secret with what the user chose, the security key and
+ *   the trusted devices (services/joinData.ts), and leaves the room, so a link works once. Before
+ *   that, only the signed hellos are sent.
  *
  * Nobody is trusted without a verified signature, and a leaked link only lets a stranger ask.
  */
@@ -32,6 +34,7 @@ import {
 } from '#lib/sync/peerPresence.svelte';
 import { isValidGroupSecret } from '#lib/sync/syncGroup';
 import { noteSecretsEntered } from '#lib/services/signOut';
+import type { JoinChoice, JoinData, JoinReceipt } from '#lib/services/joinData';
 
 /** How long the inviter waits for the joiner to confirm it has the secret and send its file hashes before it leaves. */
 const ACK_TIMEOUT_MS = 20_000;
@@ -47,8 +50,12 @@ export interface PairingHost {
 	adoptGroupSecret(secret: string): Promise<void>;
 	/** Records that the trusted device is in this device's group. */
 	markGroupMember(peerId: string): Promise<void>;
-	/** Saves the discovery network this device meets its group on. */
-	setStrategy(strategy: RelayStrategy): Promise<void>;
+	/** Meets the group on this discovery network from now on. */
+	useStrategy(strategy: RelayStrategy): Promise<void>;
+	/** What to send to the approved device. Throws when the security key is wrong. */
+	collectJoinData(joinerId: string, choice: JoinChoice): Promise<JoinData>;
+	/** Saves what the approving device sent. */
+	applyJoinData(data: unknown, inviterId: string): Promise<JoinReceipt>;
 	joinPairingRoom(opts: {
 		strategy: RelayStrategy;
 		roomId: string;
@@ -71,7 +78,8 @@ export interface PairingHost {
 	initializeFileSync?(peerId: string, remote: FileFingerprint[]): Promise<void>;
 }
 
-type ApproveMsg = { secret: string; files?: FileFingerprint[] };
+/** `data` is missing in the approval of versions before it was sent. */
+type ApproveMsg = { secret: string; files?: FileFingerprint[]; data?: JoinData };
 type AckMsg = { v: 1; files?: FileFingerprint[] };
 type NoticeMsg = { v: 1 };
 
@@ -256,8 +264,8 @@ export class InviteSession {
 		this.candidates = [...this.candidates.filter((c) => c.trysteroId !== peerId), candidate];
 	}
 
-	/** Trusts the device, hands it the group secret and closes the invite. */
-	async approve(trysteroId: string): Promise<void> {
+	/** Trusts the device, hands it the group secret and what was chosen, and closes the invite. */
+	async approve(trysteroId: string, choice: JoinChoice): Promise<void> {
 		const candidate = this.candidates.find((c) => c.trysteroId === trysteroId);
 		if (this.status !== 'waiting' || !candidate || !this.actions) {
 			throw new Error('This invite is no longer open');
@@ -281,9 +289,11 @@ export class InviteSession {
 			// Hashed only now: a candidate that is rejected or never approved costs nothing.
 			const files = await fileFingerprints(this.host);
 			const secret = await this.host.ensureGroupSecret();
+			// After the trust: that ends an earlier removal of this device, which is then not sent.
+			const data = await this.host.collectJoinData(candidate.id, choice);
 			const acked = Promise.withResolvers<FileFingerprint[] | undefined>();
 			this.ackWaiter = { peerId: trysteroId, resolve: acked.resolve };
-			await this.actions.approve.send({ secret, files }, { target: trysteroId });
+			await this.actions.approve.send({ secret, files, data }, { target: trysteroId });
 			await this.host.markGroupMember(candidate.id);
 			const timeout = Promise.withResolvers<undefined>();
 			const giveUp = setTimeout(() => timeout.resolve(undefined), this.ackTimeoutMs);
@@ -348,6 +358,10 @@ export class JoinSession {
 	error = $state('');
 	/** The inviter's name: as the link says until its hello is verified, then as it announces it. */
 	inviterName = $state('');
+	/** The inviter's device ID, once its hello is verified. */
+	inviterId = $state('');
+	/** What the inviter sent besides the sync group, once approved. */
+	receipt = $state.raw<JoinReceipt | null>(null);
 
 	private room: Room | null = null;
 	private actions: PairingActions | null = null;
@@ -355,11 +369,7 @@ export class JoinSession {
 	private inviter: { trysteroId: string; id: string; name: string; publicKey: string } | null =
 		null;
 	/** An approval can arrive before the inviter's hello has been checked. */
-	private earlyApproval: {
-		peerId: string;
-		secret: string;
-		files?: FileFingerprint[];
-	} | null = null;
+	private earlyApproval: { peerId: string; message: ApproveMsg } | null = null;
 	private finishing = false;
 
 	private now: () => number;
@@ -427,23 +437,25 @@ export class JoinSession {
 			publicKey: assessed.publicKey
 		};
 		this.inviterName = data.name;
+		this.inviterId = data.id;
 		this.status = 'waiting';
 		const early = this.earlyApproval;
-		if (early && early.peerId === peerId) await this.finish(early.secret, early.files);
+		if (early && early.peerId === peerId) await this.finish(early.message);
 	}
 
 	private async onApprove(data: ApproveMsg, peerId: string): Promise<void> {
 		if (this.status !== 'connecting' && this.status !== 'waiting') return;
 		if (!this.inviter) {
-			this.earlyApproval = { peerId, secret: data?.secret, files: data?.files };
+			this.earlyApproval = { peerId, message: data };
 			return;
 		}
 		if (peerId !== this.inviter.trysteroId) return;
-		await this.finish(data?.secret, data?.files);
+		await this.finish(data);
 	}
 
-	/** The inviter approved: trust it, take over the group secret and confirm. */
-	private async finish(secret: unknown, remoteFiles?: FileFingerprint[]): Promise<void> {
+	/** The inviter approved: trust it, take over what it sent and confirm. */
+	private async finish(message: ApproveMsg | undefined): Promise<void> {
+		const { secret, files: remoteFiles, data } = message ?? ({} as Partial<ApproveMsg>);
 		const inviter = this.inviter;
 		if (!inviter || this.finishing) return;
 		this.finishing = true;
@@ -459,8 +471,9 @@ export class JoinSession {
 			await this.host.adoptGroupSecret(secret);
 			await noteSecretsEntered();
 			// The group meets on the inviter's network: on any other, the two would never see each other.
-			await this.host.setStrategy(this.invite.strategy);
+			await this.host.useStrategy(this.invite.strategy);
 			await this.host.markGroupMember(inviter.id);
+			if (data) this.receipt = await this.host.applyJoinData(data, inviter.id);
 			const files = await fileFingerprints(this.host);
 			this.status = 'approved';
 			await this.actions?.ack.send({ v: 1, files }, { target: inviter.trysteroId });

@@ -20,6 +20,17 @@ If other devices have uploaded shared settings, trust at least one of them, or y
 
 You can **Rename** a trusted device. This changes its name on this device only; the name it announces is shown below yours. **Read-only** keeps a device on the list, but ignores its data.
 
+## Looking at a device
+
+Before you decide what to do with a device, you can look at what it has that may not be here. Looking changes nothing, neither here nor there. An entry offers what is possible:
+
+- **Open** shows the current data of a trusted device that is online through Peer Sync, as in [Restore](/help/backup). It shows **every difference** between the two devices. A record shown as changed or deleted may be newer **here**, so bringing it back can restore an old value.
+- **Check for unmerged records** counts the records the device changed that are not merged here, in its files in S3 and WebDAV. It also works for a device you don't trust. It offers no records to pick: to take them all, trust the device and sync.
+
+The check only counts changes that are still in the device's own files. Changes folded into the storage's common copy no longer say who made them, so **none does not mean that everything the device ever had is here**. If its files are missing or cannot be read, or the storage cannot be opened, the check says that it cannot tell.
+
+A device with neither offers nothing. Its snapshots are on the [History](/help/history) screen, if the storage has copies.
+
 ## Removing a device
 
 Use **Remove** for a device that is lost, stolen, replaced or no longer used. It works for any device on the list except this one, trusted or not, also for one that no longer syncs.

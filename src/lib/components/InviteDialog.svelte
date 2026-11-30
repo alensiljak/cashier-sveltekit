@@ -1,12 +1,16 @@
 <script lang="ts">
 	/**
 	 * "Add a device": shows the invite code and lists the devices that used it. Approving one
-	 * is what authenticates it, so the name and fingerprint it shows are what to check. A code works
-	 * once and expires after ten minutes (see sync/pairing.svelte.ts). The code is the token of the
-	 * invite link; the link is there for sharing.
+	 * is what authenticates it, so the name and fingerprint it shows are what to check. What to send
+	 * it is chosen here, and approving asks for the security key. A code works once and expires after
+	 * ten minutes (see sync/pairing.svelte.ts). The code is the token of the invite link; the link
+	 * is there for sharing.
 	 */
 	import { onDestroy, onMount } from 'svelte';
 	import DeviceLabel from '#lib/components/DeviceLabel.svelte';
+	import SecurityKeyDialog from '#lib/components/SecurityKeyDialog.svelte';
+	import { listSendable, SYNC_CONNECTIONS } from '#lib/services/joinData';
+	import { CREDENTIAL_NAMES } from '#lib/services/restoreReport';
 	import { InviteSession } from '#lib/sync/pairing.svelte';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
 	import type { PeerPresence } from '#lib/sync/peerPresence.svelte';
@@ -21,6 +25,13 @@
 	let busy = $state(false);
 	let timer: ReturnType<typeof setInterval> | undefined;
 
+	/** What there is to send besides the security key. */
+	let sendable = $state<string[]>([]);
+	/** The sync connections are chosen at first, other credentials are not. */
+	let chosen = $state<string[]>([]);
+	/** The device being approved, while the security key is asked for. */
+	let approving = $state<string | null>(null);
+
 	let secondsLeft = $derived(Math.max(0, Math.ceil((session.expiresAt - now) / 1000)));
 	let clock = $derived(
 		`${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`
@@ -30,6 +41,12 @@
 	onMount(() => {
 		timer = setInterval(() => (now = Date.now()), 1000);
 		void session.start(location.origin);
+		void listSendable()
+			.then((labels) => {
+				sendable = labels;
+				chosen = labels.filter((l) => SYNC_CONNECTIONS.includes(l));
+			})
+			.catch((e) => Notifier.error(`Could not read the connections: ${e}`));
 	});
 
 	onDestroy(() => {
@@ -57,10 +74,13 @@
 		}
 	}
 
-	async function approve(trysteroId: string) {
+	async function onKey(securityKey: string | undefined) {
+		const trysteroId = approving;
+		approving = null;
+		if (securityKey === undefined || !trysteroId) return;
 		busy = true;
 		try {
-			await session.approve(trysteroId);
+			await session.approve(trysteroId, { connections: [...chosen], securityKey });
 			// Meet the new device in the group's room right away.
 			if (session.status === 'approved') {
 				Notifier.success(`Paired with "${session.approvedName}"`);
@@ -84,8 +104,8 @@
 			</p>
 		{:else if session.status === 'waiting'}
 			<p class="py-2 text-sm opacity-70">
-				On the other device, open <strong>Peer Sync</strong>, choose
-				<strong>Join with invite code</strong> and paste this code. It works once and expires in
+				On the other device, choose <strong>Join with invite code</strong> (on the welcome screen,
+				or on <strong>Peer Sync</strong>) and paste this code. It works once and expires in
 				<strong class="font-mono">{clock}</strong>.
 			</p>
 			<input
@@ -137,7 +157,7 @@
 								<button
 									class="btn btn-success btn-sm"
 									disabled={busy || !!c.issue}
-									onclick={() => approve(c.trysteroId)}
+									onclick={() => (approving = c.trysteroId)}
 								>
 									Approve
 								</button>
@@ -145,10 +165,29 @@
 						</li>
 					{/each}
 				</ul>
+				<fieldset class="mt-3">
+					<legend class="text-sm font-semibold">Send to the approved device</legend>
+					<p class="text-xs opacity-60">
+						Your security key, the trusted devices and the sync group are always sent.
+					</p>
+					{#each sendable as label (label)}
+						<label class="mt-1 flex cursor-pointer items-center gap-2 text-sm">
+							<input
+								type="checkbox"
+								class="checkbox checkbox-sm"
+								value={label}
+								disabled={busy}
+								bind:group={chosen}
+							/>
+							{CREDENTIAL_NAMES[label] ?? label}
+						</label>
+					{/each}
+				</fieldset>
 			{/if}
 		{:else if session.status === 'approved'}
 			<p class="text-success py-4 text-sm">
-				"{session.approvedName}" is paired. It will find this device in the private room.
+				"{session.approvedName}" is paired. It will find this device in the private room. Keep this
+				app open if it loads its data from this device.
 			</p>
 		{:else if session.status === 'expired'}
 			<p class="py-4 text-sm">This invite has expired. Close this and start a new one.</p>
@@ -164,3 +203,7 @@
 	</div>
 	<button class="modal-backdrop" aria-label="Close" onclick={onclose}></button>
 </div>
+
+{#if approving}
+	<SecurityKeyDialog purpose="send it to the new device" onclose={onKey} />
+{/if}

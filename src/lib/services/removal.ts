@@ -17,7 +17,8 @@ import { peerOf } from '#lib/sync/identityMigration';
 import { revocationKey } from '#lib/sync/revocations';
 import { getScxStore } from '#lib/storage/scxStoreRegistry';
 import { getReadyScxStore } from './scxService';
-import { CRDT_ITEMS, crdtSession, deltaSyncFor, kindOf } from './folder/crdtSync';
+import type { RemoteStore } from '#lib/sync/remoteStore';
+import { CRDT_ITEMS, crdtSession, deltaSyncFor, kindOf, lookingDeltaSync } from './folder/crdtSync';
 import { errorText, manifestKey } from './folder/fileSession';
 import { configuredFolders, openSignedFolder } from './folder/folders';
 import { SNAPSHOT_PREFIX } from './folder/snapshotForm';
@@ -79,7 +80,10 @@ export interface RemovalCheck {
 	storage: boolean;
 }
 
-/** What removing a device would lose, as far as the folders can tell. Nothing is written. */
+/**
+ * What a device has in the folders that is not merged here: what removing it would lose, as far as
+ * they can tell, and what looking at it shows. Nothing is written, and no removal is applied.
+ */
 export async function checkRemoval(ids: string[]): Promise<RemovalCheck> {
 	const folders = await configuredFolders();
 	// A record or snapshot that several folders hold counts once.
@@ -103,6 +107,8 @@ export async function checkRemoval(ids: string[]): Promise<RemovalCheck> {
 				if (parsed && ids.includes(parsed.device)) snapshots.add(name);
 			}
 			const session = await crdtSession(folder);
+			// Passively: looking must not set the storage up or change it.
+			let opened: RemoteStore | undefined;
 			for (const item of CRDT_ITEMS) {
 				const kind = kindOf(item);
 				const hasChanges = (await folder.files.list(kindPrefix(kind))).some((o) => {
@@ -116,7 +122,8 @@ export async function checkRemoval(ids: string[]): Promise<RemovalCheck> {
 				if (kind === 'scx' && !(await (await getScxStore()).isInitialized())) {
 					throw new Error('Scheduled transactions are not set up on this device');
 				}
-				const sync = await deltaSyncFor(session, item);
+				opened ??= (await openSignedFolder(folder, { passive: true })).remote;
+				const sync = await lookingDeltaSync(session, item, opened);
 				for (const id of await sync.unmergedBy(ids)) records[kind].add(id);
 			}
 		} catch (e) {

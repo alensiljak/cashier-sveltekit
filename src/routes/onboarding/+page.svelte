@@ -6,6 +6,7 @@
 	import Notifier from '#lib/utils/notifier';
 
 	let busy = $state(false);
+	let showStorage = $state(false);
 
 	async function chooseDemo() {
 		busy = true;
@@ -55,6 +56,46 @@
 			Import my ledger
 		</button>
 		<p class="px-1 text-xs opacity-60">Bring in your own Beancount files.</p>
+
+		<!-- Not set up first: that happens once the other device approves. -->
+		<button class="btn btn-outline mt-2" onclick={() => goto('/pair')} disabled={busy}>
+			Join with invite code
+		</button>
+		<p class="px-1 text-xs opacity-60">
+			Another of your devices has your data. It sends what this one needs.
+		</p>
+
+		<button
+			class="btn btn-outline mt-2"
+			aria-expanded={showStorage}
+			onclick={() => (showStorage = !showStorage)}
+			disabled={busy}
+		>
+			Connect to my storage
+		</button>
+		<p class="px-1 text-xs opacity-60">
+			Without another device at hand: your data is in S3 or WebDAV. Have the connection details and
+			your security key ready.
+		</p>
+		{#if showStorage}
+			<div class="flex gap-2">
+				<button class="btn btn-sm flex-1" onclick={() => startEmpty('/sync/s3')} disabled={busy}>
+					S3
+				</button>
+				<button
+					class="btn btn-sm flex-1"
+					onclick={() => startEmpty('/sync/webdav')}
+					disabled={busy}
+				>
+					WebDAV
+				</button>
+			</div>
+			<p class="px-1 text-xs opacity-60">
+				After connecting, trust your devices on the Devices page, then open the storage with
+				<strong>Browse</strong> and choose <strong>Initialize all</strong>.
+				<a class="link" href="/help/devices">More</a>
+			</p>
+		{/if}
 
 		<button
 			class="btn btn-outline mt-2"

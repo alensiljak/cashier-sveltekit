@@ -8,6 +8,8 @@ When Cashier has no data yet, it asks how you want to start:
 
 - **Try demo data** — explore the app with a sample book.
 - **Import my ledger** — bring in your own Beancount files.
+- **Join with invite code** — set up a device with the help of one that has your data, which sends it what it needs. See [Peer Sync](/help/peer-sync). An invite link opens this by itself.
+- **Connect to my storage** — enter your S3 or WebDAV connection and security key, when you have no other device at hand. See [Peer Sync](/help/peer-sync).
 - **Restore from backup** — bring back data and settings from a [Backup](/help/backup) file, for example on a new or cleaned phone. A backup does not hold your Beancount files, so import them as well.
 - **Start empty** — begin with a blank book.
 

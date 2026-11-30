@@ -10,6 +10,11 @@
 	import { trustDevice } from '#lib/sync/ydocDevices';
 	import RemoveDeviceDialog from '#lib/components/RemoveDeviceDialog.svelte';
 	import PendingRemovals from '#lib/components/PendingRemovals.svelte';
+	import CheckDeviceDialog from '#lib/components/CheckDeviceDialog.svelte';
+	import { goto } from '$app/navigation';
+	import { openPeerSource } from '#lib/services/source';
+	import { pendingSource } from '#lib/services/pendingSource';
+	import { heldSections } from '#lib/services/sourceInfo';
 	import { listPendingCleanUps, type PendingCleanUp } from '#lib/services/removal';
 	import { configuredFolders } from '#lib/services/folder/folders';
 	import type { Folder } from '#lib/services/folder/storage';
@@ -130,6 +135,38 @@
 		renaming = null;
 	}
 
+	/** Every ID it has data under. */
+	const idsOf = (d: ListedDevice) => [...new Set([d.id, ...d.places.flatMap((p) => p.ids)])];
+
+	// Looking at a listed device (doc/backup.md#looking-at-a-listed-device).
+	let checking = $state.raw<ListedDevice | null>(null);
+	/** The ID of the device being opened. */
+	let opening = $state('');
+
+	/** Set while a trusted device is in the Peer Sync room. */
+	const onlineId = (d: ListedDevice) =>
+		!d.self && d.peer ? presence.onlineTrysteroId(d.id) : null;
+
+	/** Whether it has changes in files of its own, which the check can count. */
+	const hasChanges = (d: ListedDevice) => !d.self && d.places.some((p) => p.use.stores.length > 0);
+
+	async function openDevice(d: ListedDevice, trysteroId: string) {
+		opening = d.id;
+		try {
+			const source = await openPeerSource(trysteroId, nameOf(d));
+			if (heldSections(source).length === 0) {
+				Notifier.error(`${nameOf(d)} gave no data.`);
+				return;
+			}
+			pendingSource.set(source);
+			await goto('/sync/restore');
+		} catch (e) {
+			Notifier.error(`Could not open ${nameOf(d)}: ${message(e)}`);
+		} finally {
+			opening = '';
+		}
+	}
+
 	let removing = $state.raw<ListedDevice | null>(null);
 
 	function onRemoveClosed(removed: boolean) {
@@ -248,6 +285,29 @@
 									<li>Peer Sync: {peerText}</li>
 								{/if}
 							</ul>
+							{#if onlineId(d) || hasChanges(d)}
+								{@const online = onlineId(d)}
+								<div class="flex flex-wrap gap-2 py-1">
+									{#if online}
+										<button
+											class="btn btn-outline btn-xs"
+											title="Browse its current data, without merging it"
+											disabled={!!opening}
+											onclick={() => openDevice(d, online)}
+										>
+											{#if opening === d.id}
+												<span class="loading loading-spinner loading-xs"></span>
+											{/if}
+											Open
+										</button>
+									{/if}
+									{#if hasChanges(d)}
+										<button class="btn btn-outline btn-xs" onclick={() => (checking = d)}>
+											Check for unmerged records
+										</button>
+									{/if}
+								</div>
+							{/if}
 							{#if tp}
 								<label class="mt-1 flex cursor-pointer items-center gap-2">
 									<input
@@ -325,10 +385,20 @@
 		</div>
 	{/if}
 
+	{#if checking}
+		<CheckDeviceDialog
+			ids={idsOf(checking)}
+			name={nameOf(checking)}
+			fingerprint={checking.fingerprint}
+			trusted={!!checking.peer}
+			onclose={() => (checking = null)}
+		/>
+	{/if}
+
 	{#if removing}
 		<RemoveDeviceDialog
 			deviceId={removing.id}
-			ids={[...new Set([removing.id, ...removing.places.flatMap((p) => p.ids)])]}
+			ids={idsOf(removing)}
 			name={nameOf(removing)}
 			fingerprint={removing.fingerprint}
 			onclose={onRemoveClosed}
