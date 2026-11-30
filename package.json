@@ -96,7 +96,7 @@
 		"unix-dgram@2.0.7": true,
 		"core-js@3.50.0": true,
 		"esbuild@0.28.2": true,
-		"agent-browser@0.44.0": true,
-		"workerd@1.20261127.1": true
+		"workerd@1.20261127.1": true,
+		"agent-browser@0.45.0": true
 	}
 }
