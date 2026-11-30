@@ -1,6 +1,7 @@
 /**
  * Single point of service worker registration and update handling.
- * The layout initializes it; ReloadPrompt (toast) and the About page share its state.
+ * The layout initializes it; the notifications, the offline-ready toast and the About page share
+ * its state.
  */
 import { get, writable } from 'svelte/store';
 import { dev } from '$app/env';
@@ -76,7 +77,7 @@ export async function updateApp(): Promise<void> {
 
 /**
  * Manually checks for a new version. If one is found, `needRefresh` is set,
- * which makes the reload prompt appear, the same as with the automatic check.
+ * which puts it in the notifications, the same as with the automatic check.
  */
 export async function checkForUpdate(): Promise<UpdateCheckResult> {
 	await initPwa();

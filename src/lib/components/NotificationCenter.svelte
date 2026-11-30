@@ -16,6 +16,7 @@
 	import { ledgerStale, noticesOpen, noticeSummary } from '#lib/services/noticeStore';
 	import { loadSavedState } from '#lib/services/noticeSources';
 	import { buildNotices, emptySavedState, summarize, type NoticeAct } from '#lib/services/notices';
+	import { needRefresh, updateApp } from '#lib/services/pwaUpdate';
 	import { markSignedOutSeen, onSignedOut } from '#lib/services/signOut';
 	import { syncOptions } from '#lib/services/syncOptions.svelte';
 	import { flush, refreshAllWaiting, uploadQueue } from '#lib/services/uploadQueue';
@@ -77,7 +78,8 @@
 						}
 					: null,
 			ledgerErrors,
-			ledgerStale: $ledgerStale
+			ledgerStale: $ledgerStale,
+			updateAvailable: $needRefresh
 		})
 	);
 
@@ -148,6 +150,9 @@
 				case 'reload-ledger':
 					reloading = true;
 					await reloadLedgerFromOpfs();
+					break;
+				case 'update-app':
+					await updateApp();
 					break;
 				case 'dismiss-signed-out':
 					await markSignedOutSeen();

@@ -23,6 +23,7 @@ const state = (over: Partial<NoticeState> = {}): NoticeState => ({
 	staleSync: null,
 	ledgerErrors: 0,
 	ledgerStale: false,
+	updateAvailable: false,
 	...over
 });
 
@@ -158,6 +159,13 @@ describe('buildNotices', () => {
 		expect(done.title).toBe('Changes of device abcdef are missing');
 		expect(done.action?.act).toEqual({ type: 'dismiss-missing', entry });
 		expect(waiting.action).toBeUndefined();
+	});
+
+	it('offers an app update without counting it', () => {
+		const notices = buildNotices(state({ updateAvailable: true }));
+
+		expect(notices).toMatchObject([{ id: 'app-update', action: { act: { type: 'update-app' } } }]);
+		expect(summarize(notices)).toEqual({ total: 1, attention: 0, waiting: false });
 	});
 
 	it('shows the ledger, due transactions and an old sync, errors first', () => {

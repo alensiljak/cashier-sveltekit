@@ -3,6 +3,7 @@
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import rustledger from '#lib/services/rustledger';
 	import { checkForUpdate, getInstalledBuildTimestamp } from '#lib/services/pwaUpdate';
+	import { noticesOpen } from '#lib/services/noticeStore';
 	import Notifier from '#lib/utils/notifier';
 	import MicIcon from '@lucide/svelte/icons/mic';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -56,7 +57,8 @@
 					Notifier.success('You are on the latest version.');
 					break;
 				case 'available':
-					// The update prompt panel is shown separately; no toast needed.
+					// It was asked for, so the list with its Reload opens.
+					noticesOpen.set(true);
 					break;
 				case 'unavailable':
 					Notifier.warning('Updates are not available (no service worker registered).');
@@ -85,8 +87,9 @@
 		<p>
 			Cashier is a pocket helper for Plain-Text Accounting (PTA) systems, like Ledger CLI, Hledger,
 			or Beancount. More on PTA at
-			<a class="link link-primary" href="https://plaintextaccounting.org/">Plain Text Accounting</a
-			>.
+			<a class="link link-primary" href="https://plaintextaccounting.org/">
+				Plain Text Accounting
+			</a>.
 		</p>
 
 		<p>
@@ -116,11 +119,10 @@
 			</button>
 		</div>
 
-				<h3 class="text-3xl font-semibold">Links</h3>
+		<h3 class="text-3xl font-semibold">Links</h3>
 		<p>
 			Repository: at
 			<a class="link link-primary" href="https://github.com/alensiljak/cashier-svelte">GitHub</a>
 		</p>
-
 	</section>
 </main>

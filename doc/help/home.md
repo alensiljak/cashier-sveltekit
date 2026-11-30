@@ -49,6 +49,7 @@ A **bell** appears in the toolbar of every page when something is pending, and i
 - The **number** on it counts what needs you: failed uploads, checks and syncs; Beancount files to review; devices that wait for your approval; news that [this or another device was removed](/help/devices), and data still to delete; [missing changes](/help/sync); validation errors in your ledger; changed ledger files; scheduled transactions that are due today or overdue; and a long time without a sync.
 - A small **up arrow** shows that something waits to be uploaded. The list has **Preview** and **Upload now** for it.
 - Changes that wait to be downloaded are listed too, but not counted.
+- **A new version of Cashier** is listed with **Reload**, and not counted, so it does not interrupt you.
 
 An entry goes away once it is resolved. News, such as a removed device, stays until you tap **Dismiss**. The list contacts no channel: what a check or sync found is shown from the last one since the app was started.
 

@@ -268,6 +268,7 @@ One bell in the toolbar of every page opens one list of what is pending. It repl
 | scheduled transactions due or overdue; no sync for too long        | yes                  | resolved                       |
 | changes or history snapshots waiting to be uploaded (an up arrow)  | no                   | uploaded                       |
 | changes a check found waiting to be downloaded or exchanged        | no                   | synced                         |
+| a new version of the app, with Reload; there is no popup for it    | no                   | reloaded                       |
 
 - The entries are made from the current state; no list of notifications is saved.
 - The list contacts no channel. What a check or sync found is known for the running session only. Changed ledger files are looked for only on **Check files**.

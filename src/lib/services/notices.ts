@@ -23,6 +23,7 @@ export type NoticeLevel = 'error' | 'warning' | 'info' | 'upload';
 export type NoticeAct =
 	| { type: 'upload'; channel: UploadChannel }
 	| { type: 'reload-ledger' }
+	| { type: 'update-app' }
 	| { type: 'dismiss-signed-out' }
 	| { type: 'dismiss-evictions' }
 	| { type: 'dismiss-missing'; entry: MissingChanges };
@@ -65,6 +66,8 @@ export interface NoticeState extends SavedNoticeState {
 	/** Validation errors of the ledger. */
 	ledgerErrors: number;
 	ledgerStale: boolean;
+	/** A new version of the app is installed and waits for a reload. */
+	updateAvailable: boolean;
 }
 
 export const emptySavedState = (): SavedNoticeState => ({
@@ -282,6 +285,16 @@ export function buildNotices(state: NoticeState): Notice[] {
 			title: lastSync ? `Your data was last synced ${lastSync}` : 'No sync is recorded',
 			detail: 'Check a channel to see where you stand.',
 			link: { href: '/sync', label: 'Sync' }
+		});
+	}
+	if (state.updateAvailable) {
+		// Not counted: it can wait until the user is done with what they are doing.
+		out.push({
+			id: 'app-update',
+			level: 'info',
+			title: 'A new version of Cashier is ready',
+			detail: 'Reload to update, when it suits you.',
+			action: { label: 'Reload', act: { type: 'update-app' } }
 		});
 	}
 	return out.sort((a, b) => ORDER[a.level] - ORDER[b.level]);

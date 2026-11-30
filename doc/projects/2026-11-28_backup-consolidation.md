@@ -348,6 +348,7 @@ state of the upload queue (step 14). The e2e tests have not been run since the c
 - [x] A badge counts what needs attention. A small up arrow shows waiting uploads, which can be previewed and uploaded from the list
 - [x] The entries follow the current state and disappear once resolved (`services/notices.ts`, `services/noticeSources.ts`)
 - [x] What was shown separately is in the list: the Home icons for validation errors and changed files, and the notices about being signed out, removed devices and missing changes, which left the Sync, Devices and Peer Sync pages. Introduced devices and pending deletions are listed too, and keep their cards. Also: failed uploads, checks and syncs, files to review, incoming changes, an old sync and due transactions
+- [x] The app update moved from its popup to the list, as the popup got in the way of work. **Decided with the user.** The popup remains only for **App ready to work offline**. **Check for updates** on the About page opens the list
 - [x] Tests: the entries (`tests/unit/notices.test.ts`), the bell and the list (`tests/components/notifications.test.ts`)
 - [ ] By hand, also on a phone: the bell with a failed and a waiting upload; **Check files** after changing a ledger file; an introduced device; a due transaction, which goes away once entered; the notices after a removal, on both devices
 

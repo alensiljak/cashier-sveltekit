@@ -207,8 +207,8 @@
 	{/await}
 {/if}
 
-{#await import('#lib/components/ReloadPrompt.svelte') then { default: ReloadPrompt }}
-	<ReloadPrompt />
+{#await import('#lib/components/OfflineReadyToast.svelte') then { default: OfflineReadyToast }}
+	<OfflineReadyToast />
 {/await}
 
 <style>

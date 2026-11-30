@@ -19,6 +19,7 @@ vi.mock('#lib/services/ledgerWorkerClient', () => ({
 }));
 vi.mock('#lib/services/ledgerReload', () => ({ reloadLedgerFromOpfs: vi.fn() }));
 vi.mock('#lib/services/missingChanges', () => ({ dismissMissingChanges: vi.fn() }));
+vi.mock('#lib/services/pwaUpdate', () => ({ needRefresh: writable(false), updateApp: vi.fn() }));
 vi.mock('#lib/services/signOut', () => ({
 	markSignedOutSeen: mocks.markSignedOutSeen,
 	onSignedOut: () => () => {}
