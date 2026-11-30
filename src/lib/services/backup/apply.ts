@@ -7,7 +7,6 @@ import db from '#lib/data/db';
 import type { TrustedPeer } from '#lib/data/model';
 import { loadDisplaySettings } from '#lib/services/displaySettings';
 import { hashSecurityKey, matchesHash, type SecurityKeyHash } from '#lib/services/securityKey';
-import { hasEverSynced, recordRestoredDevice } from '#lib/services/restoredDevice';
 import { getRestoreMissing, setRestoreMissing } from '#lib/services/restoreMissing';
 import { WrongPassphraseError } from '#lib/services/s3Crypto';
 import { getReadyScxStore } from '#lib/services/scxService';
@@ -16,7 +15,6 @@ import { AdoptDeclinedError } from '#lib/storage/crdtDocStore';
 import { beforeRiskyOperation } from '#lib/storage/safetyHook';
 import { getSettingsStore } from '#lib/storage/settingsStoreRegistry';
 import { getXactStore } from '#lib/storage/xactStoreRegistry';
-import { getDeviceId } from '#lib/sync/ydocDevices';
 import { hasNotificationPermission } from '#lib/utils/webNotification';
 import {
 	ALL_SECTIONS,
@@ -71,11 +69,6 @@ export interface RestoreResult {
 	missing: string[];
 	/** What the merge did to each transaction store that was restored. */
 	stores: StoreOutcomes;
-	/**
-	 * The ID of the device the backup was made on, when it was recorded as the one this device
-	 * replaces: it is another device, and this one had never synced.
-	 */
-	predecessor?: string;
 }
 
 /** What merging the backup into a transaction store does, in records. */
@@ -136,8 +129,6 @@ export async function applyBackup(
 		);
 	}
 	const device = sections.includes('device') ? data.device : undefined;
-	// Looked at before this restore writes anything.
-	const synced = !!device && (await hasEverSynced());
 
 	// Decrypt before writing anything.
 	let credentials: Credential[] = [];
@@ -190,10 +181,6 @@ export async function applyBackup(
 	if (credentials.some((c) => SYNC_CREDENTIALS.includes(c.key))) {
 		const { noteSecretsEntered } = await import('#lib/services/signOut');
 		await noteSecretsEntered();
-	}
-	if (device) {
-		const predecessor = await recordPredecessor(device.id, !synced);
-		if (predecessor) result.predecessor = predecessor;
 	}
 	if (sections.includes('device') && data.peers) await restorePeers(data.peers);
 	if (unmatched.length > 0) result.unmatched = unmatched;
@@ -381,18 +368,6 @@ async function restoreSharedSettings({ settings, settingsState }: BackupData) {
 	await loadDisplaySettings();
 }
 
-/**
- * With `mayReplace`, a backup made on another device records that one as the device this one
- * replaces, and returns its ID.
- */
-async function recordPredecessor(id: string, mayReplace: boolean): Promise<string | undefined> {
-	const mine = await getDeviceId();
-	if (!mayReplace || !id || id === mine) return undefined;
-	await recordRestoredDevice(id);
-	const { resetDeltaSyncRegistry } = await import('#lib/sync/deltaSyncRegistry');
-	resetDeltaSyncRegistry();
-	return id;
-}
 /**
  * The trusted devices of the backup that a restore adds now: those this device does not have,
  * except any that was evicted (here or in the backup).

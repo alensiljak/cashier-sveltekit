@@ -172,8 +172,7 @@ describe('version 2 sample', () => {
 			stores: {
 				scx: { added: 2, changed: 0, deleted: 0 },
 				workingSet: { added: 1, changed: 0, deleted: 0 }
-			},
-			predecessor: 'sample-old-device'
+			}
 		});
 		expect(await storedShared()).toEqual(shared);
 		expect(await storedDevice()).toEqual(device((value) => value));

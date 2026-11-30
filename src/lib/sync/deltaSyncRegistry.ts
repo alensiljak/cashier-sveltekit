@@ -4,6 +4,7 @@
  * capture a store's changes as soon as the store opens.
  */
 import db from '#lib/data/db';
+import { releaseRestoredDevice } from '#lib/services/restoredDevice';
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import { BUCKET_ORIGIN, setAdoptConfirm } from '#lib/storage/crdtDocStore';
 import { beforeRiskyOperation } from '#lib/storage/safetyHook';
@@ -344,11 +345,11 @@ export async function afterSync(sync: DeltaSync, { compact }: { compact: boolean
 	try {
 		await sync.publishAck();
 		if (!compact) return;
-		// A device that switched to a key-derived ID removes what it left under the old one.
+		// A device that switched to a key-derived ID removes what it left under the old one. The
+		// device of a restored backup is not one, even where an earlier version recorded it so.
+		await releaseRestoredDevice();
 		const previous = await deviceSettings.get<string>(DeviceSettingKeys.previousDeviceId);
-		// A device this one was restored from is retired only once a person says it is lost.
-		const held = await deviceSettings.get<boolean>(DeviceSettingKeys.previousDeviceHeld);
-		if (previous && !held) await sync.retire(previous);
+		if (previous) await sync.retire(previous);
 		await sync.compactIfDue({ isActive: await loadTrusted() });
 		await sync.cleanLegacy();
 		await sync.resetIfDue({ trusted: await loadTrustedIds() });

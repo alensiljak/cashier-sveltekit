@@ -42,7 +42,6 @@ import { loadImporterConfig, resetImporterConfig, saveImporterConfig } from '#li
 import { getRestoreMissing } from '#lib/services/restoreMissing';
 import { previewRestoredPeers } from '#lib/services/restore';
 import { openFileSource } from '#lib/services/source';
-import { getRestoredDevice } from '#lib/services/restoredDevice';
 
 /** The part of a backup the tests below inspect in isolation: no working set, no device. */
 const basic = { sections: ['settings', 'scx'] } satisfies BackupOptions;
@@ -501,7 +500,6 @@ describe('settings of an older file that are device settings now', () => {
 
 		const result = await restoreBackup(text);
 
-		expect(result.predecessor).toBeUndefined();
 		expect(await settingKeys()).toEqual(['currency', 'theme']);
 		expect(await settingsStore.value('currency')).toBe('"USD"');
 		for (const { key, value } of moved) {
@@ -732,71 +730,20 @@ describe('device section', () => {
 		expect(JSON.stringify(backup)).not.toContain('group-secret');
 	});
 
-	it('keeps the device it was made on as the previous device, held until a person decides', async () => {
+	it('restored on another device, records nothing about the one it was made on', async () => {
 		const text = await createBackup({ sections: ['device'] });
 		await db.deviceSettings.clear();
+		await db.peers.clear();
 		const { getDeviceId } = await import('#lib/sync/ydocDevices');
 		vi.mocked(getDeviceId).mockResolvedValue('new-device');
 
-		const result = await restoreBackup(text);
+		await restoreBackup(text);
 
-		expect(result.predecessor).toBe('this-device');
-		expect(await deviceSettings.get(DeviceSettingKeys.previousDeviceId)).toBe('this-device');
-		expect(await getRestoredDevice()).toEqual({ id: 'this-device' });
+		expect(await deviceSettings.get(DeviceSettingKeys.previousDeviceId)).toBeFalsy();
+		// The restore does not trust the old device either: that is the user's choice.
+		expect(await db.peers.get('this-device')).toBeUndefined();
 		expect(await deviceSettings.get(DeviceSettingKeys.peerName)).toBe('Phone');
 		vi.mocked(getDeviceId).mockResolvedValue('this-device');
-	});
-
-	it.each([
-		['an S3 sync', () => deviceSettings.set(DeviceSettingKeys.s3LastSync, '2026-01-01')],
-		[
-			'a sync from the Sync page',
-			() => deviceSettings.set(DeviceSettingKeys.syncChannelLastSync, { peer: '2026-01-01' })
-		],
-		[
-			'uploaded changes',
-			() => deviceSettings.set(`${DeviceSettingKeys.deltaSyncState}:xacts:b`, { nextSeq: 2 })
-		],
-		['pairing', () => db.peers.add({ id: 'p', fileSyncInitializedAt: '2026-01-01' } as never)]
-	])('records no previous device after %s', async (_name, sync) => {
-		const text = await createBackup({ sections: ['device'] });
-		await db.deviceSettings.clear();
-		await db.peers.clear();
-		await sync();
-		const { getDeviceId } = await import('#lib/sync/ydocDevices');
-		vi.mocked(getDeviceId).mockResolvedValueOnce('new-device');
-
-		const result = await restoreBackup(text);
-
-		expect(result.predecessor).toBeUndefined();
-		expect(await getRestoredDevice()).toBeNull();
-		expect(await deviceSettings.get(DeviceSettingKeys.peerName)).toBe('Phone');
-		await db.peers.clear();
-	});
-
-	it('records the previous device when changes only wait for a first sync', async () => {
-		const text = await createBackup({ sections: ['device'] });
-		await db.deviceSettings.clear();
-		await db.peers.clear();
-		await deviceSettings.set(`${DeviceSettingKeys.deltaSyncState}:xacts:b`, {
-			nextSeq: 1,
-			snapId: null,
-			applied: {},
-			outbox: 'AAA='
-		});
-		const { getDeviceId } = await import('#lib/sync/ydocDevices');
-		vi.mocked(getDeviceId).mockResolvedValueOnce('new-device');
-
-		expect((await restoreBackup(text)).predecessor).toBe('this-device');
-	});
-
-	it('restoring on the same device sets no previous device', async () => {
-		const text = await createBackup({ sections: ['device'] });
-
-		const result = await restoreBackup(text);
-
-		expect(result.predecessor).toBeUndefined();
-		expect(await getRestoredDevice()).toBeNull();
 	});
 
 	it('does not touch the settings that stay with this device', async () => {

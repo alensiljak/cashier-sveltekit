@@ -8,7 +8,6 @@
 	import FileUpIcon from '@lucide/svelte/icons/file-up';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import SourceBrowser from '#lib/components/SourceBrowser.svelte';
-	import RestoredDeviceNotice from '#lib/components/RestoredDeviceNotice.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import * as BackupService from '#lib/services/backup';
 	import { openFileSource } from '#lib/services/source';
@@ -81,7 +80,6 @@
 			{/snippet}
 		</Toolbar>
 		<div class="mx-auto max-w-2xl p-4">
-			<RestoredDeviceNotice />
 			<p class="text-sm opacity-70">
 				Choose a backup file to see what it holds and restore from it. Opening it changes nothing.
 				To restore from a snapshot, your remote storage or another device, open it from History, S3,

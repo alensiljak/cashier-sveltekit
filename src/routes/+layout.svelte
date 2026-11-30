@@ -57,6 +57,11 @@
 			.then(({ initPwa }) => initPwa())
 			.catch((err) => console.error('PWA init failed:', err));
 
+		// Early, so that the Devices page does not take that device for this one.
+		void import('#lib/services/restoredDevice')
+			.then(({ releaseRestoredDevice }) => releaseRestoredDevice())
+			.catch((err) => console.error('Releasing the restored device failed:', err));
+
 		// Initialize the Ledger service.
 		let initialized = false;
 		try {

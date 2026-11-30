@@ -270,7 +270,7 @@ Done, except for the e2e tests, which have not been run since the change, and th
 
 ## Step 17: sources, the browser and restore
 
-[Design](../backup.md#the-operations). [Implementation plan](2026-11-29_step-17-plan.md). Done,
+[Design](../backup.md#the-operations). [Implementation plan](../completed-projects/2026-11-29_step-17-plan.md). Done,
 except for the test by hand and what is noted below. The e2e tests have not been run since the change.
 
 - [x] One way to open a source: snapshot, saved file, remote storage, peer (`services/source.ts`)
@@ -317,7 +317,7 @@ except for the test by hand and what is noted below. The e2e tests have not been
 - [x] The notice about missing changes on the Sync page, with **Dismiss** (`services/missingChanges.ts`). Step 21 moves it to the notifications
 - [ ] By hand, with S3 and WebDAV: remove a device, change something on it while it is away, approve it again and sync all; delete one delta file in the storage and check the notice, then **Sync now** on its device
 - [x] Removing when the newest snapshot is signed by the removed device and this device does not trust it. `removeDevice` refuses, which stays: such a case stops with an error
-- [ ] Review what becomes of the notice about the previous device after a restore
+- [x] Review what becomes of the notice about the previous device after a restore. **Decided with the user:** nothing is automated or destructive. The notice and the recording are removed; the user sorts the old device out with **Trust**, **Sync now** and **Remove**. A record still unanswered is dropped before it could be retired (`services/restoredDevice.ts`, `tests/unit/restoredDevice.test.ts`)
 - [x] Tests: joining again and missing files (`tests/unit/removeDevice.test.ts`, `tests/unit/missingChanges.test.ts`). In delta sync only, not through the pages
 
 ## Step 19: joining a device

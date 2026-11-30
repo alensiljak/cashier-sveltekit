@@ -127,12 +127,14 @@ A full restore (**Destroy and load this instead**) does not make old values curr
 
 ### The old device
 
-The backup remembers which device it was made on. After a restore on a different device that has never synced, this device reads what the old one uploaded to S3 or WebDAV as its own, so none of its changes are missed. A notice (on Restore and on Devices) asks what became of the old device:
+The device the backup was made on stays a device of its own. Restoring merges, deletes and trusts nothing of it, and your restored device does not take its place. What it uploaded to S3 or WebDAV after the backup is merged only once you trust it.
 
-- **It is lost** — at the next sync its files are merged here and removed from the bucket.
-- **It is still in use** — nothing is removed, and the old device is paired and trusted like any other.
+- **If it is still in use**, pair with it or trust it like any other device.
+- **If it is lost, or you have replaced it**, open [Devices](/help/devices) after connecting your storage:
+  1. To keep what it uploaded, check its fingerprint, tap **Trust**, and then [Sync now](/help/sync). Skip this if you do not trust what it may have uploaded since you lost it.
+  2. Tap **Remove**. This deletes its data in the storage, its [history](/help/history) snapshots included, and signs it out when it next goes to the storage. If you want something from its snapshots, get it first.
 
-On a device that has already synced, the backup's device is not taken over: it stays a device of its own.
+If it was lost or stolen, also see what signing out does not do on the [Devices](/help/devices) help page.
 
 ## Older backup files
 

@@ -150,7 +150,7 @@ async function collectCredentials() {
  * With `credentials`, the text holds them readable.
  *
  * The device's own signing key is never in the file: it is not extractable by design, so a
- * restored device is a new device (see restoredDevice.ts).
+ * restored device is a new device (see "The device a backup was made on" in doc/backup.md).
  * @returns Text containing the backup content.
  */
 export async function createBackup(options: BackupOptions = {}) {

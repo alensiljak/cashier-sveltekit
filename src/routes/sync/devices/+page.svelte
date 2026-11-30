@@ -4,7 +4,6 @@
 	import UserCheckIcon from '@lucide/svelte/icons/user-check';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
-	import RestoredDeviceNotice from '#lib/components/RestoredDeviceNotice.svelte';
 	import DeviceLabel from '#lib/components/DeviceLabel.svelte';
 	import EvictionNotices from '#lib/components/EvictionNotices.svelte';
 	import SignedOutNotice from '#lib/components/SignedOutNotice.svelte';
@@ -151,7 +150,6 @@
 	<section class="flex-1 overflow-y-auto touch-pan-y p-4">
 		<div class="mx-auto max-w-2xl space-y-3">
 			<SignedOutNotice />
-			<RestoredDeviceNotice />
 			<EvictionNotices {presence} />
 			<PendingRemovals {pending} onchange={load} />
 

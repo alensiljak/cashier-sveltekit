@@ -10,7 +10,6 @@
 	import RecordChangeRow from '#lib/components/RecordChangeRow.svelte';
 	import DestroyStoreDialog from '#lib/components/DestroyStoreDialog.svelte';
 	import FileOriginNotice from '#lib/components/FileOriginNotice.svelte';
-	import RestoredDeviceNotice from '#lib/components/RestoredDeviceNotice.svelte';
 	import RestoreSelection from '#lib/components/RestoreSelection.svelte';
 	import { ALL_SECTIONS, needsWarning, type BackupSection } from '#lib/services/backup';
 	import type { RestoreResult } from '#lib/services/backup';
@@ -53,7 +52,6 @@
 	let noData = $state(false);
 	/** What was said after loading several sections at once. */
 	let report = $state<string[]>([]);
-	let restoredDevice = $state<ReturnType<typeof RestoredDeviceNotice>>();
 	let changes = $state<RecordChange<unknown>[]>();
 	let selected = $state(new Set<string>());
 	let localEmpty = $state(false);
@@ -165,7 +163,6 @@
 			report = describeRestore(result, source.full?.peers?.peers.length);
 			if (result.restored.length === 0) Notifier.error('Nothing was restored');
 			else Notifier.success('Restored');
-			await restoredDevice?.refresh();
 		} catch (e) {
 			Notifier.error(`Could not restore: ${e instanceof Error ? e.message : e}`);
 		} finally {
@@ -207,8 +204,6 @@
 					bind:accepted={originAccepted}
 				/>
 			{/if}
-
-			<RestoredDeviceNotice bind:this={restoredDevice} />
 
 			{#if report.length > 0}
 				<div

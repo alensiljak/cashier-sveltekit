@@ -23,7 +23,6 @@ vi.mock('#lib/services/restore', () => ({
 	deviceHasNoData: mocks.deviceHasNoData,
 	previewRestoredPeers: async () => 0
 }));
-vi.mock('#lib/services/restoredDevice', () => ({ getRestoredDevice: async () => null }));
 vi.mock('#lib/services/scxService', () => ({ getReadyScxStore: async () => mocks }));
 vi.mock('#lib/storage/xactStoreRegistry', () => ({ getXactStore: async () => mocks }));
 vi.mock('#lib/storage/settingsStoreRegistry', () => ({ getSettingsStore: async () => mocks }));

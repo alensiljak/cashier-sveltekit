@@ -153,15 +153,15 @@ safely. Transaction origins keep updates from echoing: `remote` (from a peer,
   separately are not merged before the user has chosen between the values that
   differ (`sync/settingsQuestion.ts`). What a backup does with each setting is
   declared in `services/backup/rules.ts`.
-- **Backup file** (`services/backup/`,
-  `restoredDevice.ts`) is versioned, gzipped JSON in four groups: shared settings,
+- **Backup file** (`services/backup/`) is versioned, gzipped JSON in four groups: shared settings,
   transactions (working set and scheduled transactions), this device (portable
   device settings and trusted devices) and credentials. The shared settings and
   the transaction stores are Yjs state. Secrets are blanked in the plain groups;
   the credentials group holds each connection whole. The file may be encrypted as
   a whole (`backup/envelope.ts`), and must be to hold credentials. A restore
-  creates a new device identity; on a device that has never synced, the
-  backed-up device's ID becomes `previousDeviceId`. The transaction stores are
+  creates a new device identity, and the backed-up device stays a device of its
+  own (`restoredDevice.ts` releases what earlier versions recorded). The
+  transaction stores are
   only ever merged into; the shared settings load the saved state only when they
   hold nothing. A set security key is not replaced. Design: `doc/backup.md`; each
   format version has its own reader in `backup/readers/`, and

@@ -415,6 +415,12 @@ One page lists the devices, their trust, their last activity and where each has 
 
 A device can be marked read-only: its data is ignored.
 
+### The device a backup was made on
+
+A restore records nothing about it and does nothing to it. It is a device like any other: its data is merged only once trusted, and only **Remove** deletes it. Whether it is lost, replaced or still in use is for the user to act on, with **Trust**, **Sync now** and **Remove**. Nothing asks, and nothing is merged or deleted automatically. A backup can be restored onto a second device while the first is in use, and a guess that is wrong must not cost data.
+
+Earlier versions recorded it as this device's previous ID and asked whether it was lost. A record still waiting for the answer is dropped. The previous ID now means only the one a device had before its ID was derived from its key.
+
 ### Removing a device
 
 One action, for a lost, stolen, replaced or abandoned device, separate from merging. Any listed device can be removed, also one that no longer syncs. This replaces removing unseen devices in bulk, and the separate remove and evict.
