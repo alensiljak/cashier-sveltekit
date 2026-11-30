@@ -295,8 +295,8 @@ except for the test by hand and what is noted below. The e2e tests have not been
       deleted; lists without IDs could restore another entry than the chosen one; **Destroy and load**
       destroyed twice and reloaded the ledger while loading; the shared settings of formats 1 and 2
       were not offered
-- [ ] A partial restore from a scheduled-transaction list offers only the missing entries. By the
-      design, an entry that differs here should be offered too
+- [x] A partial restore from a scheduled-transaction list offers the entries that differ here too,
+      matched by ID (`CrdtScxStore.changedBy`)
 - [ ] By hand: open a snapshot, remote storage and a peer from History, S3/WebDAV and Peer Sync;
       bring back a deleted record; a full restore; Initialize on a device with no data; **Initialize
       all** from onboarding, also on a phone; This device and credentials from a file

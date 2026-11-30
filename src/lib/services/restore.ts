@@ -154,9 +154,19 @@ export async function sourceChanges(
 	}
 	const list = source.scxList;
 	if (section === 'scx' && list) {
-		const missing = await (await getReadyScxStore()).missingFrom(list);
-		// A legacy list has no history: each entry only ever shows as something to add.
-		return missing.map((scx) => ({ id: listKey(scx, list), action: 'add', after: scx }));
+		const store = await getReadyScxStore();
+		// A list says nothing about the records it does not have, so none shows as deleted.
+		return [
+			...(await store.missingFrom(list)).map((scx): RecordChange<unknown> => ({
+				id: listKey(scx, list),
+				action: 'add',
+				after: scx
+			})),
+			...(await store.changedBy(list)).map((change): RecordChange<unknown> => ({
+				...change,
+				action: 'update'
+			}))
+		];
 	}
 	return [];
 }
@@ -179,6 +189,7 @@ export async function applyPartialRestore(
 		for (const id of deletes) await settings.remove(id);
 		await loadDisplaySettings();
 	} else if (section === 'scx' && !source.states.scx) {
+		// An entry of a list is added, or overwrites the record with its ID.
 		await (await getReadyScxStore()).addMany([...upserts.values()] as ScheduledTransaction[]);
 	} else {
 		await writeInto(section, upserts, deletes);

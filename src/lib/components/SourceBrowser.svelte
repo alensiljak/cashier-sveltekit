@@ -282,9 +282,9 @@
 					<div class="alert alert-warning text-sm">
 						<TriangleAlert size={18} />
 						<span>
-							This is an older list, without history. Bringing back entries is safe. Destroying and
-							loading it is not reliable with sync: deleted entries can return and old versions can
-							replace newer edits, also on other devices.
+							This is an older list, without history. Entries you bring back count as new changes.
+							Destroying and loading it is not reliable with sync: deleted entries can return and
+							old versions can replace newer edits, also on other devices.
 						</span>
 					</div>
 				{/if}

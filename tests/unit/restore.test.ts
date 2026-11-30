@@ -244,6 +244,65 @@ describe('files of formats 1 and 2', () => {
 		expect(await payees()).toEqual(['Gym', 'Rent']);
 	});
 
+	it('offers an entry that differs here, and writes the version of the list', async () => {
+		await scxStore.addMany([
+			{ ...scx('Rent, edited'), id: 'a' },
+			{ ...scx('Gym'), id: 'b' },
+			{ ...scx('Only here'), id: 'c' }
+		]);
+		const list = [
+			{ ...scx('Rent'), id: 'a' },
+			{ ...scx('Gym'), id: 'b' }
+		] as unknown as SourceInfo['scxList'];
+		const source: SourceInfo = { kind: 'file', label: 'old', states: {}, scxList: list };
+
+		// Neither the equal entry nor what only this device has is offered.
+		const changes = await sourceChanges('scx', source);
+		expect(changes.map((c) => [c.id, c.action])).toEqual([['a', 'update']]);
+
+		const outcome = await applyPartialRestore('scx', source, new Set(['a']));
+
+		expect(outcome).toEqual({ added: 0, changed: 1, deleted: 0 });
+		expect(await payees()).toEqual(['Gym', 'Only here', 'Rent']);
+		expect(await sourceChanges('scx', source)).toEqual([]);
+	});
+
+	it('v2: after an edit, offers the entry of the file again', async () => {
+		const source = await open('v2');
+		await applyInitialize('scx', source);
+		expect(await sourceChanges('scx', source)).toEqual([]);
+		const rent = (await scxStore.list()).find((s) => s.transaction?.payee === 'Sample Rent')!;
+		await scxStore.save({ ...rent, nextDate: '2030-05-05' });
+
+		const changes = await sourceChanges('scx', source);
+		expect(changes.map((c) => [c.id, c.action])).toEqual([[rent.id, 'update']]);
+		await applyPartialRestore('scx', source, new Set([rent.id]));
+
+		expect((await scxStore.get(rent.id))?.nextDate).toBe('2026-01-01');
+	});
+
+	it('takes the first of two entries with the same ID', async () => {
+		await scxStore.addMany([{ ...scx('Here'), id: 'a' }]);
+		const list = [
+			{ ...scx('First'), id: 'a' },
+			{ ...scx('Second'), id: 'a' }
+		] as unknown as SourceInfo['scxList'];
+		const source: SourceInfo = { kind: 'file', label: 'old', states: {}, scxList: list };
+
+		await applyPartialRestore('scx', source, new Set(['a']));
+
+		expect(await payees()).toEqual(['First']);
+	});
+
+	it('Initialize and the restore of a whole file change no entry that is here', async () => {
+		await scxStore.addMany([{ ...scx('Here'), id: 'a' }]);
+		const list = [{ ...scx('From the list'), id: 'a' }] as unknown as SourceInfo['scxList'];
+
+		await applyInitialize('scx', { kind: 'file', label: 'old', states: {}, scxList: list });
+
+		expect(await payees()).toEqual(['Here']);
+	});
+
 	it.each(['v1', 'v2'])('%s: offers its shared settings, which delete nothing', async (name) => {
 		await settingsStore.put([new Setting('theme', '"dark"'), new Setting('currency', '"USD"')]);
 		const source = await open(name);

@@ -145,6 +145,27 @@ export class CrdtScxStore extends CrdtDocStore<ScxRecord> {
 		});
 	}
 
+	/**
+	 * The entries of a list without history that this store holds in another version: the record
+	 * here, and what writing the entry would make of it. Only a store ID tells which record an entry
+	 * is, so one without is never among these. Of entries that share an ID, the first counts, as for
+	 * `missingFrom`.
+	 */
+	async changedBy(
+		list: ScheduledTransaction[]
+	): Promise<{ id: CrdtScxId; before: ScxRecord; after: ScxRecord }[]> {
+		await this.ready();
+		const seen = new Set<CrdtScxId>();
+		return list.flatMap((scx: Omit<ScheduledTransaction, 'id'> & { id?: unknown }) => {
+			const { id } = scx;
+			if (typeof id !== 'string' || !id || seen.has(id)) return [];
+			seen.add(id);
+			const before = this.records.get(id);
+			if (!before || contentOf(before) === contentOf(scx)) return [];
+			return [{ id, before, after: toRecord(scx, id) }];
+		});
+	}
+
 	/** Adds what `missingFrom` finds; existing records stay as they are. Returns the new IDs. */
 	async addMissing(list: ScheduledTransaction[]): Promise<CrdtScxId[]> {
 		return this.addMany(await this.missingFrom(list));

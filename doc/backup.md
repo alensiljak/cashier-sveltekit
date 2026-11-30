@@ -465,7 +465,7 @@ Peer Sync compares the documents themselves, so it needs no special handling. A 
 
 ### Lists without history
 
-Files of formats 1 and 2 hold scheduled transactions as a list. A partial restore from such a list is like any other: the chosen records are written as new changes.
+Files of formats 1 and 2 hold scheduled transactions as a list. A partial restore from such a list is like any other: the chosen records are written as new changes. It offers the entries that are missing here and those that differ. A list says nothing about other records, so none is shown as deleted. An entry is matched by its ID. One without a store ID, as the oldest files have, matches only a record with the same content, and otherwise counts as new.
 
 A full restore from a list is **not reliable** with sync. Without history, sync cannot tell that the entries are older, so deleted entries can return and old versions can replace newer edits, also on other devices. The app warns about this. If current data is available through sync, the list is better left out.
 
