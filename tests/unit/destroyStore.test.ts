@@ -411,14 +411,13 @@ describe('an unfinished rebuild', () => {
 
 	it('stays open over a gap, and removes and publishes nothing meanwhile', async () => {
 		const { remote, id, a } = await dependentDeltas();
-		const own = deltaKey('xacts', 'A', 1);
-		const kept = (await remote.get(own))!;
-		remote.objects.delete(own);
-		await remote.put(deltaKey('xacts', 'A', 2), kept);
+		remote.objects.delete(deltaKey('xacts', 'A', 1));
 		const before = keys(remote);
 
 		const sync = await syncOf(a, remote, id);
-		expect((await sync.download()).gaps).toHaveLength(1);
+		// B's deletion waits for what it deletes.
+		await sync.download();
+		expect(await a.store.hasPending()).toBe(true);
 
 		expect(await sync.publishAck()).toBe(false);
 		expect(await sync.cleanLegacy()).toBe(0);

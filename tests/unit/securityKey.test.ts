@@ -84,14 +84,24 @@ describe('verifySecurityKey', () => {
 });
 
 describe('eraseDevice', () => {
-	it('deletes every device setting, the security key included', async () => {
+	it('removes the credentials and the security key, and keeps the rest', async () => {
 		await setSecurityKey('correct horse battery staple');
 		await deviceSettings.set(DeviceSettingKeys.proxy, { url: 'https://proxy.example', key: 'k' });
+		await deviceSettings.set(DeviceSettingKeys.syncGroupSecret, 'group');
 		await db.deviceSettings.put(new Setting('peerName', JSON.stringify('My phone')));
 
 		await eraseDevice();
 
-		expect(await db.deviceSettings.toArray()).toEqual([]);
+		expect(await deviceSettings.get(DeviceSettingKeys.proxy)).toEqual({
+			url: 'https://proxy.example',
+			key: ''
+		});
+		expect(await deviceSettings.get(DeviceSettingKeys.securityKey)).toBeNull();
+		expect(await deviceSettings.get(DeviceSettingKeys.syncGroupSecret)).toBeNull();
+		expect(await db.deviceSettings.get('peerName')).toBeDefined();
 		expect(await hasSecurityKey()).toBe(false);
+		// A new key can be set.
+		await setSecurityKey('another long security key');
+		expect(await verifySecurityKey('another long security key')).toBe(true);
 	});
 });

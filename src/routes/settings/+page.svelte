@@ -723,8 +723,8 @@
 	<!-- ── Security key ─────────────────────────────────────── -->
 	<CashierCardTemplate heading="Security Key" Icon={KeyRound} bodyClass="space-y-3 px-3">
 		{#snippet description()}
-			One key for sensitive operations and encrypted remote storage, later also for saved files. It belongs
-			in a password manager: a forgotten key cannot be recovered.
+			One key for sensitive operations and encrypted remote storage, later also for saved files. It
+			belongs in a password manager: a forgotten key cannot be recovered.
 		{/snippet}
 
 		<div class="flex items-center gap-3">
@@ -744,8 +744,7 @@
 
 		{#if keySet}
 			<p class="text-xs opacity-60">
-				Forgotten it? This device's connections and other device-only settings can be erased and
-				set up again.
+				Forgotten it? The key and this device's saved credentials can be erased and set up again.
 			</p>
 			<button
 				type="button"

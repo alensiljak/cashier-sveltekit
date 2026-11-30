@@ -78,7 +78,7 @@ export async function removalCounts(record: RevocationRecord): Promise<boolean> 
  * Removes every credential. A connection keeps its other fields, such as the address. Of what is
  * saved about a storage, the keys that open or convert it go too.
  */
-async function removeCredentials(): Promise<void> {
+export async function removeCredentials(): Promise<void> {
 	const table = db.deviceSettings;
 	await db.transaction('rw', table, async () => {
 		for (const { key } of CREDENTIAL_SETTINGS) {

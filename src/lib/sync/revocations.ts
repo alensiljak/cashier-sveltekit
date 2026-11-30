@@ -183,8 +183,8 @@ export async function applyRevocation(
 			}
 		}
 	);
-	// The removed device's data may leave the remote storage: each store is uploaded whole once
-	// (see `DeltaSyncOptions.removals`), automatically where that is on.
+	// The removed device's data may leave the remote storage: the next upload of each store checks
+	// what the storage lacks (see `DeltaSyncOptions.removals`), automatically where that is on.
 	scheduleUpload();
 	return rows;
 }
@@ -201,6 +201,9 @@ export async function clearTombstones(ids: string[], now: Date = new Date()): Pr
 			await db.revocations.put(row);
 		}
 	});
+	// The next sync takes the records out of the storage, without waiting out the interval.
+	lastRun.clear();
+	scheduleUpload();
 }
 
 // --- S3 / WebDAV ---
@@ -224,17 +227,18 @@ export async function readBucketRevocations(remote: RemoteStore): Promise<Revoca
 	return out;
 }
 
-/** Publishes the records the store does not hold yet. Returns how many were written. */
-export async function publishRevocations(
-	remote: RemoteStore,
-	records: RevocationRecord[]
-): Promise<number> {
-	let written = 0;
-	for (const record of records) {
-		const body = new TextEncoder().encode(JSON.stringify(record));
-		if (await remote.put(revocationKey(record.revoked), body, { onlyIfAbsent: true })) written++;
+/**
+ * Deletes the records of removals that a person has undone here by approving the device again.
+ * A removal made after that stays.
+ */
+async function deleteUndone(remote: RemoteStore, found: RevocationRecord[]): Promise<void> {
+	for (const record of found) {
+		const row: Revocation | undefined = await db.revocations.get(record.revoked);
+		if (row?.status !== 'readmitted' || !row.readmittedAt) continue;
+		if (record.at <= Date.parse(row.readmittedAt)) {
+			await remote.delete(revocationKey(record.revoked));
+		}
 	}
-	return written;
 }
 
 type Listener = () => void;
@@ -254,9 +258,9 @@ const MIN_INTERVAL_MS = 30_000;
 export const forgetRevocationRun = (storeId: string): void => void lastRun.delete(storeId);
 
 /**
- * Reads the evictions in the store and applies those that hold, then publishes the ones this
- * device knows that the store lacks. Failures are only logged: syncing does not depend on it.
- * Returns the evictions applied.
+ * Reads the evictions in the store and applies those that hold, and deletes the ones undone here.
+ * Only the device that removes writes a record (see services/removal.ts): none is put back.
+ * Failures are only logged: syncing does not depend on it. Returns the evictions applied.
  */
 export async function syncBucketRevocations(
 	storeId: string,
@@ -267,7 +271,8 @@ export async function syncBucketRevocations(
 	if (last && Date.now() - last < MIN_INTERVAL_MS) return [];
 	lastRun.set(storeId, Date.now());
 	try {
-		const found = await acceptRevocations(await readBucketRevocations(remote), {
+		const records = await readBucketRevocations(remote);
+		const found = await acceptRevocations(records, {
 			myId,
 			trusted: await db.peers.toArray(),
 			tombstones: await db.revocations.toArray()
@@ -276,7 +281,7 @@ export async function syncBucketRevocations(
 		const accepted = found.filter((a) => !a.self);
 		for (const a of accepted) await applyRevocation(a);
 		if (accepted.length) for (const l of listeners) l();
-		await publishRevocations(remote, recordsToShare(await db.revocations.toArray()));
+		await deleteUndone(remote, records);
 		return accepted;
 	} catch (e) {
 		lastRun.delete(storeId);

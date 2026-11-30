@@ -4,6 +4,57 @@ How Cashier keeps its data safe and the same across devices: what happens to whi
 
 This is the intended design. Most of what is new in it is **not built yet**: see [What is built](#what-is-built). The [project plan](projects/2026-11-28_backup-consolidation.md) has the tasks and the progress. The [help pages](help/backup.md) explain the app as it works now. The format that preceded this work is described in [Backup and Restore of a Whole Device](completed-projects/2026-11-12_backup-restore.md).
 
+- [Sync, History and Restore](#sync-history-and-restore)
+  - [Goals](#goals)
+  - [Concepts](#concepts)
+  - [Principles](#principles)
+  - [The operations](#the-operations)
+    - [Partial restore](#partial-restore)
+    - [Full restore](#full-restore)
+    - [Initialize](#initialize)
+    - [The browser](#the-browser)
+  - [Data](#data)
+    - [Shared settings](#shared-settings)
+    - [This device](#this-device)
+    - [Credentials](#credentials)
+    - [Not saved](#not-saved)
+  - [Channels](#channels)
+    - [Status and Sync now](#status-and-sync-now)
+    - [Upload queue](#upload-queue)
+    - [Encryption in remote storage](#encryption-in-remote-storage)
+  - [History](#history)
+    - [When one is made](#when-one-is-made)
+    - [Where they are](#where-they-are)
+    - [History screen](#history-screen)
+  - [Saved files](#saved-files)
+    - [Signed files](#signed-files)
+    - [Reading a file outside Cashier](#reading-a-file-outside-cashier)
+  - [Security key](#security-key)
+    - [Changing the key](#changing-the-key)
+  - [Joining a device](#joining-a-device)
+    - [By invitation](#by-invitation)
+    - [Without another device](#without-another-device)
+  - [Devices](#devices)
+    - [Removing a device](#removing-a-device)
+    - [Signing out](#signing-out)
+    - [Keeping sync complete](#keeping-sync-complete)
+    - [Missing files](#missing-files)
+  - [Destroy](#destroy)
+    - [The confirmation](#the-confirmation)
+    - [Safety](#safety)
+    - [Delta sync after destroy](#delta-sync-after-destroy)
+  - [Loading saved state](#loading-saved-state)
+    - [Lists without history](#lists-without-history)
+  - [File format](#file-format)
+    - [Encrypted form](#encrypted-form)
+    - [Version modules](#version-modules)
+    - [Restoring older files](#restoring-older-files)
+  - [Preventing omissions](#preventing-omissions)
+  - [Limits](#limits)
+  - [What is built](#what-is-built)
+    - [Built](#built)
+    - [Not built](#not-built)
+
 ## Goals
 
 - One solution covers setting up a new device, getting back a deleted record, and insurance against a lost, reset or broken device. It is simple to understand and to build.
@@ -332,7 +383,7 @@ It is asked **each time**, before:
 
 **On other devices.** A device that [joins](#joining-a-device) receives it, or the user enters it. It is changed on one device, which converts the storage. A device that finds its key no longer opens the storage asks for the new one. Replacing a saved key needs the current one too. Without encrypted storage, as with Peer Sync only, devices do not learn of a change, and each is changed by hand. A saved file with credentials can carry the key; restoring does not replace a key that is set without the current one. A restore does not ask for that one: it keeps the set key and its hash, and says so, and the key is changed in Settings. A file's key that matches the hash is restored, as when only the credential is missing. A device with no key gets the file's, with a hash of it, so that it counts as set.
 
-**A forgotten key** cannot be recovered. The device can be erased, **credentials included**, and set up again. The key is never just cleared.
+**A forgotten key** cannot be recovered. The device can be erased, **credentials included**, and set up again. The key is never just cleared. Erasing removes the [credentials](#credentials), the sync group secret among them, and the key with its hash, so that a new one can be set. Connection addresses, other device settings and all data stay. Among the settings is how far the device has numbered its uploads: starting again at 1 under the same device ID would make the others skip what it uploads.
 
 It protects against someone using the app on an unlocked device. It does not protect against someone who reads or changes the browser's storage: the data and credentials there are not encrypted. Whoever learns the key can decrypt everything it locked, if they get the files.
 
@@ -370,7 +421,7 @@ One action, for a lost, stolen, replaced or abandoned device, separate from merg
 
 - It asks for the security key.
 - If the device has records that are not merged, it says so and asks for confirmation. It does not block the removal, and does not merge them. It also reminds the user of the device's snapshots, which are deleted. If this cannot be checked, it says that.
-- It deletes the device's data in remote storage, its snapshots included, removes it from sync here, and tells the other devices with a signed record. Storage that cannot be reached is cleaned up later, and shown as pending. This needs no automatic upload, as the user asked for it. If the device is approved again first, its data there stays. The user can also give up on what is pending, as for storage the device no longer has a connection to: the device stays removed, and what is left stays there.
+- It deletes the device's data in remote storage, its snapshots included, removes it from sync here, and tells the other devices with a signed record. **Only the removing device writes the record** to storage, also when it tries again later; others do not put it back where it is missing. Storage that cannot be reached is cleaned up later, and shown as pending. This needs no automatic upload, as the user asked for it. If the device is approved again first, its data there stays. The user can also give up on what is pending, as for storage the device no longer has a connection to: the device stays removed, and what is left stays there.
 
 ### Signing out
 
@@ -385,7 +436,7 @@ A removed device removes its saved credentials, the security key and the sync gr
 
 An unfamiliar signer has to be enough for the device itself: a user whose only device is lost removes it from a new one, which the lost one has never trusted. So anyone who can write to the storage can sign a device out. The user can enter the secrets again, and such a person could already damage the stored data. Missing data never counts, as a wrong folder or a failure could cause it, and clean-up deletes deltas.
 
-**Joining again.** A removal older than the moment the user entered the secrets again does not sign the device out. The other devices accept it once it is approved again.
+**Joining again** is joining anew, under the same device ID. A removal older than the moment the user entered the secrets again does not sign the device out. The other devices accept it once they approve it again. A device that approves it deletes the removal record at its next sync, and keeps a later one. The returning device needs to know nothing about the removal: it numbers its uploads on, and [what the storage lacks](#keeping-sync-complete) of its data is uploaded like any device's.
 
 **What this is for.** It cuts off an ordinary thief. It does not erase data, and does not stop someone who keeps the device offline, copies its secrets or deletes the record. The reliable way is to change the storage access credentials at the provider; new data may then also need a new security key. That is for a suspected targeted attack. A device that can no longer reach the storage cannot read the record, so changing the credentials first prevents the sign-out. Cashier stores no administrator credentials, only access to the storage.
 
@@ -396,13 +447,28 @@ Removal does not merge, yet the storage must not lose what the remaining devices
 For each synced document:
 
 1. Before it deletes anything, the removing device publishes a compaction snapshot of what it holds. It first merges what the others have in the storage, but nothing more of the removed device. If the newest snapshot cannot be merged, nothing is removed, as the new one would take its place.
-2. Every remaining device that knows of the removal, **the removing one included**, uploads its **whole state** once to each channel, as an ordinary delta, with its next upload. A delta, not a snapshot: a new device reads only the newest snapshot, but applies every device's deltas. The removing device is no exception, as another device that compacts at the same moment can write a newer snapshot without what the removing one had merged.
+2. A device **compares the storage with what it holds**: it builds what the storage's newest snapshot and deltas make, and looks for anything it has beyond that, deletions included. Only if there is, it uploads **that difference**, as a delta. Nothing is uploaded otherwise. A delta, not a snapshot: a new device reads only the newest snapshot, but applies every device's deltas.
+3. It compares before an upload, also one with nothing else to send, in two cases:
+   - **it has learned of a removal**, also one that has been undone since. What the removed device wrote counts as gone. Afterwards it forgets what it had read of the removed device, which, if approved again, joins anew. A removal of the device itself does not count.
+   - **files are gone** that it wrote or read, and the newest snapshot does not include them. This needs no knowledge of the removal, and covers files lost for any reason. It is done once for the same files and snapshot.
 
-- A removal still counts if the device has been approved again since, as its objects may have been deleted before that. A removal of the device itself does not count.
-- A device that is [rebuilding after destroy](#delta-sync-after-destroy) uploads the state once it has finished.
+- A device that is [rebuilding after destroy](#delta-sync-after-destroy) compares once it has finished.
 - A new compaction snapshot is named to sort after those in the storage, even if one was named by a device whose clock is ahead. Only the newest is read, so it could otherwise stay unread.
 
 What a remaining device had merged is in the storage again once it has synced. Until then a new device can lack some of it, and gets it afterwards. Records that no remaining device had merged are gone. The confirmation says that records already merged elsewhere stay. Peer Sync keeps no files, so needs none of this.
+
+### Missing files
+
+A device **never waits for a missing number**: it takes every delta it has not read. This is safe, as Yjs updates can be applied in any order. It needs care, though:
+
+- **Missing numbers are remembered**, and read if they turn up. A missing delta that only deleted something holds nothing back, so the deleted record would otherwise stay for good.
+- **A change that needs a missing one** is held back by Yjs, in memory only. Deltas read while something is held are read again until nothing is.
+- **A snapshot says what it lacks**: besides the last number of each device, the numbers below it that it does not include. A device that takes it remembers them too, and compaction never deletes a delta that the snapshot lacks. So missing numbers do not stop compaction. While something is held back, there is none.
+- **A repair delta**, the upload that follows a comparison, is named `<device>.<seq>.repair.upd`. With the rest of the storage it holds all its device held, so its readers no longer miss that device's earlier numbers. A device whose own files are gone uploads one even if the storage has their content some other way, for this reason.
+
+**The user is told** about missing numbers on the Sync page, to run **Sync now** on the device that wrote them. The entry is gone once a sync finds the changes. It can be dismissed, unless later changes wait for the missing ones: no repair may come, for instance when another device has already restored the content. Numbers before the first one ever read of a device are not reported, as a device that joined again starts there.
+
+Cases that these rules do not cover stop with an error, for the user to decide.
 
 ## Destroy
 
@@ -447,12 +513,12 @@ The entry point is `destroyLocalStore(kind, store)` in `sync/deltaSyncRegistry.t
 1. **Syncs under way are finished and closed.** A closed sync takes no more work and cannot save its old progress. No new sync is set up while a destroy runs.
 2. **The destroy is marked before it happens**, with one value per store (`delta-sync-epoch:<kind>`). Saved progress from before the mark does not count. This covers every remote, including ones with no saved progress or not currently configured. If the app stops before the store is deleted, the next sync merely applies everything again.
    - Cleared: `snapId`, `applied`, `bucketSV`, `outbox`, `legacy`, `acked`, `pendingSnapshot`.
-   - Kept: `nextSeq`, `owner`, `retired`, `republished` (the removals the whole state was uploaded for).
+   - Kept: `nextSeq`, `owner`, `retired`, `checkedRemovals` (the removals the storage was [compared](#keeping-sync-complete) for).
 3. **The remote is then `rebuilding`.** This device's own deltas and legacy state files are applied like any other.
-4. **Each download starts from the beginning** until one succeeds. Yjs keeps an update that waits for another one in memory only. Progress from an unfinished download would count it as applied, and a restart would lose it. A remote with a permanent gap or rejected object is therefore downloaded in full every time.
+4. **Each download starts from the beginning** until one succeeds. Yjs keeps an update that waits for another one in memory only. Progress from an unfinished download would count it as applied, and a restart would lose it. A remote with a rejected object, or with a change that waits for a missing one, is therefore downloaded in full every time.
 5. **The numbering goes on.** It also follows this device's entry in the newest snapshot, in case there is no saved progress and the deltas are compacted.
 6. **Nothing is removed or acknowledged** while rebuilding: no acknowledgement, compaction, legacy clean-up, reset, publishing of a reset, retiring or forgetting. Uploading new changes still works.
-7. The rebuild ends after a download with no errors, no gaps and no postponement. It raises no warning about unsent changes.
+7. The rebuild ends after a download with no errors, nothing held back and no postponement. A [missing number](#missing-files) alone does not keep it open, as it may never come. It raises no warning about unsent changes.
 8. Destroy reports its own replace reason, `destroy`. With `reset`, delta sync would publish it and remove this device's remote deltas and older snapshots.
 
 Peer Sync compares the documents themselves, so it needs no special handling. A rebuild cannot recover data that no source holds any more.
@@ -539,30 +605,36 @@ These belong in the help pages too.
 
 ## What is built
 
-| Built                                                                                                                                        | Not built                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | sending connections and the security key at joining, and the QR code |
-| one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | joining again after a removal                                        |
-| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | a listed device as a source                                          |
-| one Devices page for all channels: trust, last activity and where each has data                                                              |                                                                      |
-| the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   |                                                                      |
-| destroy, and delta sync after it                                                                                                             |                                                                      |
-| backup file format 3 with groups, encryption of the whole file and all stores as saved state; formats 1 and 2 read                           |                                                                      |
-| restore of This device and the credentials; a set security key is kept                                                                       |                                                                      |
-| checks on incoming shared settings; the offer to trust, and the question when settings meet                                                  |                                                                      |
-| conflict detection for Beancount files                                                                                                       |                                                                      |
-| pairing by invitation with approval; introductions                                                                                           |                                                                      |
-| the script that reads files of the built formats                                                                                             |                                                                      |
-| the security key: set, enter, replace, forgotten (erase this device); asked before exporting credentials and changing a connection's address |                                                                      |
-| keeping sync complete after a removal, and **Remove** with the security key and its storage clean-up                                         |                                                                      |
-| signing out a removed device                                                                                                                 |                                                                      |
-| shared settings without secrets or the settings of one device                                                                                |                                                                      |
-| shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                      |
-| status and Sync now for all the data of a channel; the same page for S3 and WebDAV                                                           |                                                                      |
-| the upload queue: indicator, preview, delay, tries on leaving, reconnect and start, and retries                                              |                                                                      |
-| history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen                                         |                                                                      |
-| copies of the history in the channels, their conversion, and downloading one from the History screen                                         |                                                                      |
-| signed files and snapshots; the browser says who signed one, warns, and refuses a wrong signature                                            |                                                                      |
-| the browser for every source, with Initialize, partial restore and full restore of the three synced stores, and **Initialize all**           |                                                                      |
+### Built
+
+- delta sync for the two transaction stores and the shared settings, with S3 and WebDAV
+- one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it
+- the folder interface (list, get, put, delete) implemented for OPFS, for later use by history
+- one Devices page for all channels: trust, last activity and where each has data
+- the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage
+- destroy, and delta sync after it
+- backup file format 3 with groups, encryption of the whole file and all stores as saved state; formats 1 and 2 read
+- restore of This device and the credentials; a set security key is kept
+- checks on incoming shared settings; the offer to trust, and the question when settings meet
+- conflict detection for Beancount files
+- pairing by invitation with approval; introductions
+- the script that reads files of the built formats
+- the security key: set, enter, replace, forgotten (erase this device); asked before exporting credentials and changing a connection's address
+- keeping sync complete after a removal, and **Remove** with the security key and its storage clean-up
+- reading past missing files, the notice about them, and repairing the storage
+- signing out a removed device, and joining again after a removal
+- shared settings without secrets or the settings of one device
+- shared settings as a CRDT document on the device, and destroying it
+- status and Sync now for all the data of a channel; the same page for S3 and WebDAV
+- the upload queue: indicator, preview, delay, tries on leaving, reconnect and start, and retries
+- history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen
+- copies of the history in the channels, their conversion, and downloading one from the History screen
+- signed files and snapshots; the browser says who signed one, warns, and refuses a wrong signature
+- the browser for every source, with Initialize, partial restore and full restore of the three synced stores, and **Initialize all**
+
+### Not built
+
+- sending connections and the security key at joining, and the QR code
+- a listed device as a source
 
 Until the new parts are built, the app behaves as the help pages describe.

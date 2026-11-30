@@ -1,9 +1,7 @@
 <script lang="ts">
 	/**
 	 * "A forgotten key cannot be recovered. The device can be erased, credentials included, and
-	 * set up again." (doc/backup.md#security-key) Deletes every device setting: the security key
-	 * and its hash, the WebDAV/S3/proxy connections, and the other device-only settings. Does not
-	 * touch the shared settings or the transaction stores.
+	 * set up again." (doc/backup.md#security-key) See services/eraseDevice.ts for what goes.
 	 */
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { eraseDevice } from '#lib/services/eraseDevice';
@@ -40,19 +38,20 @@
 		</h3>
 
 		<p>
-			A forgotten security key cannot be recovered. Erasing this device deletes its security key,
-			its WebDAV, S3 and other connections, and every other setting specific to it. It can be set
-			up again from sync or a backup afterwards.
+			A forgotten security key cannot be recovered. Erasing this device removes its security key and
+			every saved credential, such as the passwords and access keys of WebDAV, S3 and the proxy. You
+			can then set a new key and enter them again.
 		</p>
 
 		<ul class="list-disc space-y-1 pl-5 text-sm">
-			<li>The shared settings and the transaction stores on this device are not affected.</li>
+			<li>Connection addresses and other settings of this device are kept.</li>
+			<li>Your data is not affected, the shared settings and transactions included.</li>
 			<li>This does not reach other devices: their own security key and connections are kept.</li>
 		</ul>
 
 		<label class="flex cursor-pointer items-start gap-2 text-sm">
 			<input type="checkbox" class="checkbox checkbox-error checkbox-sm" bind:checked={confirmed} />
-			<span>I understand this device's settings and connections cannot be recovered.</span>
+			<span>I understand the removed credentials cannot be recovered.</span>
 		</label>
 
 		<div class="modal-action">

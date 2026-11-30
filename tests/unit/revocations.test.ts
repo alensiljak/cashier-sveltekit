@@ -13,11 +13,12 @@ import {
 	clearTombstones,
 	evictedIds,
 	onRevocationsApplied,
-	publishRevocations,
 	readBucketRevocations,
 	recordsToShare,
+	revocationKey,
 	signRevocation,
-	syncBucketRevocations
+	syncBucketRevocations,
+	type RevocationRecord
 } from '#lib/sync/revocations';
 import { MemoryRemoteStore } from '#lib/sync/remoteStore';
 
@@ -326,22 +327,34 @@ describe('eviction records in a bucket or folder', () => {
 		await db.introductions.clear();
 	});
 
-	it('publishes active records once and reads them back', async () => {
-		const [anna, old] = [await device('Anna'), await device('Old')];
-		const remote = new MemoryRemoteStore();
-		const record = await signRevocation(anna.key, anna.id, old.id);
+	/** What the device that removes writes (services/removal.ts). */
+	const publish = (remote: MemoryRemoteStore, record: RevocationRecord) =>
+		remote.put(revocationKey(record.revoked), new TextEncoder().encode(JSON.stringify(record)));
 
-		expect(await publishRevocations(remote, [record])).toBe(1);
-		expect(await publishRevocations(remote, [record])).toBe(0);
-		expect([...remote.objects.keys()]).toEqual([`revocations/${old.id}.json`]);
-		expect(await readBucketRevocations(remote)).toEqual([record]);
+	it('deletes the record of a removal undone here, and keeps a later one', async () => {
+		const [anna, old] = [await device('Anna'), await device('Old')];
+		await db.peers.bulkPut([trusted(anna), trusted(old)]);
+		const remote = new MemoryRemoteStore();
+		await publish(remote, await signRevocation(anna.key, anna.id, old.id, 1000));
+		await syncBucketRevocations('undone-a', remote, ME);
+
+		await clearTombstones([old.id], new Date(2000));
+		await syncBucketRevocations('undone-a', remote, ME);
+		expect([...remote.objects.keys()]).toEqual([]);
+
+		await db.peers.put(trusted(old));
+		const later = await signRevocation(anna.key, anna.id, old.id, 3000);
+		await publish(remote, later);
+		await syncBucketRevocations('undone-b', remote, ME);
+		expect(await readBucketRevocations(remote)).toEqual([later]);
+		expect(await db.peers.get(old.id)).toBeUndefined();
 	});
 
-	it('evicts on a record found in the store, publishes what it knows, and tells listeners', async () => {
+	it('evicts on a record found in the store, puts it nowhere else, and tells listeners', async () => {
 		const [anna, bob, old] = [await device('Anna'), await device('Bob'), await device('Old')];
 		await db.peers.bulkPut([trusted(anna), trusted(bob), trusted(old)]);
 		const remote = new MemoryRemoteStore();
-		await publishRevocations(remote, [await signRevocation(anna.key, anna.id, old.id)]);
+		await publish(remote, await signRevocation(anna.key, anna.id, old.id));
 		let told = 0;
 		const stop = onRevocationsApplied(() => told++);
 
@@ -353,17 +366,17 @@ describe('eviction records in a bucket or folder', () => {
 		expect(await db.peers.get(bob.id)).toBeDefined();
 		expect(told).toBe(1);
 
-		// What this device learned elsewhere is written to a store that lacks it.
+		// What this device learned elsewhere is not written to a store that lacks it.
 		const other = new MemoryRemoteStore();
 		await syncBucketRevocations('store-b', other, ME);
-		expect([...other.objects.keys()]).toEqual([`revocations/${old.id}.json`]);
+		expect([...other.objects.keys()]).toEqual([]);
 	});
 
 	it('ignores a record in the store from a device that is not trusted', async () => {
 		const [anna, stranger, old] = [await device('Anna'), await device('X'), await device('Old')];
 		await db.peers.bulkPut([trusted(anna), trusted(old)]);
 		const remote = new MemoryRemoteStore();
-		await publishRevocations(remote, [await signRevocation(stranger.key, stranger.id, old.id)]);
+		await publish(remote, await signRevocation(stranger.key, stranger.id, old.id));
 
 		expect(await syncBucketRevocations('store-c', remote, ME)).toEqual([]);
 		expect(await db.peers.get(old.id)).toBeDefined();

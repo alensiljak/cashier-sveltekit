@@ -4,7 +4,8 @@
  *
  * Bucket layout, per store kind:
  * - `crdt/<kind>/snap-<ulid>.ydoc`        full state plus what it covers: the last delta of each device
- * - `crdt/<kind>/<deviceId>.<seq>.upd`    changes of one device, numbered without gaps
+ * - `crdt/<kind>/<deviceId>.<seq>.upd`    changes of one device, numbered in order
+ * - `crdt/<kind>/<deviceId>.<seq>.repair.upd`  a delta that makes good what the storage had lost
  *
  * The names are flat (no folder per device), so any store that lists a folder can hold them.
  *
@@ -24,6 +25,14 @@ import type { SettingsMeeting } from '#lib/storage/crdtSettingsStore';
 import type { DocKind } from '#lib/sync/ydocDevices';
 import { isDerivedId } from './deviceId';
 import { ObjectRejectedError, type RemoteStore } from './remoteStore';
+import {
+	hasNumber,
+	intersectRanges,
+	parseDeviceRanges,
+	setRanges,
+	withoutNumbers,
+	type DeviceRanges
+} from './numberRanges';
 
 /** Every document delta sync carries, in the order they are synced. */
 export const DOC_KINDS: readonly DocKind[] = ['settings', 'xacts', 'scx'];
@@ -56,8 +65,24 @@ export interface DeltaState {
 	nextSeq: number;
 	/** Newest snapshot applied here. */
 	snapId: string | null;
-	/** Last delta of each device that was applied here (or is covered by the applied snapshot). */
+	/** Highest delta of each device that was applied here (or is covered by an applied snapshot). */
 	applied: Record<string, number>;
+	/**
+	 * Numbers below `applied` that were not there when this device read past them. They are read if
+	 * they turn up. Those that are not `quiet` are shown to the user.
+	 */
+	missing?: DeviceRanges;
+	/**
+	 * Deltas read while the document waited for an earlier change. Yjs keeps what waits in memory
+	 * only, so they are read again until nothing waits.
+	 */
+	waiting?: Record<string, number[]>;
+	/** The same for a snapshot: its id. */
+	waitingSnapshot?: string;
+	/** What the newest snapshot this device applied or wrote includes. */
+	base?: SnapshotIndex;
+	/** The files gone from the storage that it was last compared for (see `compare`). */
+	compared?: string;
 	/** What the bucket is known to hold: its snapshot and every delta applied or uploaded here. */
 	bucketSV: StateVectorJson;
 	/** Changes not yet uploaded, as one Yjs update in base64. */
@@ -84,8 +109,8 @@ export interface DeltaState {
 	rebuilding?: boolean;
 	/** Which destroy of the local store this progress was started after. */
 	epoch?: string;
-	/** Removals of devices for which this device has uploaded its whole state (see `removals`). */
-	republished?: string[];
+	/** Removals of devices after which the storage was compared with this device (see `removals`). */
+	checkedRemovals?: string[];
 	/**
 	 * This device's document and what this remote holds have met (see `DeltaDoc.meeting`), so it
 	 * is not looked at again before syncing. Not kept when the document is destroyed.
@@ -120,6 +145,8 @@ export interface DeltaStateStorage {
 /** The part of a CRDT store that delta sync needs (see `CrdtDocStore`). */
 export interface DeltaDoc {
 	stateVector(): Promise<Uint8Array>;
+	/** Whether it holds changes that wait for earlier ones, which are not saved. */
+	hasPending(): Promise<boolean>;
 	exportState(): Promise<Uint8Array>;
 	exportDelta(since: Map<number, number>): Promise<Uint8Array>;
 	/** Called when the document is replaced by a new generation (reset, or adopting another's). */
@@ -163,8 +190,8 @@ export const snapshotKey = (kind: DocKind, id: string) => `${kindPrefix(kind)}sn
 /** Start of every object a device wrote: its deltas, and its legacy state file. */
 export const deviceDeltaPrefix = (kind: DocKind, deviceId: string) =>
 	`${kindPrefix(kind)}${deviceId}.`;
-export const deltaKey = (kind: DocKind, deviceId: string, seq: number) =>
-	`${deviceDeltaPrefix(kind, deviceId)}${pad(seq)}.upd`;
+export const deltaKey = (kind: DocKind, deviceId: string, seq: number, repair = false) =>
+	`${deviceDeltaPrefix(kind, deviceId)}${pad(seq)}${repair ? '.repair' : ''}.upd`;
 export const legacyKey = (kind: DocKind, deviceId: string) => `${kindPrefix(kind)}${deviceId}.ydoc`;
 
 /** What a device has applied, for the others to read before they compact. Rewritten when it changes. */
@@ -172,7 +199,11 @@ export const ackKey = (kind: DocKind, deviceId: string) => `${kindPrefix(kind)}$
 
 export type ParsedKey =
 	| { type: 'snapshot'; id: string }
-	| { type: 'delta'; deviceId: string; seq: number }
+	/**
+	 * `repair`: with the rest of the storage, it holds everything its device held, so nothing is
+	 * missing from that device's earlier numbers any more.
+	 */
+	| { type: 'delta'; deviceId: string; seq: number; repair?: true }
 	| { type: 'ack'; deviceId: string }
 	/** `crdt/<kind>/<deviceId>.ydoc`: the whole state of one device, as the app wrote it before delta sync. */
 	| { type: 'legacy'; deviceId: string };
@@ -183,8 +214,11 @@ export function parseKey(kind: DocKind, key: string): ParsedKey | null {
 	if (rest === null) return null;
 	const snap = /^snap-([0-9A-Za-z]+)\.ydoc$/.exec(rest);
 	if (snap) return { type: 'snapshot', id: snap[1] };
-	const delta = /^([^/.]+)\.(\d+)\.upd$/.exec(rest);
-	if (delta) return { type: 'delta', deviceId: delta[1], seq: Number(delta[2]) };
+	const delta = /^([^/.]+)\.(\d+)(\.repair)?\.upd$/.exec(rest);
+	if (delta) {
+		const parsed = { type: 'delta' as const, deviceId: delta[1], seq: Number(delta[2]) };
+		return delta[3] ? { ...parsed, repair: true } : parsed;
+	}
 	const ack = /^([^/.]+)\.ack$/.exec(rest);
 	if (ack) return { type: 'ack', deviceId: ack[1] };
 	const legacy = /^([^/.]+)\.ydoc$/.exec(rest);
@@ -198,15 +232,28 @@ export function deviceOfKey(kind: DocKind, key: string): string | null {
 	return parsed && parsed.type !== 'snapshot' ? parsed.deviceId : null;
 }
 
-export interface SnapshotContent {
-	/** Last delta of each device that the snapshot includes. */
+/** What a snapshot includes. */
+export interface SnapshotIndex {
+	id: string;
+	/** Highest delta of each device that it includes. */
 	coverage: Record<string, number>;
+	/** The numbers below that which it does not include. */
+	missing: DeviceRanges;
+}
+
+export interface SnapshotContent {
+	coverage: Record<string, number>;
+	missing?: DeviceRanges;
 	update: Uint8Array;
 }
 
-/** A snapshot object: 4-byte header length, the JSON header `{ coverage }`, then the Yjs update. */
-export function encodeSnapshot({ coverage, update }: SnapshotContent): Uint8Array {
-	const header = new TextEncoder().encode(JSON.stringify({ coverage }));
+/**
+ * A snapshot object: 4-byte header length, the JSON header `{ coverage, missing }`, then the Yjs
+ * update.
+ */
+export function encodeSnapshot({ coverage, missing, update }: SnapshotContent): Uint8Array {
+	const gaps = missing && Object.keys(missing).length ? missing : undefined;
+	const header = new TextEncoder().encode(JSON.stringify({ coverage, missing: gaps }));
 	const out = new Uint8Array(4 + header.length + update.length);
 	new DataView(out.buffer).setUint32(0, header.length);
 	out.set(header, 4);
@@ -214,7 +261,7 @@ export function encodeSnapshot({ coverage, update }: SnapshotContent): Uint8Arra
 	return out;
 }
 
-export function decodeSnapshot(bytes: Uint8Array): SnapshotContent {
+export function decodeSnapshot(bytes: Uint8Array): Required<SnapshotContent> {
 	if (bytes.length < 4) throw new Error('Snapshot is too short');
 	const headerLength = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
 	if (4 + headerLength > bytes.length) throw new Error('Snapshot header is truncated');
@@ -223,7 +270,8 @@ export function decodeSnapshot(bytes: Uint8Array): SnapshotContent {
 	for (const [device, seq] of Object.entries(header?.coverage ?? {})) {
 		if (typeof seq === 'number' && Number.isFinite(seq)) coverage[device] = seq;
 	}
-	return { coverage, update: bytes.subarray(4 + headerLength) };
+	const missing = parseDeviceRanges(header?.missing);
+	return { coverage, missing, update: bytes.subarray(4 + headerLength) };
 }
 
 // --- small helpers ---
@@ -295,7 +343,7 @@ export function stateAfterDestroy(previous: DeltaState | null, epoch: string): D
 		nextSeq: previous?.nextSeq ?? 1,
 		owner: previous?.owner,
 		retired: previous?.retired,
-		republished: previous?.republished,
+		checkedRemovals: previous?.checkedRemovals,
 		rebuilding: true,
 		epoch
 	};
@@ -334,8 +382,13 @@ export interface DownloadResult {
 	records: unknown[];
 	/** Devices whose deltas were not applied, with the reason (e.g. not trusted). */
 	skipped: { deviceId: string; reason: string }[];
-	/** Devices whose next delta is missing from the bucket; they are applied up to the gap only. */
+	/**
+	 * Numbers of trusted devices that are missing from the bucket, to tell the user about: from
+	 * `expected` up to, not including, `found`. What follows them is applied.
+	 */
 	gaps: { deviceId: string; expected: number; found: number }[];
+	/** Devices with changes that are not applied, as they wait for earlier ones. */
+	waiting: string[];
 	errors: { key: string; message: string }[];
 	/**
 	 * Another device reset the store, which would have dropped records here that have unsent
@@ -348,7 +401,7 @@ export interface DownloadResult {
 	held?: Hold;
 }
 
-/** A device whose next delta is missing from the bucket. */
+/** Numbers that are missing from the bucket. */
 export type DeltaGap = DownloadResult['gaps'][number];
 
 /** What `DeltaSync.review` found, by record changes rather than by file listing. */
@@ -370,8 +423,10 @@ export interface Waiting {
 	waiting: boolean;
 	/** The records it concerns. Can be empty although something waits. */
 	changes: UnsentChange<unknown>[];
-	/** Everything is sent, not just changes: after a removal of a device, or a reset. */
+	/** Everything is sent, not just changes: after a reset. */
 	wholeState: boolean;
+	/** After a removal: the storage is compared with this device, and what it lacks is uploaded. */
+	comparison: boolean;
 }
 
 export interface UploadResult {
@@ -412,6 +467,22 @@ export function needsCompaction(objects: BucketObject[], now = Date.now()): bool
 	return Number.isFinite(since) && now - since > COMPACT_MAX_AGE_MS;
 }
 
+export interface Removal {
+	/** Names this removal, so that removing a device again counts anew. */
+	name: string;
+	/** The IDs the removed device had. */
+	ids: string[];
+}
+
+/** What comparing the storage with this device found. */
+interface Comparison {
+	removals: Removal[];
+	/** What to upload as a repair delta; null when nothing is needed. */
+	send: Uint8Array | null;
+	/** The state vector of what the storage holds. */
+	stored: Map<number, number>;
+}
+
 export interface DeltaSyncOptions {
 	kind: DocKind;
 	deviceId: string;
@@ -421,12 +492,12 @@ export interface DeltaSyncOptions {
 	/** Why a device's data is not applied here (not trusted, read-only), or null to apply it. */
 	ignore?: (deviceId: string) => string | null;
 	/**
-	 * The removals of devices that this device knows of, each named by a value of its own, so that
-	 * removing a device again counts anew. For each, the next upload sends the whole state once: a
-	 * removal deletes the removed device's objects, and what others changed afterwards can build on
-	 * changes that were only in those.
+	 * The removals of other devices that this device knows of. A removal deletes the removed
+	 * device's objects, and what others changed afterwards can build on changes that were only in
+	 * those. So after each, the next upload compares the storage with this device (see `compare`),
+	 * and what is saved about the removed device is forgotten.
 	 */
-	removals?: () => Promise<string[]>;
+	removals?: () => Promise<Removal[]>;
 	/** Checks a record that came in from another device: a reason when it is not valid, else null. */
 	validate?: (record: unknown) => string | null;
 	/** Told what every listing of the bucket found, e.g. to note when each device was last seen. */
@@ -456,6 +527,8 @@ export class DeltaSync {
 	private closed = false;
 	/** The device that `removeDevice` is removing now: nothing more of it is merged. */
 	private removing: string | null = null;
+	/** The repair deltas seen in the last listing, as `<device>.<seq>`. */
+	private repairs = new Set<string>();
 	/** Objects fetched for a review, by key. They never change; dropped once applied. */
 	private fetched = new Map<string, Uint8Array>();
 
@@ -680,7 +753,13 @@ export class DeltaSync {
 				return { reset: false, reason: 'Nothing worth clearing' };
 			}
 			const down = await this.downloadRetry();
-			if (down.errors.length || down.gaps.length || down.held || this.state.rebuilding) {
+			if (
+				down.errors.length ||
+				down.gaps.length ||
+				this.hasWaiting() ||
+				down.held ||
+				this.state.rebuilding
+			) {
 				return { reset: false, reason: 'Not everything in the bucket could be merged' };
 			}
 			// What was just merged may have brought records back.
@@ -767,8 +846,12 @@ export class DeltaSync {
 			if (raw) raise(this.state.bucketSV, vectorOf(decodeSnapshot(raw).update));
 		}
 		for (const run of this.unapplied(deltas)) {
+			// Up to the first missing number: what lies beyond may need what is not there.
+			let previous = this.state.applied[run.device] ?? 0;
 			for (const seq of run.seqs) {
-				const raw = await this.fetchObject(deltaKey(this.o.kind, run.device, seq));
+				if (seq > previous + 1) break;
+				previous = Math.max(previous, seq);
+				const raw = await this.fetchObject(this.keyOf(run.device, seq));
 				if (!raw) break;
 				raise(this.state.bucketSV, vectorOf(raw));
 			}
@@ -804,47 +887,279 @@ export class DeltaSync {
 		return device === this.removing ? 'Device is being removed' : this.o.ignore?.(device);
 	}
 
-	/**
-	 * Per other device that is not ignored: the deltas a download would apply next (up to the first
-	 * missing number), and the gap that stops it, if any.
-	 */
-	private unapplied(
-		deltas: Map<string, number[]>
-	): { device: string; seqs: number[]; gap?: DeltaGap }[] {
-		const runs: { device: string; seqs: number[]; gap?: DeltaGap }[] = [];
+	/** The key of a delta that the last listing held. */
+	private keyOf(device: string, seq: number): string {
+		return deltaKey(this.o.kind, device, seq, this.repairs.has(`${device}.${seq}`));
+	}
+
+	/** Whether this device has not read the delta: a new number, or one it read past. */
+	private isNew(device: string, seq: number): boolean {
+		return seq > (this.state.applied[device] ?? 0) || hasNumber(this.state.missing?.[device], seq);
+	}
+
+	/** Per other device that is not ignored: the deltas a download would apply for the first time. */
+	private unapplied(deltas: Map<string, number[]>): { device: string; seqs: number[] }[] {
+		const runs: { device: string; seqs: number[] }[] = [];
 		for (const [device, seqs] of deltas) {
 			if (device === this.o.deviceId ? !this.state.rebuilding : this.ignored(device)) continue;
-			let next = (this.state.applied[device] ?? 0) + 1;
-			const run: number[] = [];
-			let gap: DeltaGap | undefined;
-			for (const seq of seqs) {
-				if (seq < next) continue;
-				if (seq > next) {
-					gap = { deviceId: device, expected: next, found: seq };
-					break;
-				}
-				run.push(seq);
-				next++;
-			}
-			if (run.length || gap) runs.push({ device, seqs: run, gap });
+			const run = seqs.filter((seq) => this.isNew(device, seq));
+			if (run.length) runs.push({ device, seqs: run });
 		}
 		return runs;
 	}
 
-	/**
-	 * The removals this device still owes its whole state for. None while rebuilding, as the state
-	 * is not whole then.
-	 */
-	private async removalsDue(): Promise<string[]> {
-		if (this.state.rebuilding || !this.o.removals) return [];
-		const done = new Set(this.state.republished);
-		return (await this.o.removals()).filter((id) => !done.has(id));
+	/** Notes that a delta was applied: what was read past, and whether it has to be read again. */
+	private async noteApplied(device: string, seq: number): Promise<void> {
+		const state = this.state;
+		const done = state.applied[device] ?? 0;
+		const missing = (state.missing ??= {});
+		let gaps = missing[device] ?? [];
+		if (this.repairs.has(`${device}.${seq}`)) {
+			gaps = withoutNumbers(gaps, 1, seq);
+		} else if (seq > done + 1) {
+			// Nothing of the device was ever read here: it may well have started further on.
+			gaps = [
+				...gaps,
+				done ? { from: done + 1, to: seq - 1 } : { from: 1, to: seq - 1, quiet: true }
+			];
+		} else {
+			gaps = withoutNumbers(gaps, seq, seq);
+		}
+		// Only of the others: this device's own numbers are what it wrote.
+		if (device !== this.o.deviceId) setRanges(missing, device, gaps);
+		state.applied[device] = Math.max(done, seq);
+		if (await this.o.doc.hasPending()) {
+			const waiting = (state.waiting ??= {});
+			if (!waiting[device]?.includes(seq)) waiting[device] = [...(waiting[device] ?? []), seq];
+		}
 	}
 
-	/** Whether the whole state is waiting to be uploaded because of a removal. */
-	private async owesState(): Promise<boolean> {
+	/** Takes over what an applied snapshot includes. */
+	private async noteSnapshot(index: SnapshotIndex): Promise<void> {
+		const state = this.state;
+		const missing = (state.missing ??= {});
+		for (const [device, covered] of Object.entries(index.coverage)) {
+			const done = state.applied[device] ?? 0;
+			const high = Math.max(done, covered);
+			const beyond = (n: number) => (high > n ? [{ from: n + 1, to: high }] : []);
+			// What is missing now is what neither this device nor the snapshot has.
+			if (device !== this.o.deviceId) {
+				setRanges(
+					missing,
+					device,
+					intersectRanges(
+						[...(missing[device] ?? []), ...beyond(done)],
+						[...(index.missing[device] ?? []), ...beyond(covered)]
+					)
+				);
+			}
+			state.applied[device] = high;
+		}
+		state.snapId = index.id;
+		state.base = index;
+		state.waitingSnapshot = (await this.o.doc.hasPending()) ? index.id : undefined;
+	}
+
+	/**
+	 * Forgets what waited for an earlier change, once nothing waits: what was read again in this
+	 * run (`read`), and what a snapshot has taken over since.
+	 */
+	private async settleWaiting(
+		read: Set<string>,
+		deltas: Map<string, number[]>,
+		base: SnapshotIndex | null
+	): Promise<void> {
+		if (await this.o.doc.hasPending()) return;
+		const waiting = this.state.waiting ?? {};
+		for (const [device, seqs] of Object.entries(waiting)) {
+			const left = seqs.filter(
+				(seq) =>
+					!read.has(`${device}.${seq}`) &&
+					!(!deltas.get(device)?.includes(seq) && base && includes(base, device, seq))
+			);
+			if (left.length) waiting[device] = left;
+			else delete waiting[device];
+		}
+	}
+
+	private hasWaiting(): boolean {
+		return !!this.state.waitingSnapshot || Object.keys(this.state.waiting ?? {}).length > 0;
+	}
+
+	/** Whether something that waited was lost with the document's memory, so it is to be read again. */
+	private async mustReadAgain(): Promise<boolean> {
+		return this.hasWaiting() && !(await this.o.doc.hasPending());
+	}
+
+	/** The missing numbers to tell the user about, of the devices whose data is merged here. */
+	private gapsNow(): DeltaGap[] {
+		return Object.entries(this.state.missing ?? {}).flatMap(([deviceId, ranges]) =>
+			this.ignored(deviceId)
+				? []
+				: ranges
+						.filter((r) => !r.quiet)
+						.map((r) => ({ deviceId, expected: r.from, found: r.to + 1 }))
+		);
+	}
+
+	/** Stops telling the user about what is missing of a device. It is still read if it turns up. */
+	async dismissMissing(deviceId: string): Promise<void> {
+		await this.load();
+		await this.serial(async () => {
+			dismissMissingIn(this.state, deviceId);
+			await this.persist();
+		});
+	}
+
+	// --- comparing the storage with this device ---
+
+	/**
+	 * The removals after which the storage is still to be compared. None while rebuilding, as this
+	 * device does not hold everything then.
+	 */
+	private async removalsDue(): Promise<Removal[]> {
+		if (this.state.rebuilding || !this.o.removals) return [];
+		const done = new Set(this.state.checkedRemovals);
+		return (await this.o.removals()).filter((r) => !done.has(r.name));
+	}
+
+	/** Whether a comparison waits because of a removal. Local only. */
+	private async owesComparison(): Promise<boolean> {
 		if (!(await this.removalsDue()).length) return false;
 		return holdsOperations(await this.o.doc.exportState());
+	}
+
+	/** What the newest snapshot in a listing includes; null without one that can be read. */
+	private async newestIndex(snapshotId: string | null): Promise<SnapshotIndex | null> {
+		if (!snapshotId) return null;
+		if (this.state.base?.id === snapshotId) return this.state.base;
+		const raw = await this.fetchObject(snapshotKey(this.o.kind, snapshotId));
+		if (!raw) return null;
+		try {
+			const { coverage, missing } = decodeSnapshot(raw);
+			return { id: snapshotId, coverage, missing };
+		} catch {
+			return null;
+		}
+	}
+
+	/**
+	 * The deltas that this device has read or written and that the storage no longer holds, neither
+	 * as files nor in the newest snapshot. `signature` names them, '' when there are none.
+	 */
+	private async lost(objects: BucketObject[]): Promise<{ signature: string; own: boolean }> {
+		const { snapshotId, deltas } = this.scan(objects);
+		const gone: [string, number][] = [];
+		for (const [device, high] of Object.entries(this.coverageNow())) {
+			const present = new Set(deltas.get(device));
+			for (let seq = 1; seq <= high; seq++) {
+				if (!present.has(seq) && !hasNumber(this.state.missing?.[device], seq)) {
+					gone.push([device, seq]);
+				}
+			}
+		}
+		if (!gone.length) return { signature: '', own: false };
+		const index = await this.newestIndex(snapshotId);
+		const lost = gone.filter(([device, seq]) => !(index && includes(index, device, seq)));
+		if (!lost.length) return { signature: '', own: false };
+		return {
+			signature: `${snapshotId ?? ''}|${lost.map(([d, seq]) => `${d}.${seq}`).join()}`,
+			own: lost.some(([device]) => device === this.o.deviceId)
+		};
+	}
+
+	/** Whether files are gone that the storage has not been compared for. */
+	private async lostUncompared(objects: BucketObject[]): Promise<boolean> {
+		if (this.state.rebuilding) return false;
+		const { signature } = await this.lost(objects);
+		return !!signature && signature !== this.state.compared;
+	}
+
+	/**
+	 * Builds what the storage holds and looks for what this device has beyond it, deletions
+	 * included. Done after a removal, and when files that this device read or wrote are gone;
+	 * null otherwise. What the removed devices wrote counts as gone.
+	 */
+	private async compare(): Promise<Comparison | null> {
+		if (this.state.rebuilding) return null;
+		const removals = await this.removalsDue();
+		const objects = await this.objects();
+		const lost = await this.lost(objects);
+		if (!removals.length && (!lost.signature || lost.signature === this.state.compared)) {
+			return null;
+		}
+		const removed = new Set(removals.flatMap((r) => r.ids));
+		const { snapshotId, deltas, legacy } = this.scan(objects);
+		const stored = new Y.Doc();
+		const local = new Y.Doc();
+		try {
+			// What cannot be read or applied counts as not there.
+			const add = (update: () => Uint8Array) => {
+				try {
+					Y.applyUpdate(stored, update());
+				} catch (e) {
+					console.warn('[delta-sync] An object in the storage cannot be used:', e);
+				}
+			};
+			let index: SnapshotIndex | null = null;
+			if (snapshotId) {
+				const raw = await this.fetchObject(snapshotKey(this.o.kind, snapshotId));
+				if (raw) {
+					add(() => decodeSnapshot(raw).update);
+					index = await this.newestIndex(snapshotId);
+				}
+			}
+			for (const [device, seqs] of deltas) {
+				if (removed.has(device)) continue;
+				for (const seq of seqs) {
+					if (index && includes(index, device, seq)) continue;
+					const raw = await this.fetchObject(this.keyOf(device, seq));
+					if (raw) add(() => raw);
+				}
+			}
+			for (const file of legacy) {
+				if (removed.has(file.deviceId!)) continue;
+				const raw = await this.o.remote.get(file.key).catch(rejectedAsMissing);
+				if (raw) add(() => raw);
+			}
+
+			Y.applyUpdate(local, await this.o.doc.exportState());
+			const vector = Y.encodeStateVector(stored);
+			const difference = Y.encodeStateAsUpdate(local, vector);
+			const before = Y.snapshot(stored);
+			Y.applyUpdate(stored, difference);
+			const lacking = !Y.equalSnapshots(before, Y.snapshot(stored));
+			// When files of this device's own are gone, a repair is uploaded even if the storage has
+			// their content some other way: the others learn from it that they miss nothing.
+			const needed = (lacking || lost.own) && holdsOperations(difference);
+			return {
+				removals,
+				send: needed ? difference : null,
+				stored: Y.decodeStateVector(vector)
+			};
+		} finally {
+			stored.destroy();
+			local.destroy();
+		}
+	}
+
+	/** After a comparison, and the upload it asked for: it is not made again for the same. */
+	private async noteCompared({ removals }: Comparison): Promise<void> {
+		const state = this.state;
+		if (removals.length) {
+			state.checkedRemovals = [...(state.checkedRemovals ?? []), ...removals.map((r) => r.name)];
+			// A removed device that is approved again joins anew.
+			for (const id of removals.flatMap((r) => r.ids)) this.forgetDevice(id);
+		}
+		state.compared = (await this.lost(await this.objects())).signature;
+	}
+
+	/** Forgets what was read of a device. */
+	private forgetDevice(device: string): void {
+		delete this.state.applied[device];
+		delete this.state.legacy?.[device];
+		delete this.state.missing?.[device];
+		delete this.state.waiting?.[device];
 	}
 
 	/**
@@ -884,7 +1199,7 @@ export class DeltaSync {
 	/** Whether the next upload would send something. Local only. */
 	async hasUpload(): Promise<boolean> {
 		await this.load();
-		return this.serial(async () => (await this.hasUnsent()) || (await this.owesState()));
+		return this.serial(async () => (await this.hasUnsent()) || (await this.owesComparison()));
 	}
 
 	/** What the next upload would send, for showing it. Local only: nothing is read from the bucket. */
@@ -892,11 +1207,13 @@ export class DeltaSync {
 		await this.load();
 		return this.serial(async () => {
 			const unsent = await this.hasUnsent();
-			const owed = await this.owesState();
-			if (!unsent && !owed) return { waiting: false, changes: [], wholeState: false };
+			const comparison = await this.owesComparison();
+			if (!unsent && !comparison) {
+				return { waiting: false, changes: [], wholeState: false, comparison };
+			}
 			const changes =
 				(await this.o.doc.unsentChanges?.(toMap(this.state.bucketSV), this.pending)) ?? [];
-			return { waiting: true, changes, wholeState: owed || !!this.state.pendingSnapshot };
+			return { waiting: true, changes, wholeState: !!this.state.pendingSnapshot, comparison };
 		});
 	}
 
@@ -917,43 +1234,45 @@ export class DeltaSync {
 	}
 
 	/**
-	 * Uploads the changes made since the last upload as one delta, or the whole state when a
-	 * removal asks for it. `seq` is null when there is nothing to send.
+	 * Uploads the changes made since the last upload as one delta. When the storage has to be
+	 * compared with this device first (see `compare`), the delta carries all that it lacks.
+	 * `seq` is null when there is nothing to send.
 	 */
 	async upload(): Promise<UploadResult> {
 		await this.load();
 		return this.serial(() => this.uploadLocked());
 	}
 
-	private async uploadLocked(): Promise<UploadResult> {
+	/** `compare: false` leaves a comparison for the next upload. */
+	private async uploadLocked({ compare = true } = {}): Promise<UploadResult> {
 		const held = await this.hold();
 		if (held) return { seq: null, bytes: 0, held };
 		// Publishing a reset removes objects, which waits for a rebuild to finish.
 		if (this.state.pendingSnapshot && !this.state.rebuilding) await this.publishReset();
 		await this.learnBucket().catch(() => undefined);
 		const healed = await this.healOutbox();
-		// Read before the state is exported: a removal learned later is not covered by that export.
-		const removals = await this.removalsDue();
-		const changes = this.outgoing();
-		if (!changes && !(removals.length && (await this.owesState()))) {
+		const comparison = compare ? await this.compare() : null;
+		const changes = comparison ? comparison.send : this.outgoing();
+		if (!changes) {
 			// Nothing, or only what the bucket holds already (operations merged from a peer that
 			// another device uploaded first).
-			if (this.pending.length || removals.length) {
+			if (this.pending.length || comparison) {
 				this.pending = [];
-				this.noteRepublished(removals);
+				if (comparison) {
+					this.state.bucketSV = Object.fromEntries(comparison.stored);
+					await this.noteCompared(comparison);
+				}
 				await this.persist();
 			}
 			return { seq: null, bytes: 0 };
 		}
+		const repair = !!comparison;
 		// What healing added is not kept: it is found again when needed, and it carries every
 		// deletion there ever was, which would then be shown as waiting.
 		this.sending = this.pending.filter((update) => update !== healed);
 		this.pending = [];
 		try {
 			const { kind, deviceId, doc, remote } = this.o;
-			// For a removal, the whole state as it is, not trimmed by `bucketSV`: what the bucket
-			// held may have gone with the removed device. It includes what was in the outbox.
-			const sent = removals.length ? await doc.exportState() : changes!;
 			// The counter is local state; the bucket is the truth when that was lost.
 			let seq = this.state.nextSeq;
 			for (const info of await remote.list(deviceDeltaPrefix(kind, deviceId))) {
@@ -967,29 +1286,27 @@ export class DeltaSync {
 			if (this.state.rebuilding) seq = Math.max(seq, (await this.ownSeqInSnapshot()) + 1);
 			// An object under this number already holds something else: take the next number.
 			for (let attempt = 0; ; attempt++) {
-				if (await remote.put(deltaKey(kind, deviceId, seq), sent, { onlyIfAbsent: true })) break;
+				const key = deltaKey(kind, deviceId, seq, repair);
+				if (await remote.put(key, changes, { onlyIfAbsent: true })) break;
 				if (attempt >= 10) throw new Error(`Could not claim a delta number near ${seq}`);
 				seq++;
 			}
 			this.state.nextSeq = seq + 1;
-			raise(this.state.bucketSV, vectorOf(sent));
-			this.noteRepublished(removals);
+			if (repair) this.repairs.add(`${deviceId}.${seq}`);
+			// What a comparison found replaces what was believed about the storage.
+			if (comparison) this.state.bucketSV = Object.fromEntries(comparison.stored);
+			raise(this.state.bucketSV, vectorOf(changes));
 			if (doc.meeting) this.state.met = true;
 			this.sending = [];
+			if (comparison) await this.noteCompared(comparison);
 			await this.persist();
-			return { seq, bytes: sent.length };
+			return { seq, bytes: changes.length };
 		} catch (e) {
 			// Nothing was stored, or we cannot tell: keep the changes for the next try.
 			this.pending = [...this.sending, ...this.pending];
 			this.sending = [];
 			await this.persist();
 			throw e;
-		}
-	}
-
-	private noteRepublished(removals: string[]): void {
-		if (removals.length) {
-			this.state.republished = [...(this.state.republished ?? []), ...removals];
 		}
 	}
 
@@ -1014,7 +1331,11 @@ export class DeltaSync {
 		this.pending = [];
 		try {
 			const update = await doc.exportState();
-			const body = encodeSnapshot({ coverage, update });
+			const missing: DeviceRanges = {};
+			for (const [device, ranges] of Object.entries(this.state.missing ?? {})) {
+				if (coverage[device]) setRanges(missing, device, ranges);
+			}
+			const body = encodeSnapshot({ coverage, missing, update });
 			// Only the newest snapshot is read, by name. It must sort after those there are, also
 			// when one was named by a device whose clock is ahead.
 			const after = this.scan(await this.objects()).snapshotId;
@@ -1027,6 +1348,7 @@ export class DeltaSync {
 				id = snapshotIdAfter(after);
 			}
 			this.state.snapId = id;
+			this.state.base = { id, coverage: { ...coverage }, missing: structuredClone(missing) };
 			raise(this.state.bucketSV, vectorOf(update));
 			await this.persist();
 			return id;
@@ -1067,7 +1389,7 @@ export class DeltaSync {
 		return this.serial(async () => {
 			const { kind, remote } = this.o;
 			const down = await this.downloadRetry();
-			if (down.errors.length || down.gaps.length || down.held || this.state.rebuilding) {
+			if (down.errors.length || this.hasWaiting() || down.held || this.state.rebuilding) {
 				return {
 					snapshot: null,
 					deleted: 0,
@@ -1082,6 +1404,8 @@ export class DeltaSync {
 				const parsed = parseKey(kind, o.key);
 				if (parsed?.type !== 'delta') return false;
 				if (parsed.seq > (coverage[parsed.deviceId] ?? 0)) return false;
+				// Not in the snapshot: it turned up since.
+				if (hasNumber(this.state.missing?.[parsed.deviceId], parsed.seq)) return false;
 				return Object.entries(acks).every(
 					([device, applied]) =>
 						device === parsed.deviceId || (applied[parsed.deviceId] ?? 0) >= parsed.seq
@@ -1148,8 +1472,8 @@ export class DeltaSync {
 	 * Removes everything a device wrote from the bucket, without merging what of it is not merged
 	 * here (see "Keeping sync complete" in doc/backup.md). First publishes a snapshot of what this
 	 * device holds. That needs the newest snapshot merged, or the new one would hide what only it
-	 * holds. What the remaining devices hold gets back to the bucket as each learns of the removal
-	 * (see `removals`).
+	 * holds. What the remaining devices hold beyond that gets back to the bucket as each learns of
+	 * the removal (see `removals`).
 	 */
 	async removeDevice(device: string): Promise<{ deleted: number }> {
 		await this.load();
@@ -1172,7 +1496,8 @@ export class DeltaSync {
 					const why = down.errors[0] ? `: ${down.errors[0].message}` : '';
 					throw new Error(`Could not merge the newest snapshot${why}`);
 				}
-				await this.uploadLocked();
+				// The snapshot carries what this device holds; it is compared once the objects are gone.
+				await this.uploadLocked({ compare: false });
 				await this.writeSnapshot(this.coverageNow());
 				return { deleted: await this.deleteObjectsOf(device) };
 			} finally {
@@ -1189,8 +1514,7 @@ export class DeltaSync {
 			await this.o.remote.delete(o.key);
 			deleted++;
 		}
-		delete this.state.applied[device];
-		delete this.state.legacy?.[device];
+		this.forgetDevice(device);
 		await this.persist();
 		return deleted;
 	}
@@ -1229,6 +1553,7 @@ export class DeltaSync {
 			records: [],
 			skipped: [],
 			gaps: [],
+			waiting: [],
 			errors: [],
 			declined: false,
 			invalid: []
@@ -1250,7 +1575,12 @@ export class DeltaSync {
 			state.snapId = null;
 			state.applied = {};
 			state.legacy = {};
+			state.missing = {};
+			state.waiting = {};
+			state.waitingSnapshot = undefined;
 		}
+		/** The deltas applied in this run, as `<device>.<seq>`. */
+		const read = new Set<string>();
 		/** Whether the objects of `device` are left alone as this device's own. */
 		const isOwn = (device: string) => !rebuilding && device === deviceId;
 		const ignoreReason = (device: string) => (device === deviceId ? null : this.ignored(device));
@@ -1259,7 +1589,8 @@ export class DeltaSync {
 		).length;
 		const sizes = new Map(objects.map((o) => [o.key, o.size]));
 
-		if (snapshotId && (!state.snapId || snapshotId > state.snapId)) {
+		const unread = !state.snapId || (!!snapshotId && snapshotId > state.snapId);
+		if (snapshotId && (unread || state.waitingSnapshot === snapshotId)) {
 			const key = snapshotKey(kind, snapshotId);
 			const tooBig = oversize(sizes.get(key));
 			if (tooBig) {
@@ -1279,12 +1610,9 @@ export class DeltaSync {
 				try {
 					const oversized = oversize(raw.length);
 					if (oversized) throw new Error(oversized);
-					const { coverage, update } = decodeSnapshot(raw);
+					const { coverage, missing, update } = decodeSnapshot(raw);
 					this.apply(result, await doc.importState(update, importOpts));
-					state.snapId = snapshotId;
-					for (const [device, seq] of Object.entries(coverage)) {
-						state.applied[device] = Math.max(state.applied[device] ?? 0, seq);
-					}
+					await this.noteSnapshot({ id: snapshotId, coverage, missing });
 					this.keepNumbering(coverage[deviceId]);
 					raise(state.bucketSV, vectorOf(update));
 					result.snapshot = true;
@@ -1307,13 +1635,9 @@ export class DeltaSync {
 				continue;
 			}
 			for (const seq of seqs) {
-				const done = state.applied[device] ?? 0;
-				if (seq <= done) continue;
-				if (seq !== done + 1) {
-					result.gaps.push({ deviceId: device, expected: done + 1, found: seq });
-					break;
-				}
-				const key = deltaKey(kind, device, seq);
+				const again = !!state.waiting?.[device]?.includes(seq);
+				if (!again && !this.isNew(device, seq)) continue;
+				const key = this.keyOf(device, seq);
 				const tooBig = oversize(sizes.get(key));
 				if (tooBig) {
 					result.errors.push({ key, message: tooBig });
@@ -1345,7 +1669,8 @@ export class DeltaSync {
 					result.errors.push({ key, message: errorText(e) });
 					break;
 				}
-				state.applied[device] = seq;
+				await this.noteApplied(device, seq);
+				read.add(`${device}.${seq}`);
 				if (device === deviceId) this.keepNumbering(seq);
 				raise(state.bucketSV, vectorOf(raw));
 				result.deltas++;
@@ -1391,7 +1716,14 @@ export class DeltaSync {
 			result.legacy++;
 		}
 
-		const complete = !result.errors.length && !result.gaps.length;
+		await this.settleWaiting(read, deltas, await this.newestIndex(snapshotId).catch(() => null));
+		const pending = await doc.hasPending();
+		// Read again in this run, and nothing waits any more.
+		if (!pending && result.snapshot) state.waitingSnapshot = undefined;
+		result.gaps = this.gapsNow();
+		if (pending) result.waiting = Object.keys(state.waiting ?? {});
+		// A rebuild is done once nothing waits: a number that is missing alone may never come.
+		const complete = !result.errors.length && !pending;
 		if (rebuilding && complete) state.rebuilding = false;
 		// Everything readable is merged here now, so the two share a history from here on.
 		const merged = objects.some(
@@ -1429,6 +1761,7 @@ export class DeltaSync {
 		let snapshotId: string | null = null;
 		const deltas = new Map<string, number[]>();
 		const legacy: BucketObject[] = [];
+		this.repairs.clear();
 		for (const o of objects) {
 			const parsed = parseKey(this.o.kind, o.key);
 			if (parsed?.type === 'snapshot') {
@@ -1436,6 +1769,7 @@ export class DeltaSync {
 			} else if (parsed?.type === 'delta') {
 				const seqs = deltas.get(parsed.deviceId) ?? [];
 				seqs.push(parsed.seq);
+				if (parsed.repair) this.repairs.add(`${parsed.deviceId}.${parsed.seq}`);
 				deltas.set(parsed.deviceId, seqs);
 			} else if (parsed?.type === 'legacy') {
 				legacy.push(o);
@@ -1467,8 +1801,7 @@ export class DeltaSync {
 	/**
 	 * Fetches objects without applying them, for previews and diagnostics. Objects of ignored
 	 * devices are left out. With `unappliedOnly`, only what a download would apply, in that order:
-	 * a newer snapshot, other devices' deltas beyond the applied ones (up to a gap), changed
-	 * legacy files. Without it, everything the bucket holds.
+	 * a newer snapshot, other devices' deltas that were not read here, changed legacy files. Without it, everything the bucket holds.
 	 */
 	async read({
 		unappliedOnly,
@@ -1483,7 +1816,6 @@ export class DeltaSync {
 		const objects = (await this.objects()).filter((o) => o.type !== 'ack');
 		const { snapshotId } = this.scan(objects);
 		const wanted: BucketObject[] = [];
-		const nextExpected = new Map<string, number>();
 		// Snapshots first, then legacy files, then each device's deltas in order: they build on them.
 		const order = { snapshot: 0, legacy: 1, delta: 2, ack: 3 } as const;
 		const seqOf = (o: BucketObject) => {
@@ -1513,13 +1845,7 @@ export class DeltaSync {
 					wanted.push(o);
 				}
 			} else if (parsed.type === 'delta' && parsed.deviceId !== deviceId) {
-				const done = this.state.applied[parsed.deviceId] ?? 0;
-				const expected = nextExpected.get(parsed.deviceId) ?? done + 1;
-				if (parsed.seq < expected) continue;
-				if (parsed.seq === expected) {
-					wanted.push(o);
-					nextExpected.set(parsed.deviceId, expected + 1);
-				}
+				if (this.isNew(parsed.deviceId, parsed.seq)) wanted.push(o);
 			}
 		}
 
@@ -1594,16 +1920,13 @@ export class DeltaSync {
 			return { upload: await this.hasUpload(), download: holdsData(objects), gaps: [] };
 		}
 		const { snapshotId, deltas, legacy } = this.scan(objects);
-		let download = !!snapshotId && (!this.state.snapId || snapshotId > this.state.snapId);
-		const gaps: DeltaGap[] = [];
-		// Like a download, count deltas only up to the first missing one: what lies beyond a gap
-		// cannot be applied, and a snapshot that covers it is counted above.
-		for (const run of this.unapplied(deltas)) {
-			if (run.seqs.length) download = true;
-			if (run.gap) gaps.push(run.gap);
-		}
-		if (this.legacyChanged(legacy)) download = true;
-		return { upload: await this.hasUpload(), download, gaps };
+		const download =
+			(!!snapshotId && (!this.state.snapId || snapshotId > this.state.snapId)) ||
+			this.unapplied(deltas).length > 0 ||
+			this.legacyChanged(legacy) ||
+			(await this.mustReadAgain());
+		const upload = (await this.hasUpload()) || (await this.lostUncompared(objects));
+		return { upload, download, gaps: this.gapsNow() };
 	}
 
 	private legacyChanged(legacy: BucketObject[]): boolean {
@@ -1654,12 +1977,11 @@ export class DeltaSync {
 				}
 			}
 
-			let download = snapshotNew() || this.legacyChanged(legacy);
-			const gaps: DeltaGap[] = [];
-			for (const run of this.unapplied(deltas)) {
-				if (run.seqs.length) download = true;
-				if (run.gap) gaps.push(run.gap);
-			}
+			const download =
+				snapshotNew() ||
+				this.legacyChanged(legacy) ||
+				this.unapplied(deltas).length > 0 ||
+				(await this.mustReadAgain());
 
 			await this.learnBucket().catch(() => undefined);
 			const before = this.pending.length;
@@ -1667,11 +1989,12 @@ export class DeltaSync {
 			const unsent = !!this.state.pendingSnapshot || this.outgoing() !== null;
 			// A dry run: drop what healing added.
 			this.pending.length = before;
-			const upload = unsent || (await this.owesState());
+			const upload =
+				unsent || (await this.owesComparison()) || (await this.lostUncompared(objects));
 
 			this.pruneFetched();
 			await this.persist();
-			return { download, upload, gaps, settled };
+			return { download, upload, gaps: this.gapsNow(), settled };
 		});
 	}
 
@@ -1681,7 +2004,7 @@ export class DeltaSync {
 		if (!doc.previewImport) return false;
 		const raw = await this.fetchObject(snapshotKey(kind, id));
 		if (!raw) return false;
-		const { coverage, update } = decodeSnapshot(raw);
+		const { coverage, missing, update } = decodeSnapshot(raw);
 		raise(this.state.bucketSV, vectorOf(update));
 		const [changes] = await doc.previewImport([update]);
 		if (changes.length) return false;
@@ -1690,20 +2013,21 @@ export class DeltaSync {
 		} catch {
 			return false;
 		}
-		this.state.snapId = id;
-		for (const [device, seq] of Object.entries(coverage)) {
-			this.state.applied[device] = Math.max(this.state.applied[device] ?? 0, seq);
-		}
+		await this.noteSnapshot({ id, coverage, missing });
 		return true;
 	}
 
 	/** Applies the leading deltas of one device that change no record here. Returns how many. */
 	private async settleRun(device: string, seqs: number[]): Promise<number> {
-		const { doc, kind } = this.o;
+		const { doc } = this.o;
 		if (!doc.previewImport || !seqs.length) return 0;
 		const raws: Uint8Array[] = [];
+		let previous = this.state.applied[device] ?? 0;
 		for (const seq of seqs) {
-			const raw = await this.fetchObject(deltaKey(kind, device, seq));
+			// Past a missing number is left for a download.
+			if (seq > previous + 1) break;
+			previous = Math.max(previous, seq);
+			const raw = await this.fetchObject(this.keyOf(device, seq));
 			if (!raw) break;
 			raws.push(raw);
 		}
@@ -1716,7 +2040,7 @@ export class DeltaSync {
 			} catch {
 				break;
 			}
-			this.state.applied[device] = seqs[n];
+			await this.noteApplied(device, seqs[n]);
 			raise(this.state.bucketSV, vectorOf(raws[n]));
 		}
 		return n;
@@ -1724,6 +2048,14 @@ export class DeltaSync {
 }
 
 const importOpts = { backup: false, origin: BUCKET_ORIGIN };
+
+const includes = (index: SnapshotIndex, device: string, seq: number): boolean =>
+	seq <= (index.coverage[device] ?? 0) && !hasNumber(index.missing[device], seq);
+
+/** Marks what is missing of a device as quiet in saved progress (see `DeltaState.missing`). */
+export function dismissMissingIn(state: DeltaState, deviceId: string): void {
+	for (const range of state.missing?.[deviceId] ?? []) range.quiet = true;
+}
 
 const HELD_MESSAGE =
 	'The shared settings are not synced with this storage yet. Sync them and settle what differs first.';

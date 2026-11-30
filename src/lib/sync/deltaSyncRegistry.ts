@@ -9,7 +9,14 @@ import { BUCKET_ORIGIN, setAdoptConfirm } from '#lib/storage/crdtDocStore';
 import { beforeRiskyOperation } from '#lib/storage/safetyHook';
 import { validateRecord as validateXact } from '#lib/storage/crdtXactRecord';
 import { validateRecord as validateScx } from '#lib/storage/crdtScxRecord';
-import { DeltaSync, DOC_KINDS, type DeltaDoc, type Hold } from './deltaSync';
+import {
+	DeltaSync,
+	dismissMissingIn,
+	DOC_KINDS,
+	type DeltaDoc,
+	type Hold,
+	type Removal
+} from './deltaSync';
 import { askAboutSettings } from './settingsQuestion';
 import { askToTrust } from './trustRequest';
 import {
@@ -64,16 +71,14 @@ setAdoptConfirm(({ kind, carried, dropped }) => {
  * paired with again still counts: its objects may have been deleted before that. A removal of this
  * device itself does not count.
  */
-export async function loadRemovals(deviceId: string): Promise<string[]> {
+export async function loadRemovals(deviceId: string): Promise<Removal[]> {
 	const previous = await deviceSettings.get<string>(DeviceSettingKeys.previousDeviceId);
-	const rows = await db.revocations.toArray();
-	return [
-		...new Set(
-			rows
-				.filter((r) => r.record.revoked !== deviceId && r.record.revoked !== previous)
-				.map((r) => r.record.sig)
-		)
-	];
+	const removals = new Map<string, string[]>();
+	for (const { id, record } of await db.revocations.toArray()) {
+		if (record.revoked === deviceId || record.revoked === previous) continue;
+		removals.set(record.sig, [...(removals.get(record.sig) ?? []), id]);
+	}
+	return [...removals].map(([name, ids]) => ({ name, ids }));
 }
 
 /**
@@ -240,6 +245,22 @@ export async function destroyLocalStore(
 		destroying.delete(kind);
 	}
 	await attachConfiguredRemotes(kind, store);
+}
+
+/** Stops telling the user about what is missing of a device in one store of one remote. */
+export async function dismissMissing(
+	kind: DocKind,
+	remoteId: string,
+	deviceId: string
+): Promise<void> {
+	// A sync in use would overwrite what is changed behind its back.
+	const entry = registry.get(`${kind}|${remoteId}`);
+	if (entry) return entry.sync.dismissMissing(deviceId);
+	const storage = deviceSettingsStateStorage(kind, remoteId);
+	const state = await storage.load();
+	if (!state) return;
+	dismissMissingIn(state, deviceId);
+	await storage.save(state);
 }
 
 /** Closes the syncs with one remote and discards their saved progress (see `resetRemoteProgress`). */

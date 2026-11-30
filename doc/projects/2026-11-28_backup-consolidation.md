@@ -313,10 +313,12 @@ except for the test by hand and what is noted below. The e2e tests have not been
 - [x] Signing out, checked before every upload and download (`services/signOut.ts`, in `openFolder`). It also removes what `storage-state:*` holds of passphrases, and `s3-earlier-passphrase`. The removing device publishes its device record, which the removed one needs to check the signature. Over Peer Sync, only a trusted device can sign a device out
 - [x] Tests of signing out (`tests/unit/signOut.test.ts`): a removal by a device that the removed one never trusted, no sign-out for missing data or unreachable storage, and entering the secrets again. Not tested: the removal over Peer Sync
 - [ ] By hand, with S3 and WebDAV, encrypted and readable: remove a second device, then sync on it; the notice, the credentials that are gone, and nothing uploaded; enter the secrets again. Also with Peer Sync connected
-- [ ] Joining again after a removal. The device's saved progress says the storage holds what was deleted with its objects, so it has to send its whole state again. From reading the code: its deltas are numbered on, and a device that has not applied the deleted ones, such as a new one, stops at the gap unless a compaction snapshot covers it
-- [ ] Removing when the newest snapshot is signed by the removed device and this device does not trust it. `removeDevice` refuses then
+- [x] Joining again after a removal. Devices read past missing numbers, remember them and read them if they turn up; a snapshot says which it lacks. Instead of uploading its whole state after a removal, a device compares the storage with its own data, also when files it relied on are gone, and uploads the difference as a `.repair` delta (`sync/deltaSync.ts`, `sync/numberRanges.ts`). Only the removing device writes the removal record, and a device that approves again deletes it. **Erase this device** removes credentials only, so the upload numbers stay
+- [x] The notice about missing changes on the Sync page, with **Dismiss** (`services/missingChanges.ts`). Step 21 moves it to the notifications
+- [ ] By hand, with S3 and WebDAV: remove a device, change something on it while it is away, approve it again and sync all; delete one delta file in the storage and check the notice, then **Sync now** on its device
+- [x] Removing when the newest snapshot is signed by the removed device and this device does not trust it. `removeDevice` refuses, which stays: such a case stops with an error
 - [ ] Review what becomes of the notice about the previous device after a restore
-- [ ] Tests: joining again
+- [x] Tests: joining again and missing files (`tests/unit/removeDevice.test.ts`, `tests/unit/missingChanges.test.ts`). In delta sync only, not through the pages
 
 ## Step 19: joining a device
 

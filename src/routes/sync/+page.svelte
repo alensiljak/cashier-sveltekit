@@ -3,6 +3,7 @@
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import SignedOutNotice from '#lib/components/SignedOutNotice.svelte';
+	import MissingChangesNotice from '#lib/components/MissingChangesNotice.svelte';
 	import CloudIcon from '@lucide/svelte/icons/cloud';
 	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import UsersIcon from '@lucide/svelte/icons/users';
@@ -82,6 +83,7 @@
 
 	<section class="mx-auto w-full max-w-2xl flex-1 touch-pan-y space-y-4 overflow-y-auto p-4">
 		<SignedOutNotice />
+		<MissingChangesNotice activity={anyBusy} />
 
 		<!-- Overall state -->
 		{#if overall === 'none'}
@@ -359,7 +361,7 @@
 				>
 					<Settings2Icon size={20} />
 					<span class="min-w-0 flex-1">
-						<span class="block text-base font-semibold">Sync options</span>
+						<span class="block text-base font-semibold">Sync settings</span>
 						<span class="block text-xs opacity-70">Choose which channels you use.</span>
 					</span>
 					<ChevronRightIcon size={16} />

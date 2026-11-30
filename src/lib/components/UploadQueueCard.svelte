@@ -102,11 +102,16 @@
 				<summary class="cursor-pointer text-xs">Preview</summary>
 				{#each queue.waiting as store (store.kind)}
 					<h3 class="pt-2 text-xs font-semibold">{kindLabels[store.kind]}</h3>
+					{#if store.comparison}
+						<p class="text-xs text-base-content/60">
+							A device was removed. The next upload checks the storage and sends what it lacks.
+						</p>
+					{/if}
 					{#if store.wholeState}
 						<p class="text-xs text-base-content/60">
-							Everything is uploaded again, as a device was removed or the data was reset.
+							Everything is uploaded again, as the data was reset.
 						</p>
-					{:else if !store.changes.length}
+					{:else if !store.changes.length && !store.comparison}
 						<p class="text-xs text-base-content/60">Changes with no record to show.</p>
 					{/if}
 					<ul class="space-y-1 pt-1">

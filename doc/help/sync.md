@@ -16,6 +16,13 @@ What S3 and WebDAV keep can be [encrypted](/help/storage-encryption), and is by 
 
 Some things wait for you, and Cashier says how many: a file changed on both sides, and a file deleted on one side. Nothing is overwritten or deleted without being asked. After **Sync now** on the S3 or WebDAV page, you can settle them right there, or open **Review files**.
 
+## Missing changes
+
+Sync saves changes to S3 and WebDAV as numbered files. If one is missing, Cashier merges everything it can, and the Sync page says whose changes are missing. Run **Sync now** on that device, then on this one: it notices that its file is gone and uploads the changes again. The file is also merged if it turns up later.
+
+- If **later changes cannot be applied** without the missing ones, the notice says so. It stays until they arrive.
+- Otherwise you can **Dismiss** it, for example if you know the changes have reached you another way.
+
 ## Uploading changes
 
 Changes to the shared settings, the working set and the scheduled transactions wait on the device until they are uploaded to S3 or WebDAV, each of which has its own list. They are kept when you close the app. Beancount files are not part of it: they are transferred by **Sync now**, or from the channel's page.

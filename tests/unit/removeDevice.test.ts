@@ -1,6 +1,7 @@
 /*
     Removing a device keeps sync complete (doc/backup.md, "Keeping sync complete"): its objects
-    are deleted without merging them, and every remaining device uploads its whole state once.
+    are deleted without merging them, and each remaining device uploads what the storage then
+    lacks of what it holds.
     Runs through the registry and the saved progress in the device settings, as the app does.
 
     X is the removed device, A removes it, B and C remain, N is new.
@@ -17,7 +18,13 @@ import db from '#lib/data/db';
 import { Revocation, TrustedPeer } from '#lib/data/model';
 import { setAdoptConfirm } from '#lib/storage/crdtDocStore';
 import { CrdtXactStore } from '#lib/storage/crdtXactStore';
-import { decodeSnapshot, encodeSnapshot, parseKey, snapshotKey } from '#lib/sync/deltaSync';
+import {
+	decodeSnapshot,
+	deltaKey,
+	encodeSnapshot,
+	parseKey,
+	snapshotKey
+} from '#lib/sync/deltaSync';
 import {
 	destroyLocalStore,
 	getDeltaSync,
@@ -278,7 +285,7 @@ describe('what a removal would lose', () => {
 });
 
 describe('after a removal', () => {
-	it('uploads the whole state once, and again for another removal', async () => {
+	it('uploads what the storage lacks, once', async () => {
 		const { b } = await dependsOnRemoved();
 		const sync = await syncOf(b);
 		expect(await sync.hasUpload()).toBe(true);
@@ -288,12 +295,29 @@ describe('after a removal', () => {
 		const first = await sync.upload();
 
 		expect(first.seq).toBe(2);
-		expect(first.bytes).toBe((await b.store.exportState()).length);
+		expect(objectsOf('B')).toContain(deltaKey('xacts', 'B', 2, true));
 		expect((await sync.upload()).seq).toBeNull();
 		expect(await sync.hasUpload()).toBe(false);
-		// The same device, removed again.
+		// The same device, removed again: the storage lacks nothing this time.
 		await learnRemoval('X', 'sig-again');
-		expect((await sync.upload()).seq).toBe(3);
+		expect((await sync.upload()).seq).toBeNull();
+		expect(await sync.hasUpload()).toBe(false);
+	});
+
+	it('uploads nothing when the snapshot of the removal has everything', async () => {
+		const a = await device('A');
+		const b = await device('B');
+		const x = await device('X');
+		await x.store.append(xact('From X'));
+		await upload(x);
+		await download(a);
+		await download(b);
+		await removeByA(a, 'X');
+
+		await download(b);
+		expect((await upload(b)).seq).toBeNull();
+		expect((await upload(a)).seq).toBeNull();
+		expect(objectsOf('B')).toEqual([]);
 	});
 
 	it('does so once also across a restart', async () => {
@@ -375,10 +399,10 @@ describe('after a removal', () => {
 		expect(await payees(await restart(n))).toEqual(complete);
 	});
 
-	// The same, with a delta that B uploads after the removal and before it learns of it.
-	it('does so too when what came too early was a delta', async () => {
+	// B has not heard of the removal, but what it had read of X is gone.
+	it('is repaired by a device that sees files gone before it learns of the removal', async () => {
 		const a = await device('A');
-		let b = await device('B');
+		const b = await device('B');
 		const x = await device('X');
 		await x.store.append(xact('From X'));
 		await upload(x);
@@ -387,18 +411,8 @@ describe('after a removal', () => {
 		await rename(b, 'From X', 'Edited by B');
 		await b.store.append(xact('Later by B'));
 		expect((await upload(b)).seq).toBe(1);
-		await learnRemoval('X');
 
-		let n = await device('N');
-		// Counted as applied, though Yjs holds it in memory only.
-		expect((await download(n)).deltas).toBe(1);
-		n = await restart(n);
-		expect(await payees(n)).toEqual([]);
-		expect((await download(n)).deltas).toBe(0);
-		b = await restart(b);
-		n = await restart(n);
-
-		await upload(b);
+		const n = await device('N');
 		await download(n);
 
 		expect(await payees(n)).toEqual(complete);
@@ -481,7 +495,9 @@ describe('after a removal', () => {
 		expect((await sync.upload()).seq).toBeNull();
 
 		expect((await sync.download()).errors).toEqual([]);
-		expect((await sync.upload()).seq).not.toBeNull();
+		expect(await sync.hasUpload()).toBe(true);
+		await sync.upload();
+		expect(await sync.hasUpload()).toBe(false);
 		await sync.compact({});
 
 		const n = await device('N');
@@ -501,5 +517,204 @@ describe('after a removal', () => {
 		const n = await device('N');
 		await download(n);
 		expect(await payees(n)).toEqual(complete);
+	});
+});
+
+/** The removed device is approved again: it is trusted, and its tombstone no longer counts. */
+async function approveAgain(id: string) {
+	const peer = new TrustedPeer();
+	peer.id = id;
+	await db.peers.put(peer);
+	await db.revocations.update(id, { status: 'readmitted', readmittedAt: new Date().toISOString() });
+}
+
+/** A sync as Sync now does it. */
+async function syncNow(d: Device) {
+	const down = await download(d);
+	await upload(d);
+	return down;
+}
+
+describe('joining again', () => {
+	/** X uploads two records and everyone has them. A removes X. */
+	async function removedAfterSync() {
+		const [a, b, x] = [await device('A'), await device('B'), await device('X')];
+		await x.store.append(xact('One'));
+		await upload(x);
+		await x.store.append(xact('Two'));
+		await upload(x);
+		await syncNow(a);
+		await syncNow(b);
+		await removeByA(a, 'X');
+		await syncNow(b);
+		return { a, b, x };
+	}
+
+	it('numbers on, and everyone reads what is new', async () => {
+		const { a, b, x } = await removedAfterSync();
+		await rename(x, 'One', 'One, edited while away');
+		await approveAgain('X');
+
+		await syncNow(x);
+
+		const n = await device('N');
+		for (const d of [a, b, n]) {
+			expect((await syncNow(d)).gaps).toEqual([]);
+			expect(await payees(d)).toEqual(['One, edited while away', 'Two']);
+			expect(await d.store.hasPending()).toBe(false);
+		}
+		expect(objectsOf('X')[0]).toContain('000003');
+	});
+
+	it('brings back what the removing device had not read', async () => {
+		const [a, b, x] = [await device('A'), await device('B'), await device('X')];
+		await x.store.append(xact('One'));
+		await upload(x);
+		await syncNow(a);
+		await syncNow(b);
+		await x.store.append(xact('Never read'));
+		await upload(x);
+		await removeByA(a, 'X');
+		await syncNow(b);
+		await approveAgain('X');
+
+		await syncNow(x);
+
+		for (const d of [a, b, await device('N')]) {
+			await syncNow(d);
+			expect(await payees(d)).toEqual(['Never read', 'One']);
+		}
+	});
+});
+
+describe('a missing file', () => {
+	const gap = [{ deviceId: 'A', expected: 2, found: 3 }];
+
+	/**
+	 * A uploads two records, B reads them, then A deletes one and adds one. The file with the
+	 * deletion is taken away before B reads further.
+	 */
+	async function lostDeletion() {
+		const [a, b] = [await device('A'), await device('B')];
+		await a.store.append(xact('Stays'));
+		await a.store.append(xact('Deleted'));
+		await upload(a);
+		await download(b);
+		const found = (await a.store.list()).find((r) => r.xact.payee === 'Deleted')!;
+		await a.store.remove(found.id);
+		await upload(a);
+		await a.store.append(xact('Added'));
+		await upload(a);
+		const key = deltaKey('xacts', 'A', 2);
+		const file = (await remote.get(key))!;
+		await remote.delete(key);
+		return { a, b, key, file };
+	}
+
+	it('is named, also when nothing waits for it', async () => {
+		const { b } = await lostDeletion();
+
+		const result = await download(b);
+
+		expect(result.gaps).toEqual(gap);
+		expect(result.waiting).toEqual([]);
+		expect(await payees(b)).toEqual(['Added', 'Deleted', 'Stays']);
+	});
+
+	it('is read when it turns up', async () => {
+		const { b, key, file } = await lostDeletion();
+		await download(b);
+		await remote.put(key, file);
+
+		expect((await (await syncOf(b)).status()).download).toBe(true);
+		expect((await download(b)).gaps).toEqual([]);
+		expect(await payees(b)).toEqual(['Added', 'Stays']);
+	});
+
+	it('is made good by the next upload of its device', async () => {
+		const { a, b } = await lostDeletion();
+		await download(b);
+		expect((await (await syncOf(a)).review()).upload).toBe(true);
+
+		expect((await upload(a)).seq).toBe(4);
+
+		expect((await download(b)).gaps).toEqual([]);
+		expect(await payees(b)).toEqual(['Added', 'Stays']);
+		// Once.
+		expect((await upload(a)).seq).toBeNull();
+	});
+
+	it('does not keep compaction from going on, and stays readable', async () => {
+		const { b, key, file } = await lostDeletion();
+		await download(b);
+		const result = await (await syncOf(b)).compact({});
+		expect(result.skipped).toBeUndefined();
+		const n = await device('N');
+		await download(n);
+		expect(await payees(n)).toEqual(['Added', 'Deleted', 'Stays']);
+		// The snapshot says that it lacks the file, so those who took it read it too.
+		await remote.put(key, file);
+
+		await download(n);
+		await download(b);
+
+		expect(await payees(n)).toEqual(['Added', 'Stays']);
+		expect(await payees(b)).toEqual(['Added', 'Stays']);
+	});
+
+	it('is not what compaction leaves behind: that asks for no upload', async () => {
+		const [a, b] = [await device('A'), await device('B')];
+		await a.store.append(xact('One'));
+		await upload(a);
+		await (await syncOf(b)).compact({});
+		expect(objectsOf('A')).toEqual([]);
+
+		expect((await syncNow(a)).gaps).toEqual([]);
+		expect((await upload(b)).seq).toBeNull();
+		expect(objectsOf('A')).toEqual([]);
+		expect(objectsOf('B')).toEqual([]);
+	});
+
+	it('can be dismissed', async () => {
+		const { b } = await lostDeletion();
+		await download(b);
+
+		await (await syncOf(b)).dismissMissing('A');
+
+		expect((await download(b)).gaps).toEqual([]);
+	});
+
+	it('that was only late is still read after a restart', async () => {
+		const a = await device('A');
+		let b = await device('B');
+		await a.store.append(xact('One'));
+		await upload(a);
+		await rename(a, 'One', 'One, edited');
+		await upload(a);
+		const key = deltaKey('xacts', 'A', 1);
+		const file = (await remote.get(key))!;
+		await remote.delete(key);
+		expect((await download(b)).waiting).toEqual(['A']);
+		// Yjs held the second in memory only.
+		b = await restart(b);
+		expect((await (await syncOf(b)).status()).download).toBe(true);
+		await remote.put(key, file);
+
+		const result = await download(b);
+
+		expect(result.waiting).toEqual([]);
+		expect(await payees(b)).toEqual(['One, edited']);
+		expect(await payees(await restart(b))).toEqual(['One, edited']);
+	});
+
+	it('holds compaction back while something waits for it', async () => {
+		const [a, b] = [await device('A'), await device('B')];
+		await a.store.append(xact('One'));
+		await upload(a);
+		await rename(a, 'One', 'One, edited');
+		await upload(a);
+		await remote.delete(deltaKey('xacts', 'A', 1));
+
+		expect((await (await syncOf(b)).compact({})).snapshot).toBeNull();
 	});
 });

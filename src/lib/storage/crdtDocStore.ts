@@ -273,6 +273,12 @@ export abstract class CrdtDocStore<R> {
 		this.initializedHere = true;
 	}
 
+	/** Whether changes merged here wait for earlier ones. They are not saved until those arrive. */
+	async hasPending(): Promise<boolean> {
+		await this.ready();
+		return !!(this.doc.store.pendingStructs || this.doc.store.pendingDs);
+	}
+
 	/** The full document state as a Yjs update, for backup or relay to other devices. */
 	async exportState(): Promise<Uint8Array> {
 		await this.ready();

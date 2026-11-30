@@ -162,8 +162,16 @@ export async function syncCrdt(
 			lines.push({
 				item,
 				path: deltaKey(kind, g.deviceId, g.expected),
+				outcome: 'skipped',
+				message: `Missing from ${s.folder.label}; the rest is merged. See the Sync page`
+			});
+		}
+		for (const deviceId of r.waiting) {
+			lines.push({
+				item,
+				path: deviceDeltaPrefix(kind, deviceId),
 				outcome: 'error',
-				message: `Missing from ${s.folder.label} (the next one found is ${g.found}); changes after it are not merged yet`
+				message: 'Some changes cannot be applied yet, as earlier ones are missing'
 			});
 		}
 		for (const e of r.errors) {
@@ -225,7 +233,7 @@ export async function uploadStores(
 export interface CrdtSyncStatus {
 	upload: boolean;
 	download: boolean;
-	/** Devices whose next delta is missing from the storage, so what follows cannot be applied. */
+	/** Numbers missing from the storage, to tell the user about (see `DownloadResult.gaps`). */
 	gaps: DeltaGap[];
 	/** Why it is not synced with the storage for now (see `Hold` in sync/deltaSync.ts). */
 	held?: Hold['reason'];

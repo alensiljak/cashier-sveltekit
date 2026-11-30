@@ -330,7 +330,7 @@ describe('download', () => {
 		expect((await b.sync.status()).download).toBe(false);
 	});
 
-	it('stops at a missing delta and reports the gap', async () => {
+	it('reads past a missing delta, and what builds on it waits', async () => {
 		const remote = new MemoryRemoteStore();
 		const a = await device(remote, 'A');
 		const b = await device(remote, 'B');
@@ -341,8 +341,11 @@ describe('download', () => {
 		await remote.delete(deltaKey('xacts', 'A', 1));
 
 		const result = await b.sync.download();
-		expect(result.gaps).toEqual([{ deviceId: 'A', expected: 1, found: 2 }]);
-		expect(result.deltas).toBe(0);
+		expect(result.deltas).toBe(1);
+		expect(result.waiting).toEqual(['A']);
+		// Nothing of A was read before, so its first number may well have been a later one.
+		expect(result.gaps).toEqual([]);
+		expect(await payees(b)).toEqual([]);
 	});
 
 	it('reports a damaged object and carries on with the other devices', async () => {
@@ -543,7 +546,7 @@ describe('reading without applying', () => {
 		expect(await b.sync.read({ unappliedOnly: false, includeIgnored: true })).toHaveLength(1);
 	});
 
-	it('stops at a gap, like a download does', async () => {
+	it('reads past a gap, like a download does', async () => {
 		const remote = new MemoryRemoteStore();
 		const a = await device(remote, 'A');
 		const b = await device(remote, 'B');
@@ -553,7 +556,8 @@ describe('reading without applying', () => {
 		await a.sync.upload();
 		await remote.delete(deltaKey('xacts', 'A', 1));
 
-		expect(await b.sync.read({ unappliedOnly: true })).toEqual([]);
+		const read = await b.sync.read({ unappliedOnly: true });
+		expect(read.map((u) => u.object.key)).toEqual([deltaKey('xacts', 'A', 2)]);
 	});
 });
 
@@ -1308,7 +1312,7 @@ describe('review', () => {
 });
 
 describe('gaps', () => {
-	it('counts only the deltas up to a missing one, and names the gap', async () => {
+	it('names what is missing once it has read past it', async () => {
 		const remote = new MemoryRemoteStore();
 		const a = await device(remote, 'A');
 		const b = await device(remote, 'B');
@@ -1317,10 +1321,15 @@ describe('gaps', () => {
 			await a.sync.upload();
 		}
 		await remote.delete(deltaKey('xacts', 'A', 2));
+		// Read the first, so that what is missing is not at the start.
+		const third = (await remote.get(deltaKey('xacts', 'A', 3)))!;
+		await remote.delete(deltaKey('xacts', 'A', 3));
+		await b.sync.download();
+		await remote.put(deltaKey('xacts', 'A', 3), third);
 
 		const first = await b.sync.status();
 		expect(first.download).toBe(true);
-		expect(first.gaps).toEqual([{ deviceId: 'A', expected: 2, found: 3 }]);
+		expect(first.gaps).toEqual([]);
 
 		await b.sync.download();
 		const after = await b.sync.status();

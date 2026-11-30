@@ -35,7 +35,7 @@ Removing asks for your [security key](/help/storage-encryption). Then:
 
 - this device stops trusting it, and your other devices do too once they hear of it: nothing is merged from it or sent to it
 - its changes, its list of Beancount files and its snapshots are deleted from S3 and WebDAV. The Beancount files stay, as your devices share them
-- your other devices each upload all their data once, so that the storage stays complete
+- your other devices each check at their next sync that the storage still has all their data, and upload what it lacks, so that the storage stays complete
 
 ## On the removed device
 
@@ -49,7 +49,9 @@ A device can be removed by one it has never trusted, such as a new phone that re
 
 **Signing out is not a way to erase a device.** It cuts off an ordinary thief, but not one who keeps the device offline, copies its secrets or deletes the removal from the storage. If the device was lost or stolen, **change the storage credentials** at your provider. If you suspect a targeted attack, change your security key too. A device that can no longer reach the storage cannot learn of the removal, so it does not sign out once you have changed the storage credentials.
 
-To use a removed device again, enter its secrets again. A removal made before that no longer signs it out. Then, on each of your other devices, pair with it again, or tap **Trust** if it is on the list.
+To use a removed device again, enter its secrets again. A removal made before that no longer signs it out. Then, on each of your other devices, pair with it again, or tap **Trust** if it is on the list. It joins like a new device, and what it changed while it was away is synced too.
+
+The device that did the removal puts a note of it in your S3 bucket and WebDAV folder. When you approve the removed device again, the note is deleted at the next sync of the device you approved it on. Your other devices don't copy the note elsewhere, so a device signs out through a folder only if the removing device could write to it.
 
 ## Data still to delete
 

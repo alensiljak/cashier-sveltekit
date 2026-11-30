@@ -33,7 +33,7 @@ These apply only to this device and aren't included in exports or in the setting
 
 One key, the same on all your devices, for sensitive operations and for encryption, in [remote storage](/help/storage-encryption) and of [Backup](/help/backup) files. Cashier asks for it before it saves credentials to a file and before the address of an S3 or WebDAV connection is changed. Changing it converts your encrypted storage. Files saved earlier stay locked with the key they were saved with. **Set key** asks for it twice, at least 12 characters; **Change** asks for the current key first, then the new one. It belongs in a password manager: it is never shown again, and a forgotten key cannot be recovered.
 
-**Forgotten it?** Erase this device: it deletes the security key and this device's connections (WebDAV, S3, the proxy, and the other settings specific to it), so it can be set up again from sync or a backup. It does not touch the shared settings or the transaction stores, on this device or any other.
+**Forgotten it?** Erase this device: it removes the security key and all credentials saved on this device (the passwords, keys and tokens of WebDAV, S3, the proxy and other services, and the sync group), so you can set a new key and enter them again. Connection addresses, other settings and all your data stay. It does not affect other devices.
 
 ## Sync
 

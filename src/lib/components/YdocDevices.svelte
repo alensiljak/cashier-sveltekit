@@ -83,8 +83,13 @@
 					Notifier.error(`Record ${bad.id} that came in is not valid (${bad.reason}) (${kind})`);
 				}
 				for (const g of r.gaps) {
+					Notifier.info(
+						`Delta ${g.expected} of ${g.deviceId} is missing from the folder; the rest is merged (${kind})`
+					);
+				}
+				for (const deviceId of r.waiting) {
 					Notifier.error(
-						`Delta ${g.expected} of ${g.deviceId} is missing from the folder; later changes are not merged yet (${kind})`
+						`Some changes of ${deviceId} cannot be applied yet, as earlier ones are missing (${kind})`
 					);
 				}
 			}
@@ -208,9 +213,9 @@
 			<li class="flex items-center gap-2">
 				<div class="flex-1 min-w-0">
 					<div class="flex items-center gap-2">
-						<span class="flex min-w-0 items-baseline font-medium"
-							><DeviceLabel name={label(d)} fingerprint={d.fingerprint} /></span
-						>
+						<span class="flex min-w-0 items-baseline font-medium">
+							<DeviceLabel name={label(d)} fingerprint={d.fingerprint} />
+						</span>
 						{#if d.status === 'trusted'}
 							<span class="badge badge-success badge-sm">trusted</span>
 							{#if d.readOnly}
@@ -251,8 +256,8 @@
 	</ul>
 
 	<p class="text-xs text-base-content/50">
-		Data is merged only from trusted devices. If other devices have uploaded shared settings, trust at
-		least one of them, or yours are not synced.
+		Data is merged only from trusted devices. If other devices have uploaded shared settings, trust
+		at least one of them, or yours are not synced.
 	</p>
 	<a href="/sync/devices" class="link text-xs">Manage trusted devices</a>
 </div>
@@ -270,9 +275,7 @@
 					that record.
 				</p>
 			{:else}
-				<p class="py-2 text-sm">
-					Records from this device will be merged into your working set.
-				</p>
+				<p class="py-2 text-sm">Records from this device will be merged into your working set.</p>
 			{/if}
 			<p class="pb-2 text-sm">
 				<span class="flex items-baseline">
