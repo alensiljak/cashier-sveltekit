@@ -43,7 +43,7 @@ The removed device **signs out** when it learns of the removal. It does so the n
 
 - It removes **all its saved credentials**: those of S3, WebDAV, the proxy and TURN servers, API keys, bank and broker tokens and sessions, the [security key](/help/storage-encryption) and the sync group. Addresses and other connection details stay.
 - It keeps its data, and what it needs to recognise your security key.
-- It shows a notice on the Sync, Devices and Peer Sync pages that says which device removed it.
+- Its [notifications](/help/home) say which device removed it.
 
 A device can be removed by one it has never trusted, such as a new phone that replaces your only, lost one. So **anyone who can write to your storage can sign a device out**. A bucket or folder that is empty, replaced or unreachable never does.
 

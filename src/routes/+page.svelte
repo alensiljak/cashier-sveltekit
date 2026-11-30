@@ -1,6 +1,5 @@
 <script lang="ts">
 	import JournalCard from '#lib/components/JournalCard.svelte';
-	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import ScanSearchIcon from '@lucide/svelte/icons/scan-search';
@@ -24,15 +23,13 @@
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import { recheckOpfsStale } from '#lib/services/opfsMetaCheck';
 	import { reloadLedgerFromOpfs } from '#lib/services/ledgerReload';
+	import { ledgerStale } from '#lib/services/noticeStore';
 	import LedgerStatusIndicator from '#lib/components/LedgerStatusIndicator.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 
 	let cards: Array<Component> = $state([]);
 	let hasErrors = $state(false);
 	let isValidated = $state(false);
-	let isStale = $state(false);
-	let showStaleDialog = $state(false);
-	let isReloading = $state(false);
 
 	onMount(async () => {
 		// display the cards ordered.
@@ -99,22 +96,14 @@
 		await goto('/tx/quick-entry');
 	}
 
+	// The result shows in the notifications.
 	async function handleManualCheck() {
-		isStale = false;
-		recheckOpfsStale().then((stale) => {
-			isStale = stale;
-		});
+		ledgerStale.set(false);
+		ledgerStale.set(await recheckOpfsStale());
 	}
 
 	async function handleReload() {
-		isReloading = true;
-		try {
-			await reloadLedgerFromOpfs();
-			isStale = false;
-			showStaleDialog = false;
-		} finally {
-			isReloading = false;
-		}
+		await reloadLedgerFromOpfs();
 	}
 </script>
 
@@ -122,24 +111,6 @@
 	<Toolbar>
 		{#snippet actions()}
 			<LedgerStatusIndicator validated={isValidated} {hasErrors} />
-			{#if isStale}
-				<button
-					class="btn btn-ghost btn-circle hover-transparent h-12 w-12"
-					title="Ledger files have changed — tap to reload"
-					onclick={() => (showStaleDialog = true)}
-				>
-					<RefreshCwIcon size={22} class="text-warning" />
-				</button>
-			{/if}
-			{#if hasErrors}
-				<button
-					class="btn btn-ghost btn-circle hover-transparent h-12 w-12"
-					title="Validation errors found"
-					onclick={() => goto('/util/validation')}
-				>
-					<CircleAlert size={22} class="text-error" />
-				</button>
-			{/if}
 			<HelpButton topic="home" />
 		{/snippet}
 		{#snippet menuItems()}
@@ -159,29 +130,4 @@
 		<!-- FAB -->
 		<Fab Icon={PlusIcon} ariaLabel="Add" onclick={onQuickEntry} />
 	</section>
-
-	{#if showStaleDialog}
-		<div class="modal modal-open">
-			<div class="modal-box">
-				<h3 class="font-bold text-lg">Ledger files updated</h3>
-				<p class="py-3 text-sm">
-					One or more ledger files have changed since the last load. Reload now to update the ledger
-					and rebuild the cache?
-				</p>
-				<div class="modal-action">
-					<button class="btn" onclick={() => (showStaleDialog = false)} disabled={isReloading}>
-						Not now
-					</button>
-					<button class="btn btn-primary" onclick={handleReload} disabled={isReloading}>
-						{#if isReloading}
-							Reloading…
-							<span class="loading loading-spinner loading-sm"></span>
-						{:else}
-							Reload
-						{/if}
-					</button>
-				</div>
-			</div>
-		</div>
-	{/if}
 </main>

@@ -20,6 +20,9 @@
 
 	let { children } = $props();
 
+	// The notifications read the stores, so they wait until the app has started.
+	let started = $state(false);
+
 	// Set before any page can run an operation that removes or replaces data.
 	setSafetyHook(async (operation) => {
 		const { safetySnapshot } = await import('#lib/services/history/history');
@@ -69,6 +72,8 @@
 		} catch (err) {
 			console.error('App initialization failed:', err);
 		}
+		// Whether or not the engine started, as most notices do not need it.
+		started = true;
 		// Whether or not the engine started, as the history does not need it either.
 		void import('#lib/services/history/history')
 			.then(({ watchHistory }) => watchHistory())
@@ -193,6 +198,12 @@
 {#if $settingsQuestion}
 	{#await import('#lib/components/SettingsQuestionDialog.svelte') then { default: Dialog }}
 		<Dialog />
+	{/await}
+{/if}
+
+{#if started}
+	{#await import('#lib/components/NotificationCenter.svelte') then { default: NotificationCenter }}
+		<NotificationCenter />
 	{/await}
 {/if}
 

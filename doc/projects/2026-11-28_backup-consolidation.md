@@ -314,7 +314,7 @@ except for the test by hand and what is noted below. The e2e tests have not been
 - [x] Tests of signing out (`tests/unit/signOut.test.ts`): a removal by a device that the removed one never trusted, no sign-out for missing data or unreachable storage, and entering the secrets again. Not tested: the removal over Peer Sync
 - [ ] By hand, with S3 and WebDAV, encrypted and readable: remove a second device, then sync on it; the notice, the credentials that are gone, and nothing uploaded; enter the secrets again. Also with Peer Sync connected
 - [x] Joining again after a removal. Devices read past missing numbers, remember them and read them if they turn up; a snapshot says which it lacks. Instead of uploading its whole state after a removal, a device compares the storage with its own data, also when files it relied on are gone, and uploads the difference as a `.repair` delta (`sync/deltaSync.ts`, `sync/numberRanges.ts`). Only the removing device writes the removal record, and a device that approves again deletes it. **Erase this device** removes credentials only, so the upload numbers stay
-- [x] The notice about missing changes on the Sync page, with **Dismiss** (`services/missingChanges.ts`). Step 21 moves it to the notifications
+- [x] The notice about missing changes on the Sync page, with **Dismiss** (`services/missingChanges.ts`). Step 21 moved it to the notifications
 - [ ] By hand, with S3 and WebDAV: remove a device, change something on it while it is away, approve it again and sync all; delete one delta file in the storage and check the notice, then **Sync now** on its device
 - [x] Removing when the newest snapshot is signed by the removed device and this device does not trust it. `removeDevice` refuses, which stays: such a case stops with an error
 - [x] Review what becomes of the notice about the previous device after a restore. **Decided with the user:** nothing is automated or destructive. The notice and the recording are removed; the user sorts the old device out with **Trust**, **Sync now** and **Remove**. A record still unanswered is dropped before it could be retired (`services/restoredDevice.ts`, `tests/unit/restoredDevice.test.ts`)
@@ -325,11 +325,10 @@ except for the test by hand and what is noted below. The e2e tests have not been
 [Design](../backup.md#joining-a-device).
 
 - [ ] After approval, send the chosen connections, the security key, the trusted devices and the sync group secret
-- [ ] The QR code, with a small library; agree on the library first
 - [ ] Initialize the new device from storage or from the peer
 - [ ] The way without another device, from onboarding
 - [ ] Tests: nothing is sent before approval or in the link; what is not chosen is not sent
-- [ ] By hand: join a phone by scanning the code
+- [ ] By hand: join a phone with a shared link
 
 ## Step 20: documentation and release
 
@@ -341,17 +340,21 @@ except for the test by hand and what is noted below. The e2e tests have not been
 
 ## Step 21: notification bell
 
-A task of its own. Needs the state of the upload queue (step 14).
+[Design](../backup.md#notifications). Done before steps 19 and 20, as it is more useful. Needs the
+state of the upload queue (step 14). The e2e tests have not been run since the change.
 
-- [ ] A bell in the toolbar that opens one list, instead of an icon for each kind of notice
-- [ ] The bell is hidden when there is nothing to show
-- [ ] Proposed: a badge counts what needs attention, such as failed uploads, conflicts, device approvals, book validation errors and due reminders. A small up arrow shows waiting uploads, which can be previewed and uploaded from the list
-- [ ] Proposed: the entries follow the current state and disappear once resolved
+- [x] A bell in the toolbar that opens one list, instead of an icon for each kind of notice (`NotificationBell.svelte`, `NotificationCenter.svelte`)
+- [x] The bell is hidden when there is nothing to show
+- [x] A badge counts what needs attention. A small up arrow shows waiting uploads, which can be previewed and uploaded from the list
+- [x] The entries follow the current state and disappear once resolved (`services/notices.ts`, `services/noticeSources.ts`)
+- [x] What was shown separately is in the list: the Home icons for validation errors and changed files, and the notices about being signed out, removed devices and missing changes, which left the Sync, Devices and Peer Sync pages. Introduced devices and pending deletions are listed too, and keep their cards. Also: failed uploads, checks and syncs, files to review, incoming changes, an old sync and due transactions
+- [x] Tests: the entries (`tests/unit/notices.test.ts`), the bell and the list (`tests/components/notifications.test.ts`)
+- [ ] By hand, also on a phone: the bell with a failed and a waiting upload; **Check files** after changing a ledger file; an introduced device; a due transaction, which goes away once entered; the notices after a removal, on both devices
 
 ## Later
 
 - A directory on the computer's disk as a sync channel
-- Scanning the QR code inside the app
+- The invitation link as a QR code. **Decided with the user:** sharing the link is enough for now
 
 ## Found in the current code
 

@@ -42,9 +42,14 @@ Shows the top 5 Expense categories for the current period as bars sized by amoun
 
 Tap the **+** button (bottom-right) to record a new transaction.
 
-## File status icons
+## Notifications
 
-The toolbar may show two extra icons when relevant:
+A **bell** appears in the toolbar of every page when something is pending, and is hidden otherwise. Tap it for the list.
 
-- A spinning refresh icon while the app checks whether your ledger files changed on disk since they were last loaded. This check also runs automatically in the background — the icon appears once it finds a difference. You can also trigger it manually from the toolbar menu's **Check Files** item.
-- A warning icon if validation errors were found in your Beancount files — tap it to see the details of what's invalid.
+- The **number** on it counts what needs you: failed uploads, checks and syncs; Beancount files to review; devices that wait for your approval; news that [this or another device was removed](/help/devices), and data still to delete; [missing changes](/help/sync); validation errors in your ledger; changed ledger files; scheduled transactions that are due today or overdue; and a long time without a sync.
+- A small **up arrow** shows that something waits to be uploaded. The list has **Preview** and **Upload now** for it.
+- Changes that wait to be downloaded are listed too, but not counted.
+
+An entry goes away once it is resolved. News, such as a removed device, stays until you tap **Dismiss**. The list contacts no channel: what a check or sync found is shown from the last one since the app was started.
+
+Whether your ledger files changed is looked for only when you choose **Check files** in the Home toolbar menu. If they did, the list offers **Reload**.

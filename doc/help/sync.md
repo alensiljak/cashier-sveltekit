@@ -18,7 +18,7 @@ Some things wait for you, and Cashier says how many: a file changed on both side
 
 ## Missing changes
 
-Sync saves changes to S3 and WebDAV as numbered files. If one is missing, Cashier merges everything it can, and the Sync page says whose changes are missing. Run **Sync now** on that device, then on this one: it notices that its file is gone and uploads the changes again. The file is also merged if it turns up later.
+Sync saves changes to S3 and WebDAV as numbered files. If one is missing, Cashier merges everything it can, and the [notifications](/help/home) say whose changes are missing. Run **Sync now** on that device, then on this one: it notices that its file is gone and uploads the changes again. The file is also merged if it turns up later.
 
 - If **later changes cannot be applied** without the missing ones, the notice says so. It stays until they arrive.
 - Otherwise you can **Dismiss** it, for example if you know the changes have reached you another way.
@@ -27,7 +27,7 @@ Sync saves changes to S3 and WebDAV as numbered files. If one is missing, Cashie
 
 Changes to the shared settings, the working set and the scheduled transactions wait on the device until they are uploaded to S3 or WebDAV, each of which has its own list. They are kept when you close the app. Beancount files are not part of it: they are transferred by **Sync now**, or from the channel's page.
 
-The Sync page and the home screen show how many changes wait. On the channel's page, **Preview** lists them, also without a connection, and **Upload now** sends them. A deleted record shows only as **Deleted record**, as nothing of its content is kept; a deleted shared setting also shows its name.
+The Sync page, the home screen and the [notifications](/help/home) show how many changes wait. On the channel's page, **Preview** lists them, also without a connection, and **Upload now** sends them. A deleted record shows only as **Deleted record**, as nothing of its content is kept; a deleted shared setting also shows its name.
 
 **Upload changes automatically**, on the S3 and WebDAV configuration pages, sends them 2 minutes after your last change. You can set another time, which applies to both. An upload is also tried when you leave the app, when the connection returns and when the app starts. A phone may not let the one on leaving finish; the changes then go at the next chance. A failed upload is tried again after 1, 5, 15 and then every 30 minutes, and **Retry** or **Upload now** tries at once. When Cashier needs an answer from you first, for example for the security key, it does not retry on a timer. Automatic upload does not download.
 

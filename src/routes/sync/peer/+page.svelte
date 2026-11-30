@@ -25,8 +25,6 @@
 	import { pullFiles } from '#lib/sync/pullFiles';
 	import InviteDialog from '#lib/components/InviteDialog.svelte';
 	import IntroductionRequests from '#lib/components/IntroductionRequests.svelte';
-	import EvictionNotices from '#lib/components/EvictionNotices.svelte';
-	import SignedOutNotice from '#lib/components/SignedOutNotice.svelte';
 	import { encodeInvite, parseInvite } from '#lib/sync/invite';
 	import { goto } from '$app/navigation';
 	import { peerConnection } from '#lib/sync/peerConnection.svelte';
@@ -716,10 +714,6 @@
 				</div>
 			</div>
 		{/if}
-
-		<SignedOutNotice />
-
-		<EvictionNotices {presence} />
 
 		<IntroductionRequests {presence} />
 

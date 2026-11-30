@@ -3,6 +3,7 @@
 	import Menu from '@lucide/svelte/icons/menu';
 	import type { Snippet } from 'svelte';
 	import { desktopNavVisible, drawerState } from '#lib/data/mainStore';
+	import NotificationBell from './NotificationBell.svelte';
 
 	// Props
 	type Props = {
@@ -41,6 +42,9 @@
 		</div>
 		<div class="flex-1">
 			<p class="w-full pl-0 text-xl leading-7 font-bold">{title}</p>
+		</div>
+		<div class="flex-none">
+			<NotificationBell />
 		</div>
 		{#if actions}
 			<div class="flex-none">

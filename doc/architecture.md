@@ -70,6 +70,11 @@ the Full Journal and reverted as inconsistent with the device journal.
 
   See `ScheduleEditor.svelte` and `src/routes/sync/peer/+page.svelte`.
 
+- **Notifications:** pending items and notices go to the toolbar bell, not to an
+  icon or banner of their own. Add a source in `services/noticeSources.ts` (saved
+  state) or `NotificationCenter.svelte` (state of this session), and its entry in
+  `services/notices.ts`. See [Notifications](backup.md#notifications).
+
 - **Toolbar overflow menu:** `Toolbar.svelte` takes an optional `menuItems`
   snippet; when given, it shows a kebab (`⋮`) dropdown. Use it for page-specific
   actions that don't merit a permanent toolbar icon. Define the snippet at the

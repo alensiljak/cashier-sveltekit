@@ -7,9 +7,11 @@
 
 import fullLedgerService from '#lib/services/ledgerWorkerClient';
 import { saveOpfsMetaSnapshot } from '#lib/services/opfsMetaCheck';
+import { ledgerStale } from '#lib/services/noticeStore';
 
 /** Free and re-parse the ledger from OPFS, then rebase the staleness snapshot. */
 export async function reloadLedgerFromOpfs(): Promise<void> {
 	await fullLedgerService.invalidate();
 	await saveOpfsMetaSnapshot();
+	ledgerStale.set(false);
 }

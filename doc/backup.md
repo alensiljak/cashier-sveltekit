@@ -248,9 +248,30 @@ Changes wait in a saved queue for each channel. Several channels can be on. The 
 
 The automatic upload is the main insurance: a second copy off the device soon after a change. The queue holds only changes, and is not a copy of the data.
 
+What waits, and a failed upload, are also in the [notifications](#notifications).
+
 The preview needs no connection. A deletion shows as **Deleted record**: Yjs keeps the ID of a deleted record and nothing of its content, and saving a copy for the preview would be more state to keep right. For a shared setting the ID is its name, which is shown.
 
 If remote storage is lost, replaced or empty, the app pauses and asks. It can tell by the marker: it is gone, or its ID is another one. Files without a marker are asked about too. The user reconnects or chooses other storage and initializes it from this device. This **discards the saved sync and upload progress** of the channel, or the app would think the data is already there. The user reenters secrets as needed.
+
+### Notifications
+
+One bell in the toolbar of every page opens one list of what is pending. It replaces separate icons and the banners on the Sync, Devices and Peer Sync pages. It is hidden when the list is empty.
+
+| In the list                                                        | Counted by the badge | Goes away                      |
+| ------------------------------------------------------------------ | -------------------- | ------------------------------ |
+| this device was removed; another device was removed                | yes                  | dismissed                      |
+| a device waits for approval; data of removed devices still pending | yes                  | resolved                       |
+| missing changes                                                    | yes                  | found, or dismissed if allowed |
+| a failed upload, check or sync; Beancount files to review          | yes                  | resolved                       |
+| validation errors; changed ledger files                            | yes                  | resolved                       |
+| scheduled transactions due or overdue; no sync for too long        | yes                  | resolved                       |
+| changes or history snapshots waiting to be uploaded (an up arrow)  | no                   | uploaded                       |
+| changes a check found waiting to be downloaded or exchanged        | no                   | synced                         |
+
+- The entries are made from the current state; no list of notifications is saved.
+- The list contacts no channel. What a check or sync found is known for the running session only. Changed ledger files are looked for only on **Check files**.
+- The pages where something is managed keep their own view: introduced devices and pending deletions have their actions there, and the Sync page shows each channel's status.
 
 ### Encryption in remote storage
 
@@ -397,7 +418,7 @@ When the security key is set or changed, a notice says that files saved earlier 
 
 ### By invitation
 
-1. On a device of the group, **Add a device** shows a link, also as a QR code. The phone's camera app can scan it. The code is made in the app, with a small library, and no online service sees it. If the link opens in the wrong browser, it can be pasted into the right one. Scanning inside the app can come later.
+1. On a device of the group, **Add a device** shows a link, which the user shares with the new device. If it opens in the wrong browser, it can be pasted into the right one. A QR code can come later.
 2. The new device opens it. The link only establishes the connection and holds no credentials. It works once and expires, so a leaked one only lets someone ask.
 3. The existing device shows the new one's name and fingerprint. The user chooses what to send, and approves. Sync connections are selected; other credentials are not. Approving asks for the security key.
 4. The existing device sends the choice, the security key, the trusted devices and the sync group secret.
@@ -472,7 +493,7 @@ A device **never waits for a missing number**: it takes every delta it has not r
 - **A snapshot says what it lacks**: besides the last number of each device, the numbers below it that it does not include. A device that takes it remembers them too, and compaction never deletes a delta that the snapshot lacks. So missing numbers do not stop compaction. While something is held back, there is none.
 - **A repair delta**, the upload that follows a comparison, is named `<device>.<seq>.repair.upd`. With the rest of the storage it holds all its device held, so its readers no longer miss that device's earlier numbers. A device whose own files are gone uploads one even if the storage has their content some other way, for this reason.
 
-**The user is told** about missing numbers on the Sync page, to run **Sync now** on the device that wrote them. The entry is gone once a sync finds the changes. It can be dismissed, unless later changes wait for the missing ones: no repair may come, for instance when another device has already restored the content. Numbers before the first one ever read of a device are not reported, as a device that joined again starts there.
+**The user is told** about missing numbers in the [notifications](#notifications), to run **Sync now** on the device that wrote them. The entry is gone once a sync finds the changes. It can be dismissed, unless later changes wait for the missing ones: no repair may come, for instance when another device has already restored the content. Numbers before the first one ever read of a device are not reported, as a device that joined again starts there.
 
 Cases that these rules do not cover stop with an error, for the user to decide.
 
@@ -633,6 +654,7 @@ These belong in the help pages too.
 - shared settings as a CRDT document on the device, and destroying it
 - status and Sync now for all the data of a channel; the same page for S3 and WebDAV
 - the upload queue: indicator, preview, delay, tries on leaving, reconnect and start, and retries
+- the notification bell, with one list of what is pending
 - history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen
 - copies of the history in the channels, their conversion, and downloading one from the History screen
 - signed files and snapshots; the browser says who signed one, warns, and refuses a wrong signature
@@ -640,7 +662,7 @@ These belong in the help pages too.
 
 ### Not built
 
-- sending connections and the security key at joining, and the QR code
+- sending connections and the security key at joining
 - a listed device as a source
 
 Until the new parts are built, the app behaves as the help pages describe.
