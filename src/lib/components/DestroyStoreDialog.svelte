@@ -23,9 +23,11 @@
 	interface Props {
 		target: DocKind;
 		onclose: (destroyed: boolean) => void;
+		/** Destroys the store and then loads other data into it, in place of only destroying it. */
+		replace?: () => Promise<void>;
 	}
 
-	let { target, onclose }: Props = $props();
+	let { target, onclose, replace }: Props = $props();
 
 	const TARGETS = {
 		xacts: { label: 'working set', section: 'workingSet' },
@@ -75,17 +77,19 @@
 			if (await checkTabs()) return;
 			// Live sync would bring the data straight back, or send what happens next.
 			if (peerConnection.presence.isInRoom) await peerConnection.disconnect();
-			if (target === 'settings') await destroySharedSettings();
+			if (replace) await replace();
+			else if (target === 'settings') await destroySharedSettings();
 			else if (target === 'xacts') await destroyLocalStore(target, await getXactStore());
 			else await destroyLocalStore(target, await getScxStore());
 		} catch (e) {
-			Notifier.error(`Could not destroy the store: ${e instanceof Error ? e.message : e}`);
+			const what = replace ? 'destroy and load the store' : 'destroy the store';
+			Notifier.error(`Could not ${what}: ${e instanceof Error ? e.message : e}`);
 			return;
 		} finally {
 			busy = false;
 		}
 
-		Notifier.success(`Destroyed on this device: ${label}.`);
+		Notifier.success(`Destroyed on this device${replace ? ', then loaded' : ''}: ${label}.`);
 		onclose(true);
 		// The book file is a shared setting.
 		if (target !== 'scx') {

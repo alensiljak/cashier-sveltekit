@@ -16,5 +16,5 @@ The search bar below the toolbar filters the list by payee and remarks as you ty
 
 Use the toolbar menu (⋮) for:
 
-- **Backup / Restore** — opens the [Backup](/help/backup) screen, which saves and restores scheduled transactions along with your other data.
+- **Backup / Restore** — opens the [Backup](/help/backup) screen, which saves scheduled transactions along with your other data, and links to Restore.
 - **Calendar** — open the [Calendar](/help/scheduled-calendar) view of scheduled transactions.

@@ -21,11 +21,10 @@ import {
 	encodeBackup,
 	fileOrigin,
 	needsWarning,
-	previewRestore,
-	previewRestoredPeers,
 	restoreBackup,
 	WrongSignatureError
 } from '#lib/services/backup';
+import { openFileSource } from '#lib/services/source';
 import { encodeSnapshot } from '#lib/services/backup/write';
 import { CrdtScxStore } from '#lib/storage/crdtScxStore';
 import { CrdtSettingsStore } from '#lib/storage/crdtSettingsStore';
@@ -176,8 +175,7 @@ describe('a wrong signature', () => {
 	async function refused(content: string) {
 		await scxStore.clear();
 		await expect(fileOrigin(content)).rejects.toThrow(WrongSignatureError);
-		await expect(previewRestore(content)).rejects.toThrow(WrongSignatureError);
-		await expect(previewRestoredPeers(content)).rejects.toThrow(WrongSignatureError);
+		await expect(openFileSource('x.json', content)).rejects.toThrow(WrongSignatureError);
 		await expect(restoreBackup(content)).rejects.toThrow(WrongSignatureError);
 		expect(await scxStore.count()).toBe(0);
 	}

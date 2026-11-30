@@ -7,36 +7,18 @@
  *
  * Opening a source never writes anything, anywhere.
  */
+import * as Y from 'yjs';
 import type { DataSection } from '#lib/services/backup/write';
+import type { SourceInfo } from './sourceInfo';
 import { openBackupContent, fileOrigin, type FileOrigin } from '#lib/services/backup';
 import type { BackupData } from '#lib/services/backup/model';
-import type { ScheduledTransaction } from '#lib/data/model';
 import { snapshotContent } from '#lib/services/history/history';
 import { downloadSnapshot } from '#lib/services/history/copies';
 import { remoteState, type CrdtItem } from '#lib/services/folder/crdtSync';
 import type { Folder } from '#lib/services/folder/storage';
 import { peerConnection } from '#lib/sync/peerConnection.svelte';
 
-export type SourceKind = 'file' | 'snapshot' | 'remote' | 'peer';
-
-export interface SourceInfo {
-	kind: SourceKind;
-	/** As shown: a file's name, "Snapshot from 12 Nov, 14:02", "the S3 bucket", a peer's name. */
-	label: string;
-	/** Signed-by information; only a file or a snapshot is signed. */
-	origin?: FileOrigin;
-	/** When the source was made, as far as it says itself; a file or snapshot only. */
-	createdAt?: string;
-	/** The three sections' raw Yjs state; a section the source does not hold is left out. */
-	states: Partial<Record<DataSection, Uint8Array>>;
-	/** The scheduled transactions as a list without history (older files and snapshots). */
-	scxList?: ScheduledTransaction[];
-	/**
-	 * Everything else a restore of This device and the credentials needs. Only a file or a
-	 * snapshot can hold them; remote storage and a peer never do (doc/backup.md#data).
-	 */
-	full?: BackupData;
-}
+export type { SourceInfo, SourceKind } from './sourceInfo';
 
 const CRDT_ITEM_OF: Record<DataSection, CrdtItem> = {
 	settings: 'settings',
@@ -44,14 +26,16 @@ const CRDT_ITEM_OF: Record<DataSection, CrdtItem> = {
 	scx: 'scheduled'
 };
 
-/** The sections a `BackupData` holds, as raw Yjs state (or a list, for the scx legacy case). */
-function statesOf(data: BackupData): Pick<SourceInfo, 'states' | 'scxList'> {
+/** The sections a `BackupData` holds, as raw Yjs state, or as a list for older files. */
+function statesOf(data: BackupData): Pick<SourceInfo, 'states' | 'settingsList' | 'scxList'> {
 	const states: Partial<Record<DataSection, Uint8Array>> = {};
 	if (data.settingsState) states.settings = data.settingsState;
 	if (data.workingSet) states.workingSet = data.workingSet;
 	if (data.scx && 'state' in data.scx) states.scx = data.scx.state;
 	const scxList = data.scx && 'list' in data.scx ? data.scx.list : undefined;
-	return { states, scxList };
+	// An empty settings list is not restored.
+	const settingsList = !data.settingsState && data.settings?.length ? data.settings : undefined;
+	return { states, settingsList, scxList };
 }
 
 /** A file or snapshot's content, opened as a source. `label` names it for the browser. */
@@ -91,11 +75,19 @@ export async function openChannelSnapshotSource(folder: Folder, name: string): P
 const snapshotLabel = ({ createdAt, label }: Pick<SourceInfo, 'createdAt' | 'label'>): string =>
 	createdAt ? `Snapshot from ${new Date(createdAt).toLocaleString()}` : label;
 
+/**
+ * Whether a state was ever written to. Remote storage and a peer answer for a section they do not
+ * have with an empty document, which as a source would look as if everything had been deleted.
+ */
+const holdsAnything = (state: Uint8Array): boolean =>
+	Y.decodeStateVector(Y.encodeStateVectorFromUpdate(state)).size > 0;
+
 /** Remote storage's current data for the three CRDT sections. Nothing is written locally. */
 export async function openRemoteSource(folder: Folder): Promise<SourceInfo> {
 	const states: Partial<Record<DataSection, Uint8Array>> = {};
 	for (const section of Object.keys(CRDT_ITEM_OF) as DataSection[]) {
-		states[section] = await remoteState(folder, CRDT_ITEM_OF[section]);
+		const state = await remoteState(folder, CRDT_ITEM_OF[section]);
+		if (holdsAnything(state)) states[section] = state;
 	}
 	return { kind: 'remote', label: folder.label, states };
 }
@@ -109,7 +101,8 @@ export async function openPeerSource(trysteroId: string, name: string): Promise<
 	const states: Partial<Record<DataSection, Uint8Array>> = {};
 	for (const section of Object.keys(kinds) as DataSection[]) {
 		try {
-			states[section] = await peerConnection.fetchRemoteState(kinds[section], trysteroId);
+			const state = await peerConnection.fetchRemoteState(kinds[section], trysteroId);
+			if (holdsAnything(state)) states[section] = state;
 		} catch {
 			// Not trusted, offline, or not set up there: left out.
 		}

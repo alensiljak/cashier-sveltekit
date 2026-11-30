@@ -2,13 +2,13 @@
 	/**
 	 * Opens a source and browses it (doc/backup.md#the-browser). A file is chosen here; a snapshot,
 	 * remote storage or a peer is opened from its own page (History, S3/WebDAV, Peer Sync), which
-	 * sets `pendingSource` and navigates here. This device, peers and credentials of a file are
-	 * still restored on `/sync/backup-file`.
+	 * sets `pendingSource` and navigates here.
 	 */
 	import { onMount } from 'svelte';
 	import FileUpIcon from '@lucide/svelte/icons/file-up';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import SourceBrowser from '#lib/components/SourceBrowser.svelte';
+	import RestoredDeviceNotice from '#lib/components/RestoredDeviceNotice.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import * as BackupService from '#lib/services/backup';
 	import { openFileSource } from '#lib/services/source';
@@ -34,8 +34,12 @@
 	});
 
 	async function openFile(name: string, bytes: Uint8Array<ArrayBuffer>, key?: string) {
-		const { content } = await BackupService.decodeBackup(bytes, key);
-		source = await openFileSource(name, content);
+		const { content, compressed, encrypted } = await BackupService.decodeBackup(bytes, key);
+		const openedWithSecurityKey = encrypted && BackupService.fileLock(bytes) === 'securityKey';
+		source = {
+			...(await openFileSource(name, content)),
+			file: { compressed, encrypted, openedWithSecurityKey }
+		};
 		lockedFile = undefined;
 		fileKey = '';
 	}
@@ -77,15 +81,14 @@
 			{/snippet}
 		</Toolbar>
 		<div class="mx-auto max-w-2xl p-4">
+			<RestoredDeviceNotice />
 			<p class="text-sm opacity-70">
-				Open a source to browse it, bring back selected records, or destroy and load it. A
-				snapshot, remote storage or a peer is opened from History, S3/WebDAV or Peer Sync. This
-				device, peers and credentials of a file are restored on the <a
-					href="/sync/backup-file"
-					class="link">Backup</a
-				> page.
+				Choose a backup file to see what it holds and restore from it. Opening it changes nothing.
+				To restore from a snapshot, your remote storage or another device, open it from History, S3,
+				WebDAV or Peer Sync.
 			</p>
 			<input
+				id="restore-file"
 				bind:this={fileInput}
 				type="file"
 				name="files"
@@ -120,7 +123,12 @@
 						bind:value={fileKey}
 					/>
 					<div class="flex justify-end gap-4">
-						<button type="button" class="btn btn-ghost" disabled={busy} onclick={() => (lockedFile = undefined)}>
+						<button
+							type="button"
+							class="btn btn-ghost"
+							disabled={busy}
+							onclick={() => (lockedFile = undefined)}
+						>
 							Cancel
 						</button>
 						<button type="submit" class="btn btn-primary" disabled={busy || !fileKey}>

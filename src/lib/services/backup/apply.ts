@@ -103,26 +103,6 @@ function countChanges(changes: { action: 'add' | 'update' | 'delete' }[]): Store
 const getStore = (section: StoreSection) =>
 	section === 'scx' ? getReadyScxStore() : getXactStore();
 
-/** What restoring the transaction stores of `data` would do now. Nothing is written to them. */
-export async function previewStores(data: BackupData): Promise<StoreOutcomes> {
-	const result: StoreOutcomes = {};
-	if (data.scx && 'list' in data.scx) {
-		const missing = await (await getReadyScxStore()).missingFrom(data.scx.list);
-		result.scx = { ...NOTHING, added: missing.length };
-	}
-	const states: [StoreSection, Uint8Array | undefined][] = [
-		['scx', data.scx && 'state' in data.scx ? data.scx.state : undefined],
-		['workingSet', data.workingSet]
-	];
-	for (const [section, state] of states) {
-		if (!state) continue;
-		const store = await getStore(section);
-		if (await store.wouldIgnore(state)) result[section] = { ...NOTHING, ignored: true };
-		else result[section] = countChanges((await store.previewImport([state]))[0]);
-	}
-	return result;
-}
-
 /** Merges a saved state into a store, and says what that did. */
 async function mergeState(section: StoreSection, state: Uint8Array): Promise<StoreOutcome> {
 	const store = await getStore(section);

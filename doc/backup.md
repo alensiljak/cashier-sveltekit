@@ -88,10 +88,17 @@ A source is one of:
 - **remote storage**'s current data, read without starting a sync
 - a **peer**'s current data, read without merging it
 
-A snapshot and a saved file can also hold **This device** and the credentials, which the browser
-leaves to the existing restore of those; a snapshot never holds credentials. Remote storage and a
-peer never carry either, as neither syncs (see [Data](#data)): browsing them only ever concerns the
-three sections above.
+A saved file can also hold **This device** and the credentials, which have a section of their own.
+It is not compared record by record: restoring overwrites and adds what is chosen (see
+[This device](#this-device)). A snapshot holds neither. Remote storage and a peer never carry
+either, as neither syncs (see [Data](#data)).
+
+Where none of the three synced stores has ever held anything, as on a new device, **Initialize
+all** loads what is chosen of the source at once, everything it holds being chosen at first. It is
+there so that setting up a device takes one step.
+
+Of the records, **all** means those the source would add or change. One that only this device has is
+marked as deleted, and is chosen by itself, so that records added after a snapshot stay.
 
 Opening a source never writes anything. What it offers next follows from [the
 table above](#initialize) and from whether the store the browser is opening the source into has
@@ -125,7 +132,7 @@ The shared settings are a CRDT document with one entry for each setting, like th
   - What the waiting is for: a device that has met a storage merges what comes later without asking, as the newcomer has done the asking. A device that uploaded without comparing would skip that, and once it is trusted, one value would win without anyone being asked.
   - The app writes no settings by itself, or a new device would have values of its own and be asked.
 - Writing a value that is already there makes no change.
-- Until [initialize and the two restores](#the-operations) are built, the one restore does this: shared settings that hold nothing, as on a new device or after a destroy, load the file's saved state with its history, and so a later sync brings newer values without a question. Otherwise the file's values are written as new changes and nothing is deleted. A list, as older files hold, is always written as new changes. To get only what the file holds, the shared settings are destroyed first, as the other stores can be.
+- From a source, [Initialize](#initialize) and a full restore load the saved state of the shared settings with its history, so a later sync brings newer values without a question. A partial restore writes the chosen values as new changes. A list, as older files hold, is always written as new changes.
 - What comes in is tried on a copy first, and refused as a whole if it would leave an invalid entry or bring in a device setting, or would empty the settings. The shared settings are never reset.
 - Beancount files stay files, with conflict detection. A conflict or a deletion waits for the user.
 
@@ -534,14 +541,14 @@ These belong in the help pages too.
 
 | Built                                                                                                                                        | Not built                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | the browser and partial restore                                      |
-| one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | sending connections and the security key at joining, and the QR code |
-| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | signing out and joining again                                        |
-| one Devices page for all channels: trust, last activity and where each has data                                                              | a listed device as a source                                          |
+| delta sync for the two transaction stores and the shared settings, with S3 and WebDAV                                                        | sending connections and the security key at joining, and the QR code |
+| one folder library for S3 and WebDAV, with the same layout, and Beancount file sync over it                                                  | signing out and joining again                                        |
+| the folder interface (list, get, put, delete) implemented for OPFS, for later use by history                                                 | a listed device as a source                                          |
+| one Devices page for all channels: trust, last activity and where each has data                                                              |                                                                      |
 | the encryption choice per channel, the marker, conversion, storage made earlier, and the pause on lost or replaced storage                   |                                                                      |
 | destroy, and delta sync after it                                                                                                             |                                                                      |
 | backup file format 3 with groups, encryption of the whole file and all stores as saved state; formats 1 and 2 read                           |                                                                      |
-| restore that merges the stores, and loads or overwrites the shared settings; a set security key is kept                                      |                                                                      |
+| restore of This device and the credentials; a set security key is kept                                                                       |                                                                      |
 | checks on incoming shared settings; the offer to trust, and the question when settings meet                                                  |                                                                      |
 | conflict detection for Beancount files                                                                                                       |                                                                      |
 | pairing by invitation with approval; introductions                                                                                           |                                                                      |
@@ -552,8 +559,9 @@ These belong in the help pages too.
 | shared settings as a CRDT document on the device, and destroying it                                                                          |                                                                      |
 | status and Sync now for all the data of a channel; the same page for S3 and WebDAV                                                           |                                                                      |
 | the upload queue: indicator, preview, delay, tries on leaving, reconnect and start, and retries                                              |                                                                      |
-| history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen, which only lists them                  |                                                                      |
-| copies of the history in the channels, their conversion, and downloading one without a screen for it                                         | listing and opening other devices' snapshots on the History screen   |
-| signed files and snapshots; the restore page says who signed one, warns, and refuses a wrong signature                                       |                                                                      |
+| history on the device: automatic, safety and manual snapshots, Keep, removal, and the History screen                                         |                                                                      |
+| copies of the history in the channels, their conversion, and downloading one from the History screen                                         |                                                                      |
+| signed files and snapshots; the browser says who signed one, warns, and refuses a wrong signature                                            |                                                                      |
+| the browser for every source, with Initialize, partial restore and full restore of the three synced stores, and **Initialize all**           |                                                                      |
 
 Until the new parts are built, the app behaves as the help pages describe.

@@ -6,14 +6,7 @@
 	reader (readers/), which validates the file and converts it into `BackupData` (model.ts).
 	Writing (write.ts, latest version only) and restoring (apply.ts) exist once.
 */
-import {
-	applyBackup,
-	previewPeers,
-	previewStores,
-	type RestoreOptions,
-	type RestoreResult,
-	type StoreOutcomes
-} from './apply';
+import { applyBackup, type RestoreOptions, type RestoreResult } from './apply';
 import { decryptFile, fileLock } from './envelope';
 import { sectionsOf, type BackupData, type BackupSection } from './model';
 import { readV1 } from './readers/v1';
@@ -155,16 +148,6 @@ async function readVerified(content: string): Promise<BackupData> {
  * (`services/source.ts`): one with a wrong signature is refused, as for a restore.
  */
 export const openBackupContent = readVerified;
-
-/** What restoring a backup file would do to each transaction store it holds. */
-export async function previewRestore(content: string): Promise<StoreOutcomes> {
-	return previewStores(await readVerified(content));
-}
-
-/** How many trusted devices restoring a backup file would add. */
-export async function previewRestoredPeers(content: string): Promise<number> {
-	return previewPeers(await readVerified(content));
-}
 
 /**
  * Restores a backup file (see `applyBackup`). The file is validated before anything is written,

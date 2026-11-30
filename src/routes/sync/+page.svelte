@@ -6,6 +6,7 @@
 	import DatabaseIcon from '@lucide/svelte/icons/database';
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import FileDownIcon from '@lucide/svelte/icons/file-down';
+	import FileUpIcon from '@lucide/svelte/icons/file-up';
 	import HistoryIcon from '@lucide/svelte/icons/history';
 	import MonitorSmartphoneIcon from '@lucide/svelte/icons/monitor-smartphone';
 	import FolderOpenIcon from '@lucide/svelte/icons/folder-open';
@@ -320,8 +321,18 @@
 					<span class="min-w-0 flex-1">
 						<span class="block text-base font-semibold">Backup file</span>
 						<span class="block text-xs opacity-70">
-							Not sync: save a copy of your data as it is now, or restore one.
+							Not sync: save a copy of your data as it is now.
 						</span>
+					</span>
+					<ChevronRightIcon size={16} />
+				</a>
+			</li>
+			<li>
+				<a class="rounded-box bg-base-200 flex items-center gap-3 p-3" href="/sync/restore">
+					<FileUpIcon size={20} />
+					<span class="min-w-0 flex-1">
+						<span class="block text-base font-semibold">Restore</span>
+						<span class="block text-xs opacity-70">Bring data back from a backup file.</span>
 					</span>
 					<ChevronRightIcon size={16} />
 				</a>

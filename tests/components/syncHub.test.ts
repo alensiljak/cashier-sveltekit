@@ -76,6 +76,7 @@ describe('sync hub (/sync, no sync option selected)', () => {
 		expect(page.getByRole('link', { name: /Backup file/ }).getAttribute('href')).toBe(
 			'/sync/backup-file'
 		);
+		expect(page.getByRole('link', { name: /^Restore/ }).getAttribute('href')).toBe('/sync/restore');
 		expect(page.getByRole('link', { name: /Sync options/ }).getAttribute('href')).toBe(
 			'/settings#sync-options'
 		);

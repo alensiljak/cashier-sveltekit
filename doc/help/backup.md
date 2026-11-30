@@ -1,6 +1,6 @@
 # Backup
 
-The Backup screen saves your data and configuration to a file, and restores it later, for example on a new or cleaned phone. The file does not have to hold everything: you choose what goes in.
+The **Backup** screen saves your data and configuration to a file. The **Restore** screen opens such a file later, for example on a new or cleaned phone. The file does not have to hold everything: you choose what goes in.
 
 A backup is a copy of your data as it is at that moment. It does not change afterwards, and nothing happens until you restore it. It is not [Sync](/help/sync), which keeps exchanging changes between devices and so spreads deletions and mistakes too.
 
@@ -56,9 +56,19 @@ Older backups can hold a separate passphrase for S3 or WebDAV. Restoring them no
 
 ## Restore Backup
 
-On a new device, choose **Restore from backup** on the welcome screen. It sets up an empty app and opens the Backup screen.
+Open **Restore** from the menu or the Sync page. On a new device, choose **Restore from backup** on the welcome screen, which sets up an empty app and opens it.
 
-Click **Choose backup file…** and select a backup file. For an encrypted one, the page asks for what locked it, the security key or the file's own passphrase, and you click **Open**. It may be an earlier security key than the one you use now. The page then shows the file's format version, whether it is compressed and encrypted, and whether it has credentials. Groups the file does not have are greyed out. Choose what to restore and click **Restore**.
+Click **Choose a file…** and select a backup file. For an encrypted one, the page asks for what locked it, the security key or the file's own passphrase, and you click **Open**. It may be an earlier security key than the one you use now. The page then shows the file's name, format version, whether it is compressed and encrypted, and whether it has credentials. **Opening a file changes nothing.**
+
+### A device without data
+
+If the shared settings, the working set and the scheduled transactions never held anything on this device, as on a new one, the page offers **Initialize all**. Everything in the file is ticked: untick what you do not want, then click the button. This loads the data with its history, and **This device** and the **credentials** too. Groups the file does not have are greyed out.
+
+### One part at a time
+
+The tabs show the **shared settings**, the **working set** and the **scheduled transactions**. Each shows how the file differs from this device, record by record, and lets you bring back the records you tick, or destroy this device's copy and load the file instead. See [Bringing data back](/help/history#bringing-data-back), which works the same for a file. Where this device has no data of that kind, the button is **Initialize**.
+
+The tab **This device and credentials** restores those two. They are not compared record by record: tick what you want, then click **Restore**.
 
 ### Who made the file
 
@@ -72,18 +82,20 @@ The page also says who signed the file:
 | not signed, as all older files          | security warning: where it comes from is not known                 |
 | signed, but the signature is wrong      | it was changed or damaged, and cannot be restored                  |
 
-To restore a file with a warning, tick **I trust where this file comes from**. Do that only if you do: a forged file can change your data, add trusted devices and replace your connections, and what you restore can sync to your other devices.
+To restore from a file with a warning, tick **I trust where this file comes from**. Until then nothing can be restored from it. Do that only if you do: a forged file can change your data, add trusted devices and replace your connections, and what you restore can sync to your other devices.
 
 **On a new or erased device, expect the warning**, as it trusts no device yet. An unknown device is shown with its fingerprint (such as `7KQ2-M9XA`), which you can compare with the one you know for it. If your security key opened the file, whoever encrypted it had that key. A signature cannot tell you that there is a newer file.
 
 Restoring changes this device only. If you sync afterwards, anything in the backup that was never synced reaches your other devices too.
 
-- **Shared settings** overwrite those on the device. Settings that the backup does not have stay, and nothing is deleted. Untick them to keep your current settings. To get only the backup's settings, destroy the shared settings first (see below). Empty settings are not restored. On a new device, or after a destroy, the settings are loaded with their history, so a later sync brings what changed after the backup without asking. Otherwise the backup's values count as new changes, which a sync sends to your other devices. Files of backup format 1 and 2 have no such history: their values always count as new changes.
-- **Working set** and **scheduled transactions** are merged with what is there. Before you restore, the page shows how many records of each would be added, changed and deleted.
+### What each part does
+
+- **Bring back selected** writes the ticked records as new changes, which a sync sends to your other devices.
+- **Initialize** and **Initialize all** load the file's data with its history, so a later sync brings what changed after the backup. Shared settings from files of backup format 1 and 2 have no such history: their values count as new changes. Empty settings are not restored.
+- **Destroy and load this instead** replaces this device's copy of one part with the file's. It asks for its own confirmation (see [Settings](/help/settings) for what destroying does).
 - **This device** overwrites the device settings the file has; others stay. **Trusted devices** are added: none is overwritten, and a device you removed is not brought back. Notifications are turned on only if the browser already allows them here. Otherwise turn them on in [Settings](/help/settings). The reminder time is always restored.
 - **Credentials**: each connection and key in the file replaces the local one as a whole; the others stay. The exception is the **security key**: if this device has one set and the file holds another, yours is kept, with the hash that checks it, and the page says so. To use the file's key, change it in [Settings](/help/settings), which asks for the current one. Without credentials, a secret already on this device is kept only if it belongs to the same connection.
-
-Files of backup format 2 encrypt only their credentials, with a passphrase of their own, which the page asks for. Leave it empty, or enter a wrong one, and everything else is still restored; restore the file again to get the credentials.
+  Files of backup format 2 encrypt only their credentials, with a passphrase of their own, which the page asks for. Leave it empty, or enter a wrong one, and everything else is still restored; restore the file again to get the credentials.
 
 Files of backup format 2 hold only the secret fields, not whole connections. If you restore their credentials without **This device**, a secret is added only to a local connection with the same address.
 
@@ -102,34 +114,20 @@ After restoring on a new device:
 
 An old backup can trust a device that you removed later. A new device does not know about the removal until it receives it from another one, so check the [Devices](/help/devices) page after restoring an old file.
 
-### Merging and starting over
+### Which to use
 
-A restore deletes nothing. Shared settings in the backup overwrite yours, and the working set and the scheduled transactions are merged with what is there. For those two, what you get depends on what the device holds beforehand:
+| You want to                          | Do this                           | Result                                                               |
+| ------------------------------------ | --------------------------------- | -------------------------------------------------------------------- |
+| set up a new device                  | **Initialize all**                | the backup's data; a sync brings newer changes                       |
+| get back single records              | **Bring back selected**           | they are current again, on your other devices too after a sync       |
+| start over with one part             | **Destroy and load this instead** | the backup's data; a sync brings newer changes, deletions included   |
+| combine the backup with what is here | **Select all added and changed**  | the file's records are written here; what only this device has stays |
 
-| You want to                                 | Do this               | Result                                                  |
-| ------------------------------------------- | --------------------- | ------------------------------------------------------- |
-| set up a new device                         | restore               | the backup's data; a sync brings newer changes          |
-| start over on a device that has data        | destroy, then restore | the backup's data; a sync brings newer changes          |
-| combine the backup with what is on a device | restore               | the backup's changes are merged into this device's data |
-
-You choose for each of the two, so you can destroy one and merge the other. The shared settings can be destroyed too, before you restore them.
-
-Merging adds only what this device has not seen. A record you deleted after the backup was made does not come back, and a record you edited since keeps the newer version: the device remembers both changes. So restoring an older backup of this same device may change nothing. A backup that holds changes made on another device can change or delete records here. If the same record was edited in both places, the newer edit does not necessarily win.
-
-Resets (see [Settings](/help/settings)) also affect merging:
-
-- A backup made before a store was reset is ignored.
-- A backup made after a store was reset on another device replaces this device's copy. Records here that the other device had not seen when it was reset are kept. If changes that were not uploaded yet would be lost, you are asked first; if you choose to wait, the store is not changed.
-
-If you tried the demo data, its records are merged with the restored ones. Destroy the stores before restoring over it.
-
-To return to the backup's state, destroy the store first, then restore. For each selected store that holds data or history, the shared settings included, the page has a **Destroy** button in a box with a red border. It asks for its own confirmation (see [Settings](/help/settings) for what destroying does), and the chosen file stays selected. If you sync afterwards, a mistake that was already synced comes back.
-
-If a restore adds nothing to a store, the page says so and keeps the file selected.
+A full restore (**Destroy and load this instead**) does not make old values current: a later sync brings the newer ones. Use **Bring back selected** for that. If you tried the demo data, destroy it before loading your own.
 
 ### The old device
 
-The backup remembers which device it was made on. After a restore on a different device that has never synced, this device reads what the old one uploaded to S3 or WebDAV as its own, so none of its changes are missed. A notice (here and on Devices) asks what became of the old device:
+The backup remembers which device it was made on. After a restore on a different device that has never synced, this device reads what the old one uploaded to S3 or WebDAV as its own, so none of its changes are missed. A notice (on Restore and on Devices) asks what became of the old device:
 
 - **It is lost** — at the next sync its files are merged here and removed from the bucket.
 - **It is still in use** — nothing is removed, and the old device is paired and trusted like any other.
@@ -142,4 +140,4 @@ Files made before the format version existed (settings and scheduled transaction
 
 Files of backup format 1 and 2 keep the WebDAV connection, the card periods and the skipped price providers with the shared settings. These are device settings now, so they are restored with **This device**, which such a file then offers even if it holds nothing else for it.
 
-Files of backup format 1 and 2 hold the scheduled transactions as a list, without their history. Restoring them **adds** the entries this device does not have; existing ones stay as they are and nothing is deleted. Without history, sync cannot tell that the restored entries are older. After a sync, deleted entries can come back, or old versions can replace newer edits, also on other devices. This applies even if you destroyed the store first. If sync has your current scheduled transactions, leave them out of the restore and sync instead.
+Files of backup format 1 and 2 hold the scheduled transactions as a list, without their history. The browser offers the entries this device does not have, and **Initialize** and **Initialize all** add them. Without history, sync cannot tell that the restored entries are older. After a sync, deleted entries can come back, or old versions can replace newer edits, also on other devices. This applies even if you destroyed the store first. If sync has your current scheduled transactions, leave them out and sync instead.

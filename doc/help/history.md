@@ -2,7 +2,7 @@
 
 The history holds snapshots: your data as it was at one moment. A snapshot never changes, and sync does not merge it.
 
-**For now the History screen only lists the snapshots.** Looking into one and bringing data back from it is not built yet. To keep a copy you can restore today, save a [Backup](/help/backup) file.
+The History screen lists the snapshots. **Open** shows one and lets you [bring data back](#bringing-data-back).
 
 ## What a snapshot holds
 
@@ -24,6 +24,26 @@ A snapshot is signed by the device that made it, like a [Backup](/help/backup) f
 
 You can change the numbers, and turn automatic and safety snapshots off. These settings are shared by your devices.
 
+## Bringing data back
+
+**Open** on a snapshot shows, for the shared settings, the working set and the scheduled transactions, how it differs from this device. Opening changes nothing. The same screen opens remote storage (**Browse** on the S3 and WebDAV pages), another device (**Browse** on the Peer Sync page) and a backup file.
+
+Each record is marked with what bringing it back would do here:
+
+- **add** - this device does not have it
+- **update** - this device has another version
+- **delete** - only this device has it
+
+Then you can:
+
+- **Bring back selected** - makes the ticked records current, as new changes, which sync sends to your other devices. **Select all added and changed** leaves the records marked **delete** alone, so that what you added since stays. Tick one of those to delete it.
+- **Destroy and load this instead...** - replaces this device's copy, with its history in the app's database. It asks for confirmation. A later sync brings the changes made after the snapshot, deletions included, so use **Bring back selected** if old values should stay current.
+- **Initialize** - loads the data, where this device has none. If it has none at all, **Initialize all** loads every part at once.
+
+A safety snapshot is saved first, unless you turned those off.
+
+A snapshot or file that is not signed, or is signed by a device you do not trust or have set to read-only, shows a security warning. Nothing can be brought back before you accept it. See [Who made the file](/help/backup#who-made-the-file).
+
 ## Keeping and removing
 
 Each device keeps its newest 20 snapshots, and removes older ones. **Keep** exempts a snapshot from that. It is on at first for those you save by hand.
@@ -35,9 +55,9 @@ Snapshots can be copied to the S3 bucket and the WebDAV folder you sync with. Th
 - A device uploads only the snapshots it made, each one once to each place. If you delete a copy there, it is not uploaded again. If you set up the storage anew from this device, all of them are.
 - When the app removes an old snapshot from this device, the next **Upload now** or **Sync now** that runs removes its copy too. **Upload now** needs something waiting. An old snapshot removed before it was uploaded never gets there. If the app's data is lost, the copies stay.
 - In [encrypted storage](/help/storage-encryption) a copy is encrypted with your security key. Changing the key, or turning encryption on or off, converts the copies with the other files.
-- A copy is stored like a [Backup](/help/backup) file, in the `history` folder. If you download one by hand, the Backup page can open it, and asks for the security key if it is encrypted.
+- A copy is stored like a [Backup](/help/backup) file, in the `history` folder. If you download one by hand, the Restore page can open it, and asks for the security key if it is encrypted.
 
-**The app cannot open copies yet.** It does not list the snapshots of your other devices.
+The list also shows the snapshots of your other devices that are in the S3 bucket or the WebDAV folder, and **Open** downloads one. It is not added to this device's history.
 
 ## Limits
 

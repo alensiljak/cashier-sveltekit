@@ -58,7 +58,7 @@
 
 		<button
 			class="btn btn-outline mt-2"
-			onclick={() => startEmpty('/sync/backup-file')}
+			onclick={() => startEmpty('/sync/restore')}
 			disabled={busy}
 		>
 			Restore from backup

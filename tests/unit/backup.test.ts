@@ -32,8 +32,6 @@ import {
 	fileLock,
 	getBackupFilename,
 	inspectBackup,
-	previewRestore,
-	previewRestoredPeers,
 	restoreBackup,
 	type BackupOptions,
 	WrongFileKeyError
@@ -42,6 +40,8 @@ import { createKeyParams, encrypt, fromBase64, toBase64 } from '#lib/services/s3
 import { hashSecurityKey, verifySecurityKey } from '#lib/services/securityKey';
 import { loadImporterConfig, resetImporterConfig, saveImporterConfig } from '#lib/importers/config';
 import { getRestoreMissing } from '#lib/services/restoreMissing';
+import { previewRestoredPeers } from '#lib/services/restore';
+import { openFileSource } from '#lib/services/source';
 import { getRestoredDevice } from '#lib/services/restoredDevice';
 
 /** The part of a backup the tests below inspect in isolation: no working set, no device. */
@@ -365,27 +365,16 @@ describe('restoreBackup', () => {
 	});
 });
 
-describe('previewRestore', () => {
+describe('merging the scheduled transactions', () => {
 	const only = (counts: Partial<{ added: number; changed: number; deleted: number }>) => ({
 		scx: { added: 0, changed: 0, deleted: 0, ...counts }
 	});
 
-	it('says what a restore would do, without doing it', async () => {
+	it('says what was added', async () => {
 		const file = await createBackup({ sections: ['scx'] });
 		await scxStore.destroy();
 
-		expect(await previewRestore(file)).toEqual(only({ added: 2 }));
-
-		expect(await payees()).toEqual([]);
 		expect((await restoreBackup(file)).stores).toEqual(only({ added: 2 }));
-	});
-
-	it('counts the missing entries of a list', async () => {
-		const [rent] = await scxStore.list();
-		const file = JSON.stringify({ version: 2, scx: [rent, { ...scx('New'), id: 'new' }] });
-
-		expect(await previewRestore(file)).toEqual(only({ added: 1 }));
-		expect(await payees()).toEqual(['Rent', 'Gym']);
 	});
 
 	it('says that a backup made before a reset is ignored', async () => {
@@ -394,7 +383,6 @@ describe('previewRestore', () => {
 		await scxStore.reset();
 		const ignored = { scx: { added: 0, changed: 0, deleted: 0, ignored: true } };
 
-		expect(await previewRestore(file)).toEqual(ignored);
 		expect((await restoreBackup(file)).stores).toEqual(ignored);
 		expect(await payees()).toEqual([]);
 	});
@@ -410,12 +398,10 @@ describe('previewRestore', () => {
 		});
 		await scxStore.addMany([scx('Unseen', '2026-04-01')]);
 
-		expect(await previewRestore(file)).toEqual(only({ deleted: 2 }));
 		expect((await restoreBackup(file)).stores).toEqual(only({ deleted: 2 }));
 		expect(await payees()).toEqual(['Unseen']);
 	});
 });
-
 describe('WebDAV password', () => {
 	const webdav = (password: string, overrides: Record<string, string> = {}) =>
 		new Setting(
@@ -893,7 +879,7 @@ describe('trusted devices', () => {
 		await db.revocations.clear();
 		await db.peers.add(peer('a') as never);
 
-		expect(await previewRestoredPeers(text)).toBe(1);
+		expect(await previewRestoredPeers(await openFileSource('x.json', text))).toBe(1);
 		// Counting writes nothing.
 		expect(await db.peers.count()).toBe(1);
 		expect(await db.revocations.count()).toBe(0);
