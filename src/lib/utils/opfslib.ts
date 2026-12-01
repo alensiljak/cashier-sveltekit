@@ -4,10 +4,7 @@
 
 export async function readFile(filename: string) {
 	const fileHandle = await getHandle(filename);
-	if (!fileHandle) {
-		console.warn('File could not be opened', filename);
-		return;
-	}
+	if (!fileHandle) return;
 
 	const file = await fileHandle.getFile();
 	const contents = await file.text();
@@ -55,10 +52,7 @@ async function openRead(filename: string) {
 
 async function openWrite(filename: string, create: boolean = true) {
 	const fileHandle = await getHandle(filename, create);
-	if (!fileHandle) {
-		console.warn('File could not be opened', filename);
-		return;
-	}
+	if (!fileHandle) return;
 
 	const stream = await fileHandle.createWritable();
 	return stream;
@@ -78,9 +72,10 @@ async function getHandle(filename: string, create: boolean = false) {
 		return await dir.getFileHandle(name, { create });
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	} catch (error: any) {
-		if (error.name === 'NotFoundError') {
-			console.log('The file does not exist: ', filename);
-		} else {
+		// A missing file is an expected answer, not something to log: callers
+		// treat `undefined` as "not there" (e.g. history's keep.json before the
+		// first snapshot is kept). Anything else is a real error.
+		if (error.name !== 'NotFoundError') {
 			console.error('An error occurred:', error);
 		}
 	}
@@ -305,10 +300,7 @@ export async function saveBinaryFile(filename: string, data: Uint8Array): Promis
 
 export async function readBinaryFile(filename: string): Promise<Uint8Array | undefined> {
 	const fileHandle = await getHandle(filename);
-	if (!fileHandle) {
-		console.warn('File could not be opened', filename);
-		return undefined;
-	}
+	if (!fileHandle) return undefined;
 	const file = await fileHandle.getFile();
 	const buffer = await file.arrayBuffer();
 	return new Uint8Array(buffer as ArrayBuffer);
