@@ -227,7 +227,7 @@ export class CrdtSettingsStore extends CrdtDocStore<StoredSetting> {
 		await this.ready();
 		// What is here now, which may be newer than what was shown. Taken before the merge.
 		const mine = new Map([...this.records.values()].map((s) => [s.key, s.value]));
-		await this.importState(meeting.state, { backup: false, origin });
+		await this.importState(meeting.state, { relay: false, origin });
 		await this.put(
 			meeting.differences.flatMap(({ key, theirs }) => {
 				const value = takeTheirs.has(key) ? theirs : mine.get(key);

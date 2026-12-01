@@ -1,5 +1,5 @@
 /*
-	Which backup/sync options the user has enabled on this device.
+	Which sync options the user has enabled on this device.
 	Drives the menu entries and the Sync card in Settings.
 */
 import { DeviceSettingKeys, deviceSettings, type DeviceSettingKey } from '#lib/settings';

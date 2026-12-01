@@ -72,7 +72,7 @@ async function openStore() {
 }
 
 async function configure({ auto = true, cfg = CFG as unknown } = {}) {
-	await deviceSettings.set(DeviceSettingKeys.webdavAutoBackup, auto);
+	await deviceSettings.set(DeviceSettingKeys.webdavAutoUpload, auto);
 	await deviceSettings.set(DeviceSettingKeys.webdavSettings, cfg);
 }
 

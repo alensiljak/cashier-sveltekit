@@ -213,8 +213,9 @@ export const DeviceSettingKeys = {
 	notificationsEnabled: 'notifications.enabled',
 	notificationTime: 'notifications.time',
 	notificationLastShown: 'notifications.lastShown',
-	// Auto-upload the working set (Yjs state) to WebDAV after each write
-	webdavAutoBackup: 'webdav-auto-backup',
+	// Auto-upload changes to WebDAV after each write. The stored key keeps its old name:
+	// files of the released formats hold it.
+	webdavAutoUpload: 'webdav-auto-backup',
 	// Per-file remote timestamps at last successful WebDAV upload or download
 	// Shape: { settings: ISO | null, scheduled: ISO | null }
 	webdavLastSyncTs: 'webdav-last-sync-ts',
@@ -246,9 +247,10 @@ export const DeviceSettingKeys = {
 	deltaSyncEpoch: 'delta-sync-epoch',
 	// When this device last completed an S3 upload or download. Shape: ISO string
 	s3LastSync: 's3-last-sync',
-	// Auto-upload the working set (Yjs state) to the S3 bucket after each write. Shape: boolean
-	s3AutoBackup: 's3-auto-backup',
-	// Which backup/sync options are enabled on this device (shown in the menu). Shape: boolean.
+	// Auto-upload changes to the S3 bucket after each write. Shape: boolean.
+	// The stored key keeps its old name: files of the released formats hold it.
+	s3AutoUpload: 's3-auto-backup',
+	// Which sync options are enabled on this device (shown in the menu). Shape: boolean.
 	// When unset, an option counts as enabled if it was already configured (see syncOptions.svelte.ts)
 	syncWebdavEnabled: 'sync.webdav.enabled',
 	syncS3Enabled: 'sync.s3.enabled',

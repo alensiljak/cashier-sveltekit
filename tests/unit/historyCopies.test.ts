@@ -264,7 +264,7 @@ describe('the upload queue', () => {
 	it('shows a waiting snapshot, which only Upload now uploads', async () => {
 		await uploadChanges();
 		const name = (await saveSnapshotNow(at(0)))!;
-		await deviceSettings.set(DeviceSettingKeys.webdavAutoBackup, true);
+		await deviceSettings.set(DeviceSettingKeys.webdavAutoUpload, true);
 		await addScx('Second');
 
 		await flush('webdav');

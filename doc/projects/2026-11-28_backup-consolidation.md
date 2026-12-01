@@ -53,7 +53,7 @@ Done.
 - [x] A backup rule for every key, declared key types for `set()`, `userBookFilename` added to `SettingKeys`. The rules say what is backed up now; step 6 changes them
 - [x] Rename `getAll()` to `getAllWithSecrets()`
 - [x] Comments on the importer configs about secrets, with tests (`tests/unit/importerConfigSecrets.test.ts`)
-- [ ] By hand: upload, diff, preview and download settings over WebDAV, and pull and merge them over Peer Sync
+- [ ] By hand: upload, diff, preview and download settings over WebDAV, and pull and merge them over Peer Sync — superseded by step 11b's tests by hand: the settings no longer sync as a file, and the diff and preview pages are gone
 
 ## Step 5: restore fixes
 
@@ -68,7 +68,7 @@ Done. For older files too.
 - [x] Remove `fileSyncInitializedAt` from restored trusted devices
 - [x] Record the previous device only on a device that has never synced
 - [x] Fix: adopting a reset dropped unseen records whose Yjs client had also written records the resetting device had seen. This affected sync too
-- [ ] By hand: the restore page on a phone, with an older file and with a current one
+- [ ] By hand: the restore page on a phone, with an older file and with a current one — covered by step 17's test by hand, as the restore page is now the browser
 
 ## Step 6: consolidated format
 
@@ -94,7 +94,7 @@ Done, except for the test on a phone.
 - [x] Review the design document against what was built
 - [x] Remove the separate backup and restore of scheduled transactions (a JSON list, whose restore replaced the whole store). Its menu now opens the Backup page
 - [x] Shared settings can be left out of a backup and of a restore, like the other groups
-- [ ] By hand: restore from onboarding on a phone
+- [ ] By hand: restore from onboarding on a phone — covered by step 17's "**Initialize all** from onboarding, also on a phone"
 
 ## Step 8: design of sync, history and restore
 
@@ -338,11 +338,13 @@ except for the test by hand and what is noted below. The e2e tests have not been
 
 ## Step 20: documentation and release
 
-- [ ] Help pages in the new terms; the limits of history in them
-- [ ] Replace the outdated `doc/s3-sync.md`; update `doc/architecture.md`
-- [ ] Remove names in the code that call sync a backup, but keep stored keys that released files hold
-- [ ] Compare the design with what was built
-- [ ] The tests by hand that are still open and still apply
+Done.
+
+- [x] Help pages in the new terms; the limits of history in them (`doc/help/`: the limits are in `history.md`, `settings.md` and `storage-encryption.md`; the importer pages say where credentials can be)
+- [x] Replace the outdated `doc/s3-sync.md`; update `doc/architecture.md`
+- [x] Remove names in the code that call sync a backup, but keep stored keys that released files hold: `DeviceSettingKeys.webdavAutoUpload`/`s3AutoUpload` keep the stored `webdav-auto-backup`/`s3-auto-backup` keys that released files hold, and the `importState` option `backup` is now `relay`
+- [x] Compare the design with what was built (the intro and "What is built" in `backup.md`)
+- [x] The tests by hand that are still open and still apply: the open items below stay open. The ones of steps 4, 5 and 7 are covered by the tests by hand of steps 11b and 17, as their screens changed; they are marked there
 
 ## Step 21: notification bell
 

@@ -292,7 +292,7 @@ export abstract class CrdtDocStore<R> {
 	 */
 	async importState(
 		update: Uint8Array,
-		{ backup = true, origin = REMOTE_ORIGIN }: { backup?: boolean; origin?: unknown } = {}
+		{ relay = true, origin = REMOTE_ORIGIN }: { relay?: boolean; origin?: unknown } = {}
 	): Promise<RecordChange<R>[]> {
 		await this.ready();
 		return this.serial(async () => {
@@ -303,18 +303,18 @@ export abstract class CrdtDocStore<R> {
 			if (remote.resetId > local.resetId) return this.adopt(update, remote, origin);
 			// Operations from before our own reset would bring back what was deleted; ignore them.
 			if (hasRetiredOps(update, local.retired)) return [];
-			return this.merge(update, backup, origin);
+			return this.merge(update, relay, origin);
 		});
 	}
 
 	/**
-	 * @param backup Re-upload this device's file after a merge. Peers relay what they merge;
-	 *   a central store (S3) already holds the merged records, so it passes `false`.
+	 * @param relay Re-upload this device's delta after a merge. Peers relay what they merge;
+	 *   the remote storage already holds the merged records, so it passes `false`.
 	 * @param origin Transaction origin of the merge; `BUCKET_ORIGIN` for the remote storage.
 	 */
 	private async merge(
 		update: Uint8Array,
-		backup: boolean,
+		relay: boolean,
 		origin: unknown
 	): Promise<RecordChange<R>[]> {
 		let changed = false;
@@ -343,7 +343,7 @@ export abstract class CrdtDocStore<R> {
 		// Merged records reach other devices through this device's own file too,
 		// but a no-op merge leaves nothing new to upload.
 		if (changed) {
-			if (backup) this.uploadChanges();
+			if (relay) this.uploadChanges();
 			await this.flush();
 		}
 		return changes;

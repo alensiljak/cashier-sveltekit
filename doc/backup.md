@@ -2,7 +2,7 @@
 
 How Cashier keeps its data safe and the same across devices: what happens to which data, and why.
 
-This is the intended design. Most of what is new in it is **not built yet**: see [What is built](#what-is-built). The [project plan](projects/2026-11-28_backup-consolidation.md) has the tasks and the progress. The [help pages](help/backup.md) explain the app as it works now. The format that preceded this work is described in [Backup and Restore of a Whole Device](completed-projects/2026-11-12_backup-restore.md).
+This is the design as built: see [What is built](#what-is-built). The [project plan](projects/2026-11-28_backup-consolidation.md) has the tasks and the progress. The [help pages](help/backup.md) explain the app as it works now. The format that preceded this work is described in [Backup and Restore of a Whole Device](completed-projects/2026-11-12_backup-restore.md).
 
 - [Sync, History and Restore](#sync-history-and-restore)
   - [Goals](#goals)
@@ -643,11 +643,11 @@ services/backup/
 2. **Only declared keys can be written.** `set()` accepts the declared key types, plus `importer.${string}` for shared settings. Shared `set()` refuses declared device keys, as some of those also start with `importer.` and hold credentials.
 3. **Unsafe reads are obvious.** The read that returns everything is named `getAllWithSecrets()`: it is not used unless the secrets are needed.
 
-The types cannot detect a new secret inside an existing object. The importer configs need a comment and tests.
+The types cannot detect a new secret inside an existing object, so the importer configs carry a comment and tests (`tests/unit/importerConfigSecrets.test.ts`).
 
 ## Limits
 
-These belong in the help pages too.
+These are in the help pages too: [History](help/history.md#limits), [Destroy Stores](help/settings.md#destroy-stores) and [Encryption in remote storage](help/storage-encryption.md).
 
 - History misses what was created and deleted between two snapshots. For important transactions, the Beancount files in Git are the final history.
 - Copies in one storage account are lost with the account or the security key, and whoever can delete in the storage can delete the history. Several devices, channels and saved files are the safety net.
@@ -688,4 +688,4 @@ These belong in the help pages too.
 
 ### Not built
 
-Nothing of the design. What is left is in the [project plan](projects/2026-11-28_backup-consolidation.md).
+Nothing of the design. The later ideas — a directory on the computer's disk as a channel, the invitation link as a QR code, opening a listed device's unmerged records in the browser — are under **Later** in the [project plan](projects/2026-11-28_backup-consolidation.md).

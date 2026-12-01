@@ -159,7 +159,7 @@ export interface DeltaDoc {
 	reset?(): Promise<void>;
 	importState(
 		update: Uint8Array,
-		opts: { backup?: boolean; origin?: unknown }
+		opts: { relay?: boolean; origin?: unknown }
 	): Promise<readonly unknown[]>;
 	/**
 	 * Dry run of `importState` for several updates in turn: the record changes each would make.
@@ -1523,8 +1523,8 @@ export class DeltaSync {
 
 	/**
 	 * Applies the newest snapshot, if this device has not, and every delta of the other devices
-	 * beyond what was applied. Safe to repeat. Imports with `BUCKET_ORIGIN` and without a backup
-	 * upload, so what was just downloaded is not sent back.
+	 * beyond what was applied. Safe to repeat. Imports with `BUCKET_ORIGIN` and without a
+	 * relayed upload, so what was just downloaded is not sent back.
 	 */
 	async download(): Promise<DownloadResult> {
 		await this.load();
@@ -2047,7 +2047,7 @@ export class DeltaSync {
 	}
 }
 
-const importOpts = { backup: false, origin: BUCKET_ORIGIN };
+const importOpts = { relay: false, origin: BUCKET_ORIGIN };
 
 const includes = (index: SnapshotIndex, device: string, seq: number): boolean =>
 	seq <= (index.coverage[device] ?? 0) && !hasNumber(index.missing[device], seq);

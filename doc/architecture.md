@@ -21,9 +21,9 @@ The decisions made in the architecture of the app.
 
 - `src/lib/components/` — shared UI components
 - `src/lib/data/` — data access layer (Dexie, models)
-- `src/lib/services/` — business logic: app/accounts/backup services, ledger worker client, S3/WebDAV sync and backup, price providers (`prices/`)
-- `src/lib/storage/` — OPFS backend and the CRDT stores (working set, scheduled transactions)
-- `src/lib/sync/` — peer sync, delta sync, device identity/pairing/trust
+- `src/lib/services/` — business logic: ledger worker client, price providers (`prices/`), the folder library for S3 and WebDAV (`folder/`), the upload queue (`uploadQueue.ts`), history (`history/`), saved backup files (`backup/`), devices, removal and signing out (`devices.ts`, `removal.ts`, `signOut.ts`), the security key (`securityKey.ts`), and opening any source (`source.ts`)
+- `src/lib/storage/` — OPFS backend and the CRDT stores (working set, scheduled transactions, shared settings)
+- `src/lib/sync/` — peer sync, delta sync, device identity/pairing/trust, revocations, the settings question
 - `src/lib/stores/` — Svelte stores (reactive state)
 - `src/lib/rledger/` — Rust Ledger WASM integration
 - `src/lib/workers/` — background web workers (ledger worker)
@@ -121,7 +121,7 @@ demand, which also avoids an import cycle (`crdtXactStore` →
 - The store is initialized once its IndexedDB database exists
   (`isInitialized()`); onboarding calls `appService.initializeXactStore()`.
 
-### Sync and backup
+### Sync, saved files and history
 
 Merging is idempotent and order-independent, so any sync path can be repeated
 safely. Transaction origins keep updates from echoing: `remote` (from a peer,
@@ -140,12 +140,16 @@ safely. Transaction origins keep updates from echoing: `remote` (from a peer,
 - **Delta sync through remote storage** (`sync/deltaSync.ts`) runs on a folder.
   A device
   uploads just the changes since its last upload as numbered delta files of its
-  own; others apply the deltas they lack, in order. A snapshot of the whole
+  own; others apply the deltas they lack, in any order, reading past missing
+  numbers and remembering them. A snapshot of the whole
   document plus per-device acknowledgements let any device compact: fold deltas
   into a snapshot and delete those everybody has. When the working set is emptied
   and every trusted device has applied the deletions, the document is reset to
-  drop its history. Only trusted devices are merged. Design:
-  `doc/completed-projects/2026-10-16_delta-sync.md`.
+  drop its history. Only trusted devices are merged. After a device is removed, a
+  remaining device uploads the difference between the storage and its own data as
+  a `.repair` delta, so the storage stays complete; a destroyed store rebuilds
+  from the beginning on its next download. Layout and details: `doc/s3-sync.md`;
+  design: `doc/backup.md`, `doc/completed-projects/2026-10-16_delta-sync.md`.
 - **Upload queue** (`services/uploadQueue.ts`): what delta sync has saved as
   not yet uploaded to S3 or WebDAV. It decides when that is sent (after a delay,
   on leaving the app, on reconnect, at start, with retries).
@@ -158,19 +162,25 @@ safely. Transaction origins keep updates from echoing: `remote` (from a peer,
   separately are not merged before the user has chosen between the values that
   differ (`sync/settingsQuestion.ts`). What a backup does with each setting is
   declared in `services/backup/rules.ts`.
-- **Backup file** (`services/backup/`) is versioned, gzipped JSON in four groups: shared settings,
+- **Saved files** (`services/backup/`) are versioned, gzipped JSON in four groups: shared settings,
   transactions (working set and scheduled transactions), this device (portable
-  device settings and trusted devices) and credentials. The shared settings and
-  the transaction stores are Yjs state. Secrets are blanked in the plain groups;
-  the credentials group holds each connection whole. The file may be encrypted as
-  a whole (`backup/envelope.ts`), and must be to hold credentials. A restore
-  creates a new device identity, and the backed-up device stays a device of its
-  own (`restoredDevice.ts` releases what earlier versions recorded). The
-  transaction stores are
-  only ever merged into; the shared settings load the saved state only when they
-  hold nothing. A set security key is not replaced. Design: `doc/backup.md`; each
+  device settings and trusted devices) and credentials. The synced stores are Yjs
+  state. Secrets are blanked in the plain groups; the credentials group holds each
+  connection whole. The file may be encrypted as
+  a whole (`backup/envelope.ts`), and must be to hold credentials, and is signed
+  with the device key (`backup/signature.ts`). A restore does not give this device
+  the identity of the one that made the file: the old device stays a device of its
+  own, to be trusted, synced with or removed on the Devices page. Initialize and a
+  full restore load the saved state with its history; a partial restore writes the
+  chosen records as new changes; a list from a file of format 1 or 2 is written as
+  new changes too. A set security key is not replaced. Design: `doc/backup.md`; each
   format version has its own reader in `backup/readers/`, and
   `scripts/read_backup.py` follows the format.
+- **History and sources** (`services/history/`, `services/source.ts`): snapshots of
+  the three synced stores in `.cashier/history/` in OPFS, copied to the channels on
+  **Upload now** / **Sync now** only. One browser (`SourceBrowser.svelte`) opens any
+  source — a snapshot, a saved file, remote storage, a peer — and offers Initialize,
+  a partial restore and a full restore, all writing through the stores above.
 
 ### How the working set reaches the WASM engine
 
@@ -199,8 +209,8 @@ import, sync) must keep two things up to date:
    invalidates `fullLedgerService` so the working set is folded in again, and
    rebases the OPFS staleness snapshot so the homepage "modified" indicator
    doesn't stay stuck. Peer sync does this itself after a merge (unless
-   auto-reload is off); the WebDAV page offers a **Reload Ledger** button after a
-   download.
+   auto-reload is off); the S3/WebDAV channel page reloads it after a sync that
+   touched a ledger file.
 
 Reference pattern: `src/routes/tx/+page.svelte` (`saveXact`),
 `src/routes/xact-actions/+page.svelte` (`onDeleteConfirmed`, `onDuplicateClick`),

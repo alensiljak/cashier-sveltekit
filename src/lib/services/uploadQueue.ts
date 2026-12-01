@@ -27,8 +27,8 @@ export const UPLOAD_CHANNELS: readonly UploadChannel[] = ['webdav', 's3'];
 const LABELS: Record<UploadChannel, string> = { s3: 'S3', webdav: 'WebDAV' };
 
 const AUTO_KEYS = {
-	s3: DeviceSettingKeys.s3AutoBackup,
-	webdav: DeviceSettingKeys.webdavAutoBackup
+	s3: DeviceSettingKeys.s3AutoUpload,
+	webdav: DeviceSettingKeys.webdavAutoUpload
 } as const;
 
 /** Minutes between the last change and the automatic upload. */

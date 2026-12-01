@@ -29,7 +29,10 @@ Open the navigation drawer from the menu icon (☰) in the toolbar, or swipe rig
 ## Backup & Sync
 
 - [Sync](/help/sync) — exchanging changes with other devices, through [WebDAV](/help/webdav-sync), S3 or [Peer Sync](/help/peer-sync).
-- [Backup](/help/backup) — saving a copy of your data to a file, and restoring it.
+- [Backup](/help/backup) — saving a copy of your data to a file.
+- Restore — opening such a file to bring data back. See [Backup](/help/backup).
+- [Devices](/help/devices) — trusting, looking at and removing your devices.
+- [History](/help/history) — snapshots of your data as it was.
 
 ## Utilities
 

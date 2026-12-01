@@ -36,4 +36,4 @@ Update Cashier on all your devices: an earlier version cannot use storage that h
 
 ## What it does not protect
 
-Encryption protects the files in the storage. It does not protect the data on your devices, and whoever can write to the storage can still delete files. Whoever learns your security key can decrypt what it locked, if they get the files.
+Encryption protects the files in the storage. The data and the credentials on your devices are not encrypted, and whoever can write to the storage can still delete files. Whoever learns your security key can decrypt what it locked, if they get the files.

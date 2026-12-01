@@ -61,7 +61,8 @@ The list also shows the snapshots of your other devices that are in the S3 bucke
 
 ## Limits
 
+- A record that was created and deleted between two snapshots is in none of them. For important transactions, your Beancount files in Git are the final history.
 - Until it is uploaded, a snapshot is on this device only, and is lost with the app's data, for example when the browser's site data is cleared or the device is lost. Destroying a store or **Erase this device** keeps it.
 - It is not encrypted on the device, just like the data itself.
-- Whoever can delete in the storage can delete the copies there.
-- A record that was created and deleted between two snapshots is in none of them.
+- Copies in one storage are lost with that account or your security key, and whoever can delete in the storage can delete them. Several devices, channels and [Backup](/help/backup) files are the safety net.
+- Without sync, history elsewhere or a saved file, destroyed or lost data cannot be recovered. With Peer Sync only, another device can send back just what it has, when it is online — see [Destroy Stores](/help/settings#destroy-stores).

@@ -122,7 +122,7 @@ export const DEVICE_RULES: Record<ValueOf<typeof DeviceSettingKeys>, BackupRule>
 	[DeviceSettingKeys.notificationsEnabled]: 'plain',
 	[DeviceSettingKeys.notificationTime]: 'plain',
 	[DeviceSettingKeys.notificationLastShown]: 'excluded',
-	[DeviceSettingKeys.webdavAutoBackup]: 'plain',
+	[DeviceSettingKeys.webdavAutoUpload]: 'plain',
 	[DeviceSettingKeys.webdavLastSyncTs]: 'excluded',
 	[DeviceSettingKeys.s3Settings]: {
 		// `passphrase` is no field of today's connection, but one saved by an earlier version may
@@ -141,7 +141,7 @@ export const DEVICE_RULES: Record<ValueOf<typeof DeviceSettingKeys>, BackupRule>
 	[DeviceSettingKeys.deltaSyncState]: 'excluded',
 	[DeviceSettingKeys.deltaSyncEpoch]: 'excluded',
 	[DeviceSettingKeys.s3LastSync]: 'excluded',
-	[DeviceSettingKeys.s3AutoBackup]: 'plain',
+	[DeviceSettingKeys.s3AutoUpload]: 'plain',
 	[DeviceSettingKeys.syncWebdavEnabled]: 'plain',
 	[DeviceSettingKeys.syncS3Enabled]: 'plain',
 	[DeviceSettingKeys.syncPeerEnabled]: 'plain',
