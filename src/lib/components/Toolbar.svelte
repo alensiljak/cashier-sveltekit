@@ -8,10 +8,12 @@
 	// Props
 	type Props = {
 		title?: string;
+		/** Left of the bell: a status that comes and goes takes width from the title, not the icons. */
+		status?: Snippet;
 		actions?: Snippet;
 		menuItems?: Snippet;
 	};
-	let { title = 'Cashier', actions, menuItems }: Props = $props();
+	let { title = 'Cashier', status, actions, menuItems }: Props = $props();
 
 	let dropdownBtn: HTMLButtonElement = $state()!;
 
@@ -43,6 +45,11 @@
 		<div class="flex-1">
 			<p class="w-full pl-0 text-xl leading-7 font-bold">{title}</p>
 		</div>
+		{#if status}
+			<div class="flex-none">
+				{@render status()}
+			</div>
+		{/if}
 		<div class="flex-none">
 			<NotificationBell />
 		</div>

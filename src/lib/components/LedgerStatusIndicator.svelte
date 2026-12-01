@@ -39,7 +39,7 @@
 	});
 </script>
 
-<span class="status-slot" aria-live="polite">
+<span class="status-slot" class:shown={phase !== 'hidden'} aria-live="polite">
 	{#if phase === 'loading'}
 		<span class="dot" title="Loading ledger…"></span>
 		<span class="sr-only">Loading ledger</span>
@@ -76,14 +76,21 @@
 </span>
 
 <style>
+	/* Width is reserved only while something is shown, so the idle toolbar has no
+	   empty slot left behind. The live region stays in place either way. */
 	.status-slot {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		align-self: center;
 		vertical-align: middle;
-		width: 28px;
+		width: 0;
 		height: 28px;
+		overflow: hidden;
+		transition: width 150ms ease-out;
+	}
+	.status-slot.shown {
+		width: 28px;
 	}
 	.dot {
 		width: 8px;
@@ -122,6 +129,9 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.status-slot {
+			transition: none;
+		}
 		.dot {
 			animation: none;
 		}

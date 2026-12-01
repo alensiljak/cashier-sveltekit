@@ -109,8 +109,10 @@
 
 <main class="flex h-screen flex-col">
 	<Toolbar>
-		{#snippet actions()}
+		{#snippet status()}
 			<LedgerStatusIndicator validated={isValidated} {hasErrors} />
+		{/snippet}
+		{#snippet actions()}
 			<HelpButton topic="home" />
 		{/snippet}
 		{#snippet menuItems()}
