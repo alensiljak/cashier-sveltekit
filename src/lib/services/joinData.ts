@@ -86,7 +86,11 @@ export async function collectJoinData(joinerId: string, choice: JoinChoice): Pro
 			// The file-sync baseline is between this device and that one.
 			peers: peers
 				.filter((p) => !isJoiner(p))
-				.map(({ fileSyncInitializedAt: _, ...peer }) => peer as TrustedPeer),
+				.map((p) => {
+					const peer = { ...p };
+					delete peer.fileSyncInitializedAt;
+					return peer as TrustedPeer;
+				}),
 			// Old news to the newcomer, so it gets no notice of them.
 			revocations: revocations.filter((r) => r.id !== joinerId).map((r) => ({ ...r, seen: true }))
 		},
