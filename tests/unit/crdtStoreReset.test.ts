@@ -189,4 +189,31 @@ describe('reset propagation', () => {
 		expect(await payees(a)).toEqual([]);
 		expect(await payees(b)).toEqual([]);
 	});
+
+	it('another tab of this device adopts it', async () => {
+		const name = `test-reset-tab-${++counter}`;
+		const a = new CrdtXactStore(name, async () => 'A');
+		const b = new CrdtXactStore(name, async () => 'A');
+		await a.initialize();
+		await b.initialize();
+		const stale: Uint8Array[] = [];
+		b.onUpdate((u) => stale.push(u));
+		await a.append(xact('2025-01-01', 'Old'));
+		await vi.waitFor(async () => expect(await payees(b)).toEqual(['Old']));
+		const replaced = vi.fn();
+		b.onReplaced(replaced);
+
+		await emptied(a);
+		await a.reset();
+
+		await vi.waitFor(() => expect(replaced).toHaveBeenCalledWith('adopt'));
+		expect(await payees(b)).toEqual([]);
+		// The new generation, not a merge into the old document: no tombstones of it remain.
+		expect((await b.exportState()).length).toBeLessThan(150);
+		// What the old generation wrote is not taken back in.
+		for (const u of stale) await b.importState(u);
+		expect(await payees(b)).toEqual([]);
+		a.close();
+		b.close();
+	});
 });

@@ -10,6 +10,7 @@ import { Setting } from '#lib/data/model';
 import { destroySharedSettings } from '#lib/services/destroySettings';
 import { DeviceSettingKeys, SettingKeys, settings } from '#lib/settings';
 import { CrdtSettingsStore } from '#lib/storage/crdtSettingsStore';
+import { TAB_ORIGIN } from '#lib/storage/crdtDocStore';
 import { convertTableSettings, setSettingsStore } from '#lib/storage/settingsStoreRegistry';
 
 let counter = 0;
@@ -151,6 +152,28 @@ describe('another tab', () => {
 		await first.put([entry('currency', 'EUR')]);
 
 		await vi.waitFor(async () => expect(await second.value('currency')).toBe('"EUR"'));
+		first.close();
+		second.close();
+	});
+
+	it('fires the local subscribers in the receiving tab', async () => {
+		const name = `settings-store-tab-subscribers-${counter++}`;
+		const first = newStore(name);
+		const second = newStore(name);
+		await first.initialize();
+		await second.initialize();
+		const changed = vi.fn();
+		const updated = vi.fn();
+		second.subscribe(changed);
+		second.onUpdate(updated);
+
+		await first.put([entry('currency', 'EUR')]);
+
+		await vi.waitFor(async () => {
+			expect(await second.value('currency')).toBe('"EUR"');
+			expect(changed).toHaveBeenCalled();
+			expect(updated.mock.calls.map((call) => call[1])).toContain(TAB_ORIGIN);
+		});
 		first.close();
 		second.close();
 	});

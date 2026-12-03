@@ -562,9 +562,16 @@ export abstract class CrdtDocStore<R> {
 				if (origin !== TAB_ORIGIN) channel.postMessage(update);
 			}
 		});
-		channel.onmessage = async ({ data }: MessageEvent<Uint8Array>) => {
-			await this.ready();
-			Y.applyUpdate(this.doc, data, TAB_ORIGIN);
+		channel.onmessage = ({ data }: MessageEvent<Uint8Array>) => {
+			// The same path as a merge from elsewhere, so the change is serialized with this
+			// tab's own writes, commits to IndexedDB, adopts a reset relayed from another tab,
+			// and fires the local subscribers and the upload queue in this tab too.
+			// `TAB_ORIGIN` keeps the update from being echoed back.
+			void this.importState(data, { origin: TAB_ORIGIN }).catch((e) => {
+				// A reset this tab chose to wait for changed nothing here.
+				if (e instanceof AdoptDeclinedError) return;
+				console.warn('[store] Could not take over a change from another tab:', e);
+			});
 		};
 		return channel;
 	}
