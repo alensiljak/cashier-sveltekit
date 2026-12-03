@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Toolbar from '#lib/components/Toolbar.svelte';
+	import DateField from '#lib/components/DateField.svelte';
 	import Fab from '#lib/components/FAB.svelte';
 	import { xact as xactStore, xactId } from '#lib/data/mainStore';
 	import type { Xact } from '#lib/data/model';
@@ -84,8 +85,7 @@
 		</div>
 
 		<div class="form-control">
-			<label class="label" for="date"><span class="label-text">Date</span></label>
-			<input id="date" type="date" class="input bg-primary/20 w-full" bind:value={date} />
+			<DateField bind:value={date} />
 		</div>
 
 		<div class="form-control">
