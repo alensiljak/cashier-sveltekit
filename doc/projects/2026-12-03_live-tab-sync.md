@@ -2,8 +2,7 @@
 
 ## Status (2026-12-03)
 
-- Planned, not started. Trigger: multi-tab analysis of the app — with reports and lists needed side by side, users open several tabs of the same instance, but today only settings propagate live between them.
-- Next: implement the steps below.
+- Steps 1–6 implemented (targeted unit tests pass). Only the manual two-tab check (step 7) remains; move this doc to `completed-projects/` after it passes.
 
 ## Goal
 
@@ -21,9 +20,9 @@ Every open tab of the same instance is a live view of the same data: a transacti
 1. ✅ Move `joinTabs()` / `TAB_ORIGIN` from `CrdtSettingsStore` up into `CrdtDocStore`, so xacts, scx and settings all relay updates between tabs (channel per `dbName`; on update, post unless origin is `TAB_ORIGIN`; on message, `await ready()` then `Y.applyUpdate(doc, data, TAB_ORIGIN)`). `CrdtSettingsStore` drops its own copy and keeps its `close()`.
 2. ✅ Route tab-received updates through the same path as `merge()` so local subscribers (`subscribe()`, history watcher, upload queue) fire in the receiving tab. Done by feeding the channel message into `importState` with `TAB_ORIGIN`: serialized with the tab's own writes, reset checks/adopt included, `flush()` commits, and the upload queue is scheduled. `TAB_ORIGIN` keeps the update out of the receiving tab's delta-sync outbox, so nothing is uploaded twice.
 3. ✅ Ledger refresh in receiving tabs: on an xact/scx update with `TAB_ORIGIN`, debounce 400 ms and re-run `reloadLedgerFromOpfs()`. `services/tabLedgerRefresh.ts` (`refreshLedgerOnTabUpdate`) is wired once per store from `xactStoreRegistry` / `scxStoreRegistry` — not per page — so reports and lists update everywhere.
-4. OPFS change notice: when a tab writes or deletes `.bean` files (source-editor save, import, sync pull), post a `cashier-opfs-changed` BroadcastChannel message; other tabs re-run `recheckOpfsStale()` and show the existing stale indicator (no auto-reload — the other tab may hold unsaved editor text).
-5. Cross-tab mutex for risky operations: wrap sync runs (`syncHub`) and OPFS file write sessions in a Web Lock (pattern from `sharedFiles.ts`), so two tabs cannot sync or save the same file at once.
-6. Tests: extend the two-instance pattern to `CrdtXactStore`/`CrdtScxStore` (update in instance A appears in B via `vi.waitFor`); the ledger-refresh hook fires on a `TAB_ORIGIN` update; the lock serializes concurrent syncs. Targeted run: `npm run test:unit -- tests/unit/crdtXactStore.test.ts tests/unit/crdtSettingsStore.test.ts …`. `npm run verify` stays with the user.
+4. ✅ OPFS change notice (`services/opfsChangeNotice.ts`, posted from `opfslib` write/delete paths, listener started in `+layout.svelte`; `deleteDirectory` does not notify): when a tab writes or deletes `.bean` files (source-editor save, import, sync pull), post a `cashier-opfs-changed` BroadcastChannel message; other tabs re-run `recheckOpfsStale()` and show the existing stale indicator (no auto-reload — the other tab may hold unsaved editor text).
+5. ✅ Cross-tab mutex (`utils/webLock.ts`; `syncHub` locks per channel, `opfslib` writes lock per path, wait toast from `sync/hub.ts`; not locked: `opfsBackend.writeFile`, worker `opfsSaveBinary`, `opfsExport.ts`, opfs sync page): wrap sync runs (`syncHub`) and OPFS file write sessions in a Web Lock (pattern from `sharedFiles.ts`), so two tabs cannot sync or save the same file at once.
+6. ✅ Tests (xact/scx two-instance, tabLedgerRefresh, opfsChangeNotice, webLock + syncHub): extend the two-instance pattern to `CrdtXactStore`/`CrdtScxStore` (update in instance A appears in B via `vi.waitFor`); the ledger-refresh hook fires on a `TAB_ORIGIN` update; the lock serializes concurrent syncs. Targeted run: `npm run test:unit -- tests/unit/crdtXactStore.test.ts tests/unit/crdtSettingsStore.test.ts …`. `npm run verify` stays with the user.
 7. Manual check on the dev server: two tabs — add a transaction in one, it appears in the other's journal and reports without reload; saving the same file from both tabs is serialized with a notice.
 
 ## Follow-up (not in this change)
