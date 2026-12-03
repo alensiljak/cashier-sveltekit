@@ -203,7 +203,7 @@
 						<div class="min-w-0 flex-1">
 							<p class="text-sm font-semibold wrap-break-word">{notice.title}</p>
 							{#if notice.detail}
-								<p class="text-xs wrap-break-word opacity-70">{notice.detail}</p>
+								<p class="text-xs wrap-break-word whitespace-pre-line opacity-70">{notice.detail}</p>
 							{/if}
 							{#if notice.link || notice.action}
 								<div class="flex justify-end gap-2 pt-1">

@@ -113,11 +113,11 @@ function deviceNotices(state: NoticeState): Notice[] {
 			title:
 				removed.length === 1 ? 'A device was removed' : `${removed.length} devices were removed`,
 			detail: removed
-				.map(
-					(r) =>
-						`${[r.name || 'A device', r.fingerprint].filter(Boolean).join(' · ')}, removed by ${r.byName || 'a device'}. It is no longer trusted here.`
-				)
-				.join(' '),
+				.map((r, i) => {
+					const line = `${[r.name || 'A device', r.fingerprint].filter(Boolean).join(' · ')}, removed by ${r.byName || 'a device'}. No longer trusted.`;
+					return removed.length === 1 ? line : `${i + 1}. ${line}`;
+				})
+				.join('\n'),
 			link: { href: '/sync/devices', label: 'Devices' },
 			action: { label: 'Dismiss', act: { type: 'dismiss-evictions' } }
 		});
