@@ -498,7 +498,7 @@ describe('settings of an older file that are device settings now', () => {
 			counts: { settings: 1 }
 		});
 
-		const result = await restoreBackup(text);
+		await restoreBackup(text);
 
 		expect(await settingKeys()).toEqual(['currency', 'theme']);
 		expect(await settingsStore.value('currency')).toBe('"USD"');
