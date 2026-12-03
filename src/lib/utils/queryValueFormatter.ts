@@ -41,6 +41,8 @@ export function formatFinancialValue(value: unknown): string | null {
 
 	// Inventory: { positions: [ { units: { number, currency } } | { number, currency } ] }
 	if (Array.isArray(v.positions)) {
+		// An empty inventory (zero balance) shows nothing.
+		if (v.positions.length === 0) return '';
 		const parts = (v.positions as unknown[])
 			.map((pos) => {
 				if (typeof pos !== 'object' || pos === null) return null;
