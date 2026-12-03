@@ -1,8 +1,8 @@
 /*
-    Tests for XactAugmenter: filling in elided postings, deriving the
+    Tests for XactAugmenter: deriving the
     user-facing amount of a transaction, and adjusting account balances.
 */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/utils/notifier', () => ({ default: { warning: vi.fn(), error: vi.fn() } }));
 const appServiceMock = vi.hoisted(() => ({
@@ -12,8 +12,13 @@ const appServiceMock = vi.hoisted(() => ({
 vi.mock('#lib/services/appService', () => ({ default: appServiceMock }));
 
 import Notifier from '#lib/utils/notifier';
+import { ensureInitialized } from '#lib/services/rustledger';
 import { XactAugmenter } from '#lib/utils/xactAugmenter';
 import { makeAccount, makeXact } from '../helpers/factories';
+
+beforeAll(async () => {
+	await ensureInitialized();
+});
 
 let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -21,135 +26,6 @@ beforeEach(() => {
 	vi.mocked(Notifier.warning).mockClear();
 });
 afterEach(() => vi.restoreAllMocks());
-
-describe('calculateEmptyPostingAmounts', () => {
-	it('balances the single empty posting and gives it the common currency', () => {
-		const xact = makeXact({
-			postings: [
-				{ account: 'Expenses:Food', amount: 10, currency: 'EUR' },
-				{ account: 'Assets:Cash' }
-			]
-		});
-
-		XactAugmenter.calculateEmptyPostingAmounts([xact]);
-
-		expect(xact.postings[1]).toMatchObject({ amount: -10, currency: 'EUR' });
-	});
-
-	it('sums several filled postings', () => {
-		const xact = makeXact({
-			postings: [
-				{ account: 'Expenses:Food', amount: 10, currency: 'EUR' },
-				{ account: 'Expenses:Drink', amount: 5.5, currency: 'EUR' },
-				{ account: 'Assets:Cash' }
-			]
-		});
-
-		XactAugmenter.calculateEmptyPostingAmounts([xact]);
-
-		expect(xact.postings[2].amount).toBe(-15.5);
-	});
-
-	it('keeps an existing currency on the empty posting', () => {
-		const xact = makeXact({
-			postings: [
-				{ account: 'Expenses:Food', amount: 10, currency: 'EUR' },
-				{ account: 'Assets:Cash', currency: 'EUR' }
-			]
-		});
-
-		XactAugmenter.calculateEmptyPostingAmounts([xact]);
-
-		expect(xact.postings[1]).toMatchObject({ amount: -10, currency: 'EUR' });
-	});
-
-	it('leaves a fully specified transaction alone', () => {
-		const xact = makeXact({
-			postings: [
-				{ account: 'Expenses:Food', amount: 10, currency: 'EUR' },
-				{ account: 'Assets:Cash', amount: -10, currency: 'EUR' }
-			]
-		});
-
-		XactAugmenter.calculateEmptyPostingAmounts([xact]);
-
-		expect(xact.postings.map((p) => p.amount)).toEqual([10, -10]);
-	});
-
-	it('skips transactions with several currencies', () => {
-		const xact = makeXact({
-			payee: 'Trip',
-			postings: [
-				{ account: 'Expenses:Food', amount: 10, currency: 'EUR' },
-				{ account: 'Expenses:Fun', amount: 5, currency: 'USD' },
-				{ account: 'Assets:Cash' }
-			]
-		});
-
-		XactAugmenter.calculateEmptyPostingAmounts([xact]);
-
-		expect(xact.postings[2].amount).toBeUndefined();
-		expect(warn).toHaveBeenCalled();
-	});
-
-	it('warns and skips when more than one posting is empty', () => {
-		const xact = makeXact({
-			payee: 'Shop',
-			postings: [
-				{ account: 'Expenses:Food', amount: 10, currency: 'EUR' },
-				{ account: 'Assets:Cash' },
-				{ account: 'Assets:Bank' }
-			]
-		});
-
-		XactAugmenter.calculateEmptyPostingAmounts([xact]);
-
-		expect(xact.postings[1].amount).toBeUndefined();
-		expect(Notifier.warning).toHaveBeenCalledWith('Multiple empty postings found on Shop');
-	});
-
-	it('copes with a transaction without postings and returns the same array', () => {
-		const xacts = [makeXact()];
-
-		expect(XactAugmenter.calculateEmptyPostingAmounts(xacts)).toBe(xacts);
-	});
-
-	it('does not treat an explicit 0 amount as empty', () => {
-		const xact = makeXact({
-			postings: [
-				{ account: 'Expenses:Gift', amount: 0, currency: 'EUR' },
-				{ account: 'Expenses:Food', amount: 10, currency: 'EUR' },
-				{ account: 'Assets:Cash' }
-			]
-		});
-
-		XactAugmenter.calculateEmptyPostingAmounts([xact]);
-
-		expect(xact.postings.map((p) => p.amount)).toEqual([0, 10, -10]);
-	});
-
-	it('leaves a transaction alone when its only amounts are explicit zeros', () => {
-		const xact = makeXact({
-			postings: [
-				{ account: 'Expenses:Gift', amount: 0, currency: 'EUR' },
-				{ account: 'Assets:Cash', amount: 0, currency: 'EUR' }
-			]
-		});
-
-		XactAugmenter.calculateEmptyPostingAmounts([xact]);
-
-		expect(xact.postings.map((p) => p.amount)).toEqual([0, 0]);
-	});
-
-	it('gives a lone amount-less posting a zero amount rather than NaN', () => {
-		const xact = makeXact({ postings: [{ account: 'Assets:Cash', currency: 'EUR' }] });
-
-		XactAugmenter.calculateEmptyPostingAmounts([xact]);
-
-		expect(xact.postings[0].amount).toBeCloseTo(0);
-		expect(Number.isNaN(xact.postings[0].amount)).toBe(false);
-	});
-});
 
 describe('calculateXactAmount', () => {
 	const posting = (account: string, amount?: number, currency = 'EUR') => ({
@@ -212,7 +88,7 @@ describe('calculateXactAmount', () => {
 });
 
 describe('calculateXactAmounts', () => {
-	it('completes empty postings first, then returns one amount per transaction', () => {
+	it('completes empty postings first, then returns one amount per transaction', async () => {
 		const xacts = [
 			makeXact({
 				postings: [
@@ -222,7 +98,7 @@ describe('calculateXactAmounts', () => {
 			})
 		];
 
-		const amounts = XactAugmenter.calculateXactAmounts(xacts);
+		const amounts = await XactAugmenter.calculateXactAmounts(xacts);
 
 		expect(amounts).toHaveLength(1);
 		expect(amounts[0]).toMatchObject({ quantity: -10, currency: 'EUR' });

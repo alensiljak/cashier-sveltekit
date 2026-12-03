@@ -1,10 +1,10 @@
 # Filling elided postings with the ledger engine
 
-## Status (2026-12-01)
+## Status (2026-12-03)
 
-- Investigated, planned, not started. Root cause, measurements and the exact file-by-file change are below; implementation is the next step.
-- Origin: a console warning `Multiple currencies detected: EUR USD . Ignoring transaction 2026-12-01 VGEM.DE distribution` from a scheduled-transaction template whose postings are `1.77 EUR`, `0.67 EUR` and `-2.72 USD @@ 2.44 EUR`. The transaction is valid and balanced by weight; the warning is a false positive of a JS heuristic in `XactAugmenter.calculateEmptyPostingAmounts` (`src/lib/utils/xactAugmenter.ts:24-46`).
-- Next: implement `bookXacts()` and delete the heuristic (steps at the end).
+- **Complete.** `bookXacts()` replaces the JS heuristic; the four call sites await it; `tests/unit/xactBooker.test.ts` covers it. Targeted unit files pass, `npm run check` is clean. `npm run verify` and the manual dev-server check (step 6) are left to the user.
+- Origin: a console warning `Multiple currencies detected: EUR USD . Ignoring transaction 2026-12-01 VGEM.DE distribution` from a scheduled-transaction template with a `-2.72 USD @@ 2.44 EUR` posting; a false positive of the removed `calculateEmptyPostingAmounts` heuristic.
+- Implementation notes: the booker serializes each transaction with a fixed date and its batch index as the payee, and maps booked directives back by that index, because the engine sorts directives by date. The scx editor (`scx-editor/[[id]]/+page.svelte`) now warns, without blocking the save, when the single elided posting cannot be booked (open question 1).
 
 ## Goal
 

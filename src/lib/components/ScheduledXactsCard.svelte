@@ -22,12 +22,12 @@
 	onMount(async () => {
 		await loadData();
 
-		calculateAmounts();
+		await calculateAmounts();
 	});
 
-	function calculateAmounts() {
+	async function calculateAmounts() {
 		let xacts = scxs.map((scx) => scx.transaction);
-		amounts = XactAugmenter.calculateXactAmounts(xacts as Xact[]);
+		amounts = await XactAugmenter.calculateXactAmounts(xacts as Xact[]);
 	}
 
 	async function loadData() {
@@ -68,9 +68,10 @@
 						</data>
 						<data
 							class={`whitespace-nowrap tabular-nums ${scx.transaction && amounts[index] ? getXactAmountColour(scx.transaction, amounts[index]) : ''}`}
-							>{formatAmount(amounts[index]?.quantity, 2)}
-							<span class="font-mono">{amounts[index]?.currency}</span></data
 						>
+							{formatAmount(amounts[index]?.quantity, 2)}
+							<span class="font-mono">{amounts[index]?.currency}</span>
+						</data>
 					</div>
 				{/each}
 			</div>

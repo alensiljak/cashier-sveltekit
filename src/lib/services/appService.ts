@@ -381,7 +381,7 @@ class AppService {
 		// 	.filter((tx: Xact) => tx.postings.some((posting: Posting) => posting.account == accountName))
 		// 	.toArray();
 
-		// txs = XactAugmenter.calculateEmptyPostingAmounts(txs);
+		// txs = await bookXacts(txs);
 
 		// return txs;
 	}

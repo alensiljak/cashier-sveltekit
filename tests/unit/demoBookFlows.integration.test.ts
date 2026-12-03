@@ -19,6 +19,7 @@ import { demoLedgerFiles } from '../helpers/demoLedger';
 import { seedDemoData, type SeededDemo } from '../helpers/seedDemo';
 import { listScx } from '#lib/services/scxService';
 import { XactAugmenter } from '#lib/utils/xactAugmenter';
+import { bookXacts } from '#lib/utils/xactBooker';
 import { formatCellValue } from '#lib/utils/queryValueFormatter';
 import { bqlStringLiteralOrNeverMatch } from '#lib/utils/bql';
 import { SettingKeys, settings } from '#lib/settings';
@@ -90,7 +91,7 @@ describe('home overview data (demo book)', () => {
 		expect(payees).toEqual(expect.arrayContaining(['Landlord', 'Fitness Club', 'Savings Deposit']));
 
 		// the ScheduledXactsCard amount computation
-		XactAugmenter.calculateEmptyPostingAmounts(scxs.map((s) => s.transaction!));
+		await bookXacts(scxs.map((s) => s.transaction!));
 		const landlord = scxs.find((s) => s.transaction?.payee === 'Landlord')!;
 		const amount = XactAugmenter.calculateXactAmount(landlord.transaction!);
 		expect(amount.quantity).toBe(-900);

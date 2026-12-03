@@ -12,6 +12,7 @@
 	import { ListSearch } from '#lib/utils/ListSearch';
 	import Notifier from '#lib/utils/notifier';
 	import { XactAugmenter } from '#lib/utils/xactAugmenter';
+	import { bookXacts } from '#lib/utils/xactBooker';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 	import CircleQuestionMarkIcon from '@lucide/svelte/icons/circle-question-mark';
 	import PackageIcon from '@lucide/svelte/icons/package';
@@ -33,14 +34,14 @@
 
 	onMount(async () => {
 		allItems = data.sorted;
-		calculateAmounts();
+		await calculateAmounts();
 
 		filteredList = [...allItems];
 	});
 
-	function calculateAmounts() {
+	async function calculateAmounts() {
 		// Populate empty postings.
-		XactAugmenter.calculateEmptyPostingAmounts(allItems.map((scx) => scx.transaction) as Xact[]);
+		await bookXacts(allItems.map((scx) => scx.transaction) as Xact[]);
 		// Calculate the amounts and cache them in the amount property.
 		allItems.forEach((scx) => {
 			scx.amount = XactAugmenter.calculateXactAmount(scx.transaction as Xact);

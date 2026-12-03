@@ -87,7 +87,7 @@
 				return;
 			}
 
-			const newAmounts = XactAugmenter.calculateXactAmounts(newXacts);
+			const newAmounts = await XactAugmenter.calculateXactAmounts(newXacts);
 			// Assign both together so the template never sees mismatched arrays.
 			xacts = newXacts;
 			xactBalances = [...newAmounts];

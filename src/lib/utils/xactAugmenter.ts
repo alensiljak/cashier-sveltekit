@@ -1,7 +1,8 @@
-import { Account, Money, Posting, Xact } from '#lib/data/model';
+import { Account, Money, Xact } from '#lib/data/model';
 import appService from '#lib/services/appService';
 import { TransactionParser } from '#lib/utils/transactionParser';
 import { getAccountBalance } from '#lib/services/accountsService';
+import { bookXacts } from '#lib/utils/xactBooker';
 import Notifier from './notifier';
 
 /**
@@ -10,69 +11,6 @@ import Notifier from './notifier';
  */
 export class XactAugmenter {
 	constructor() {}
-
-	/**
-	 * Calculates and adds the amounts for the empty postings. This "completes" the Postings
-	 * so that they have an amount and a currency.
-	 * @param transactions Array of Transactions
-	 * @returns The same array of Transactions
-	 */
-	static calculateEmptyPostingAmounts(transactions: Xact[]): Xact[] {
-		// iterate
-		transactions.forEach((tx) => {
-			const postings = tx.postings;
-
-			// todo: what about multiple currencies?
-			// do we have multiple currencies?
-			let currencies = postings.map((posting) => posting.currency);
-			// eliminate blanks
-			currencies = currencies.filter((currency) => currency);
-			// Convert to a set to get unique values only.
-			const currencySet = new Set(currencies);
-			if (currencySet.size > 1) {
-				console.warn(
-					'Multiple currencies detected:',
-					...currencySet,
-					'. Ignoring transaction',
-					tx.date,
-					tx.payee
-				);
-				return;
-			}
-			// use the common currency
-			const commonCurrency = currencySet.values().next().value;
-
-			// do we have empty postings?
-			const amounts = postings.map((posting) => posting.amount);
-			if (amounts.length <= 0) return;
-
-			// add all the existing amounts
-			const sum = amounts.reduce((prev: number, curr) => prev + (curr ?? 0), 0);
-
-			// put this value into the empty posting. Only a missing amount counts as empty:
-			// an explicit 0 is a real (zero) amount, as in xactToBeancountText.
-			const emptyPostings = postings.filter((posting) => posting.amount == null);
-			if (emptyPostings.length > 1) {
-				const msg = `Multiple empty postings found on ${tx.payee}`;
-				//throw new Error(msg)
-				console.warn(msg);
-				Notifier.warning(msg);
-				return;
-			} else if (emptyPostings.length === 0) {
-				// no empty postings
-				return;
-			}
-
-			const emptyPosting: Posting = emptyPostings[0];
-			emptyPosting.amount = Number(sum) * -1;
-
-			if (!emptyPosting.currency) {
-				emptyPosting.currency = commonCurrency || '';
-			}
-		});
-
-		return transactions;
-	}
 
 	/**
 	 * Corrects the account balance by adding the local transactions into the calculation.
@@ -106,7 +44,7 @@ export class XactAugmenter {
 			//
 			const txs = await appService.loadAccountTransactionsFor(account.name);
 
-			XactAugmenter.calculateEmptyPostingAmounts(txs);
+			await bookXacts(txs);
 			const postings = TransactionParser.extractPostingsFor(txs, account.name);
 
 			for (let j = 0; j < postings.length; j++) {
@@ -143,13 +81,20 @@ export class XactAugmenter {
 	 * Identifies the amount to display, from the user's perspective - a debit, credit, transfer for
 	 * a Xact.
 	 * Appends {amount, currency} to the Xact record.
-	 * It is normally useful to run calculateEmptyPostingAmounts() to populate the blank Postings.
+	 * The blank Postings are filled first, using the ledger engine (see bookXacts).
 	 * @param {Array<Xact>} txs
-	 * @returns {Array<Money>} An array of balance records that matches the transactions.
+	 * @returns {Promise<Array<Money>>} An array of balance records that matches the transactions.
 	 */
-	static calculateXactAmounts(xacts: Xact[]): Money[] {
-		// get Amounts
-		XactAugmenter.calculateEmptyPostingAmounts(xacts);
+	static async calculateXactAmounts(xacts: Xact[]): Promise<Money[]> {
+		// Beancount allows only one elided posting per transaction; no engine can resolve more.
+		xacts.forEach((tx) => {
+			if (tx.postings.filter((p) => p.amount == null).length > 1) {
+				const msg = `Multiple empty postings found on ${tx.payee}`;
+				console.warn(msg);
+				Notifier.warning(msg);
+			}
+		});
+		await bookXacts(xacts);
 
 		const result: Money[] = [];
 
@@ -165,7 +110,7 @@ export class XactAugmenter {
 	}
 
 	/**
-	 * It is recommended to run calculateEmptyPostingAmounts() to populate the blank Postings prior to calling this method.
+	 * The blank Postings should be filled (see bookXacts) prior to calling this method.
 	 * This method is used to calculate the amount for a single transaction.
 	 * @param xact The transaction to calculate the amount for.
 	 * @returns

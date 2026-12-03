@@ -27,8 +27,14 @@
 	import appService from '#lib/services/appService';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import { listScxWithRepayments } from '#lib/services/repaymentService';
-	import { addDays, diffDays, formatDate, parseDate, today as startOfToday } from '#lib/utils/dates';
-	import { XactAugmenter } from '#lib/utils/xactAugmenter';
+	import {
+		addDays,
+		diffDays,
+		formatDate,
+		parseDate,
+		today as startOfToday
+	} from '#lib/utils/dates';
+	import { bookXacts } from '#lib/utils/xactBooker';
 	import { ISODATEFORMAT } from '#lib/constants';
 	import Notifier from '#lib/utils/notifier';
 
@@ -125,7 +131,7 @@
 		// it should be included 7 times in a weekly forecast).
 
 		// calculate values for subsequent days
-		amounts = addScxAmounts(scxs, amounts, accountName);
+		amounts = await addScxAmounts(scxs, amounts, accountName);
 
 		// Perform the calculation.
 		amounts = calculateDailyAmounts(amounts);
@@ -133,14 +139,14 @@
 		return amounts;
 	}
 
-	function addScxAmounts(
+	async function addScxAmounts(
 		scxs: ScheduledTransaction[],
 		amounts: number[],
 		accountName: string
-	): number[] {
+	): Promise<number[]> {
 		let xacts = scxs.map((s) => s.transaction) as Xact[];
 		if (!xacts || xacts.length === 0) return amounts;
-		xacts = XactAugmenter.calculateEmptyPostingAmounts(xacts);
+		xacts = await bookXacts(xacts);
 
 		// start from today
 		const today = startOfToday();

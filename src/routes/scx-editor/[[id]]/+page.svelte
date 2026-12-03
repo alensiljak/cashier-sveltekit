@@ -8,7 +8,8 @@
 	import Notifier from '#lib/utils/notifier';
 	import { saveScx } from '#lib/services/scxService';
 	import { ScheduledXact, xact } from '#lib/data/mainStore';
-	import type { ScheduledTransaction } from '#lib/data/model';
+	import type { ScheduledTransaction, Xact } from '#lib/data/model';
+	import { bookXacts } from '#lib/utils/xactBooker';
 
 	const id = page.params.id;
 
@@ -23,6 +24,25 @@
 		}
 	}
 
+	/**
+	 * Warns (without blocking the save) when the single elided posting cannot be filled by the
+	 * ledger engine, e.g. because the other postings balance in several currencies.
+	 */
+	async function warnIfUnbookable(tx: Xact) {
+		const elided = tx.postings.filter((p) => p.amount == null);
+		if (elided.length !== 1 || tx.postings.length < 2) return;
+		try {
+			const [booked] = await bookXacts([JSON.parse(JSON.stringify(tx))]);
+			if (booked.postings.some((p) => p.amount == null)) {
+				Notifier.warning(
+					'The ledger cannot work out the empty posting amount (e.g. several currencies). Set it explicitly.'
+				);
+			}
+		} catch (err) {
+			console.warn('Booking check failed', err);
+		}
+	}
+
 	async function saveData() {
 		if (!$ScheduledXact) {
 			Notifier.info('Scheduled Transaction does not exist!');
@@ -34,6 +54,7 @@
 
 		// Use the current Xact.
 		const clonedXact = JSON.parse(JSON.stringify($xact));
+		await warnIfUnbookable(clonedXact);
 		$ScheduledXact.transaction = clonedXact;
 		// use transaction date.
 		$ScheduledXact.nextDate = $xact.date as string;
