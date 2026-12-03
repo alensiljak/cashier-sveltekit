@@ -13,6 +13,7 @@
 	import { goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { announceTab } from '#lib/utils/appTabs';
+	import { markStaleOnOpfsChanges } from '#lib/services/opfsChangeNotice';
 	import { settingsQuestion } from '#lib/sync/settingsQuestion';
 	import { trustRequest } from '#lib/sync/trustRequest';
 	import { storageQuestion } from '#lib/services/folder/storageQuestion';
@@ -43,6 +44,9 @@
 		// Lets other tabs know this one is open (see utils/appTabs.ts).
 		announceTab();
 
+		// Other tabs changed .bean files: show the stale indicator (see services/opfsChangeNotice.ts).
+		const stopOpfsWatch = markStaleOnOpfsChanges();
+
 		// Surface otherwise-silent failures (e.g. the sync/beancount redirect bug)
 		// loudly in the console instead of letting them fail invisibly.
 		window.addEventListener('error', (event) => {
@@ -51,6 +55,8 @@
 		window.addEventListener('unhandledrejection', (event) => {
 			console.error('[UnhandledRejection]', event.reason);
 		});
+
+		return stopOpfsWatch;
 	});
 
 	onMount(async () => {

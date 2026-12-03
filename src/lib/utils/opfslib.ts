@@ -2,6 +2,7 @@
 	Utilities to work with OPFS storage.
 */
 
+import { notifyOpfsChanged } from '#lib/services/opfsChangeNotice';
 import { withExclusiveLock } from './webLock';
 
 export async function readFile(filename: string) {
@@ -21,6 +22,7 @@ export async function saveFile(filename: string, content: string) {
 		await stream?.write(data);
 		await stream?.close();
 	});
+	notifyOpfsChanged(filename);
 }
 
 /** One write session per file at a time, across tabs. */
@@ -230,6 +232,7 @@ export async function deleteFile(filename: string): Promise<boolean> {
 		}
 
 		await dir.removeEntry(name, { recursive: false });
+		notifyOpfsChanged(filename);
 		return true;
 	} catch (error) {
 		console.error('Error deleting file:', error);
@@ -286,6 +289,7 @@ export async function writeFileObject(path: string, file: File): Promise<void> {
 		await stream?.write(file);
 		await stream?.close();
 	});
+	notifyOpfsChanged(path);
 }
 
 /**
@@ -307,6 +311,7 @@ export async function saveBinaryFile(filename: string, data: Uint8Array): Promis
 		await stream?.write(bytes.buffer as ArrayBuffer);
 		await stream?.close();
 	});
+	notifyOpfsChanged(filename);
 	return bytes;
 }
 
