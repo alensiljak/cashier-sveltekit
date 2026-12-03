@@ -18,7 +18,7 @@ Every open tab of the same instance is a live view of the same data: a transacti
 
 ## Implementation steps
 
-1. Move `joinTabs()` / `TAB_ORIGIN` from `CrdtSettingsStore` up into `CrdtDocStore`, so xacts, scx and settings all relay updates between tabs (channel per `dbName`; on update, post unless origin is `TAB_ORIGIN`; on message, `await ready()` then `Y.applyUpdate(doc, data, TAB_ORIGIN)`). `CrdtSettingsStore` drops its own copy and keeps its `close()`.
+1. ✅ Move `joinTabs()` / `TAB_ORIGIN` from `CrdtSettingsStore` up into `CrdtDocStore`, so xacts, scx and settings all relay updates between tabs (channel per `dbName`; on update, post unless origin is `TAB_ORIGIN`; on message, `await ready()` then `Y.applyUpdate(doc, data, TAB_ORIGIN)`). `CrdtSettingsStore` drops its own copy and keeps its `close()`.
 2. Route tab-received updates through the same path as `merge()` so local subscribers (`subscribe()`, history watcher, upload queue) fire in the receiving tab.
 3. Ledger refresh in receiving tabs: on an xact/scx update with `TAB_ORIGIN`, debounce ~300–500 ms and re-run the `reloadLedgerFromOpfs()` logic, wired once from the store registry — not per page — so reports and lists update everywhere.
 4. OPFS change notice: when a tab writes or deletes `.bean` files (source-editor save, import, sync pull), post a `cashier-opfs-changed` BroadcastChannel message; other tabs re-run `recheckOpfsStale()` and show the existing stale indicator (no auto-reload — the other tab may hold unsaved editor text).

@@ -26,9 +26,6 @@ const RECORDS_KEY = 'settings';
  */
 const ORIGINS_KEY = 'origins';
 
-/** Transaction origin of changes made in another tab of this device. */
-export const TAB_ORIGIN = 'tab';
-
 /**
  * Keys that are never shared settings: those of device settings, some of which hold credentials.
  * The home cards are the exception, as they were shared once and are still read as a fallback.
@@ -62,37 +59,9 @@ const originsOf = (doc: Y.Doc): string[] => [...doc.getMap(ORIGINS_KEY).keys()];
 
 export class CrdtSettingsStore extends CrdtDocStore<StoredSetting> {
 	protected readonly kind = 'settings';
-	private readonly channel?: BroadcastChannel;
 
 	constructor(dbName: string = DB_NAME) {
 		super(dbName, RECORDS_KEY);
-		this.channel = this.joinTabs();
-	}
-
-	/**
-	 * Every tab holds a document of its own, and the database does not tell one tab of what another
-	 * wrote. Without this, a tab would go on showing old settings, and writing over newer ones.
-	 */
-	private joinTabs(): BroadcastChannel | undefined {
-		if (typeof BroadcastChannel === 'undefined') return undefined;
-		const channel = new BroadcastChannel(`cashier-store:${this.dbName}`);
-		// Changes made here (no origin) and merges done here. Not what another tab sent, and not
-		// the load from the database.
-		this.onUpdate((update, origin) => {
-			if (origin === null || origin === undefined || typeof origin === 'string') {
-				if (origin !== TAB_ORIGIN) channel.postMessage(update);
-			}
-		});
-		channel.onmessage = async ({ data }: MessageEvent<Uint8Array>) => {
-			await this.ready();
-			Y.applyUpdate(this.doc, data, TAB_ORIGIN);
-		};
-		return channel;
-	}
-
-	/** Stops listening to other tabs. For a store that is no longer used, e.g. in tests. */
-	close(): void {
-		this.channel?.close();
 	}
 
 	/** The stored text of a setting. */

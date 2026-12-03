@@ -6,8 +6,13 @@ import { scheduleUpload } from '#lib/services/uploadQueue';
 import type { DocKind } from '#lib/sync/ydocDevices';
 import { beforeRiskyOperation } from './safetyHook';
 
-/** Transaction origin of updates merged in from another device, so live sync doesn't echo them back. */
+/**
+ * Transaction origin of updates merged in from another device, so live sync doesn't echo them back.
+ */
 export const REMOTE_ORIGIN = 'remote';
+
+/** Transaction origin of changes relayed in from another tab of this device, so they aren't echoed back. */
+export const TAB_ORIGIN = 'tab';
 
 /**
  * Transaction origin of updates imported from the remote storage (S3, WebDAV). Like
@@ -173,7 +178,8 @@ function diffRecords<R>(before: Y.Map<R>, after: Y.Map<R>): RecordChange<R>[] {
  * A keyed collection of plain JSON records, kept in a Yjs document and
  * persisted to its own IndexedDB database via y-indexeddb. Holds everything
  * that doesn't depend on what the records are: opening and initialisation, state
- * export/merge for backup and sync, change subscription.
+ * export/merge for backup and sync, change subscription, and relaying changes
+ * between the browser tabs of this device.
  *
  * Each record is one plain JSON value in a `Y.Map`, so concurrent edits of the
  * same record resolve last-writer-wins per record, while adds/removes of
@@ -197,6 +203,7 @@ export abstract class CrdtDocStore<R> {
 	private readonly updateListeners = new Set<UpdateHandler>();
 	private readonly replaceListeners = new Set<(reason: ReplaceReason) => void>();
 	private readonly adoptChecks = new Set<() => Promise<boolean>>();
+	private readonly channel?: BroadcastChannel;
 
 	/** Which document this is. */
 	protected abstract readonly kind: DocKind;
@@ -212,6 +219,7 @@ export abstract class CrdtDocStore<R> {
 		this.recordsKey = recordsKey;
 		this._doc = new Y.Doc();
 		this._records = this._doc.getMap<R>(recordsKey);
+		this.channel = this.joinTabs();
 	}
 
 	get doc(): Y.Doc {
@@ -538,6 +546,32 @@ export abstract class CrdtDocStore<R> {
 			this.updateListeners.delete(handler);
 			this._doc.off('update', handler);
 		};
+	}
+
+	/**
+	 * Every tab holds a document of its own, and the database does not tell one tab of what another
+	 * wrote. Without this, a tab would go on showing old records, and writing over newer ones.
+	 */
+	private joinTabs(): BroadcastChannel | undefined {
+		if (typeof BroadcastChannel === 'undefined') return undefined;
+		const channel = new BroadcastChannel(`cashier-store:${this.dbName}`);
+		// Changes made here (no origin) and merges done here. Not what another tab sent, and not
+		// the load from the database.
+		this.onUpdate((update, origin) => {
+			if (origin === null || origin === undefined || typeof origin === 'string') {
+				if (origin !== TAB_ORIGIN) channel.postMessage(update);
+			}
+		});
+		channel.onmessage = async ({ data }: MessageEvent<Uint8Array>) => {
+			await this.ready();
+			Y.applyUpdate(this.doc, data, TAB_ORIGIN);
+		};
+		return channel;
+	}
+
+	/** Stops listening to other tabs. For a store that is no longer used, e.g. in tests. */
+	close(): void {
+		this.channel?.close();
 	}
 
 	/**
