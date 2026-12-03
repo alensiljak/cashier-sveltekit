@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { getXactStore } from '#lib/storage/xactStoreRegistry';
+	import { TAB_ORIGIN } from '#lib/storage/crdtDocStore';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import ToolbarMenuItem from '#lib/components/ToolbarMenuItem.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
@@ -27,6 +30,33 @@
 	}
 	import Notifier from '#lib/utils/notifier';
 	import { findHighlightedRow, openXactDetails } from '#lib/utils/unifiedXacts';
+
+	// Reload when another tab changes the local transactions (add, edit, delete, reset).
+	onMount(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let stopped = false;
+		const offs: (() => void)[] = [];
+		const refresh = () => {
+			clearTimeout(timer);
+			timer = setTimeout(() => void invalidateAll(), 200);
+		};
+		void getXactStore().then((store) => {
+			if (stopped) return;
+			offs.push(
+				store.onUpdate((_update, origin) => {
+					if (origin === TAB_ORIGIN) refresh();
+				}),
+				store.onReplaced((reason) => {
+					if (reason === 'tab') refresh();
+				})
+			);
+		});
+		return () => {
+			stopped = true;
+			clearTimeout(timer);
+			offs.forEach((off) => off());
+		};
+	});
 
 	const highlightRow = $derived(findHighlightedRow(page.data.unifiedRows, page.url.searchParams));
 </script>
