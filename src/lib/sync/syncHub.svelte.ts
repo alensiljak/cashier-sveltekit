@@ -17,6 +17,7 @@ import {
 	type SyncChannel,
 	type SyncResult
 } from './channel';
+import { withExclusiveLock } from '#lib/utils/webLock';
 
 export interface SyncHubDeps {
 	now?: () => Date;
@@ -155,7 +156,8 @@ export class SyncHub {
 		}
 		this.patch(id, { busy: true, error: undefined });
 		try {
-			const result = await channel.sync(onLine);
+			// One run per channel across all tabs; a second tab waits for the first to finish.
+			const result = await withExclusiveLock(`cashier-sync:${id}`, () => channel.sync(onLine));
 			const { errors, merged, decisions } = result;
 			if (merged) await this.deps.onMerged();
 			if (errors.length) {

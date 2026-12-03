@@ -4,8 +4,18 @@
 */
 import { reloadLedgerFromOpfs } from '#lib/services/ledgerReload';
 import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
+import Notifier from '#lib/utils/notifier';
+import { setLockWaitNotice } from '#lib/utils/webLock';
 import { defaultChannels } from './channels';
 import { SyncHub } from './syncHub.svelte';
+
+setLockWaitNotice((name) =>
+	Notifier.warning(
+		name.startsWith('cashier-sync:')
+			? 'Another tab is syncing; waiting for it to finish.'
+			: 'Another tab is saving this file; waiting for it to finish.'
+	)
+);
 
 export const syncHub = new SyncHub(defaultChannels(), {
 	store: {

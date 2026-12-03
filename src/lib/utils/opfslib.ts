@@ -2,6 +2,8 @@
 	Utilities to work with OPFS storage.
 */
 
+import { withExclusiveLock } from './webLock';
+
 export async function readFile(filename: string) {
 	const fileHandle = await getHandle(filename);
 	if (!fileHandle) return;
@@ -13,11 +15,17 @@ export async function readFile(filename: string) {
 }
 
 export async function saveFile(filename: string, content: string) {
-	const stream = await openWrite(filename);
 	const data = new TextEncoder().encode(canonicalizeEol(filename, content));
-	await stream?.write(data);
-	await stream?.close();
+	await withFileLock(filename, async () => {
+		const stream = await openWrite(filename);
+		await stream?.write(data);
+		await stream?.close();
+	});
 }
+
+/** One write session per file at a time, across tabs. */
+const withFileLock = <T>(filename: string, task: () => Promise<T>) =>
+	withExclusiveLock(`cashier-opfs-write:${filename}`, task);
 
 /**
  * Canonicalizes line endings before persisting: CRLF/CR → LF for any text
@@ -273,9 +281,11 @@ export async function deleteFiles(
 }
 
 export async function writeFileObject(path: string, file: File): Promise<void> {
-	const stream = await openWrite(path);
-	await stream?.write(file);
-	await stream?.close();
+	await withFileLock(path, async () => {
+		const stream = await openWrite(path);
+		await stream?.write(file);
+		await stream?.close();
+	});
 }
 
 /**
@@ -292,9 +302,11 @@ export function canonicalBytes(filename: string, data: Uint8Array): Uint8Array {
 /** Stores the bytes (canonicalized for text ledger files) and returns what was written. */
 export async function saveBinaryFile(filename: string, data: Uint8Array): Promise<Uint8Array> {
 	const bytes = canonicalBytes(filename, data);
-	const stream = await openWrite(filename);
-	await stream?.write(bytes.buffer as ArrayBuffer);
-	await stream?.close();
+	await withFileLock(filename, async () => {
+		const stream = await openWrite(filename);
+		await stream?.write(bytes.buffer as ArrayBuffer);
+		await stream?.close();
+	});
 	return bytes;
 }
 
