@@ -206,7 +206,7 @@ describe('reset propagation', () => {
 		await emptied(a);
 		await a.reset();
 
-		await vi.waitFor(() => expect(replaced).toHaveBeenCalledWith('adopt'));
+		await vi.waitFor(() => expect(replaced).toHaveBeenCalledWith('tab'));
 		expect(await payees(b)).toEqual([]);
 		// The new generation, not a merge into the old document: no tombstones of it remain.
 		expect((await b.exportState()).length).toBeLessThan(150);

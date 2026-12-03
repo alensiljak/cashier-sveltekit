@@ -51,9 +51,16 @@ type UpdateHandler = (update: Uint8Array, origin: unknown) => void;
 
 /**
  * Why the document was replaced: `reset` on this device, `adopt` of another device's reset, or
- * `destroy` of this device's copy (which, unlike a reset, concerns no other device).
+ * `destroy` of this device's copy (which, unlike a reset, concerns no other device). `tab` means
+ * another tab of this device replaced it and this one reloaded the result from the database: the
+ * new state is already saved and was already reported to the other devices by that tab.
  */
-export type ReplaceReason = 'reset' | 'adopt' | 'destroy';
+export type ReplaceReason = 'reset' | 'adopt' | 'destroy' | 'tab';
+
+/** Sent to the other tabs after a tab replaced its document (reset, adopt, destroy), so they reload it. */
+interface ReplacedMessage {
+	replaced: true;
+}
 
 /** What adopting another device's reset would do to this device's records. */
 export interface AdoptInfo {
@@ -204,6 +211,10 @@ export abstract class CrdtDocStore<R> {
 	private readonly replaceListeners = new Set<(reason: ReplaceReason) => void>();
 	private readonly adoptChecks = new Set<() => Promise<boolean>>();
 	private readonly channel?: BroadcastChannel;
+	private leaveTabs?: () => void;
+	private closed = false;
+	/** True while a new document is swapped in: what it is populated with reaches other tabs as a reload, not as updates. */
+	private replacing = false;
 
 	/** Which document this is. */
 	protected abstract readonly kind: DocKind;
@@ -239,7 +250,7 @@ export abstract class CrdtDocStore<R> {
 	protected async ready(): Promise<void> {
 		this.opening ??= (async () => {
 			await this.existed();
-			this.persistence = new IndexeddbPersistence(this.dbName, this.doc);
+			this.persistence = this.openPersistence(this.doc);
 			await this.persistence.whenSynced;
 			// Opening creates the database, so from here on the store exists, whatever
 			// `existed()` found before (it is memoized and would stay false).
@@ -557,28 +568,82 @@ export abstract class CrdtDocStore<R> {
 		const channel = new BroadcastChannel(`cashier-store:${this.dbName}`);
 		// Changes made here (no origin) and merges done here. Not what another tab sent, and not
 		// the load from the database.
-		this.onUpdate((update, origin) => {
+		this.leaveTabs = this.onUpdate((update, origin) => {
+			if (this.closed || this.replacing) return;
 			if (origin === null || origin === undefined || typeof origin === 'string') {
 				if (origin !== TAB_ORIGIN) channel.postMessage(update);
 			}
 		});
-		channel.onmessage = ({ data }: MessageEvent<Uint8Array>) => {
-			// The same path as a merge from elsewhere, so the change is serialized with this
-			// tab's own writes, commits to IndexedDB, adopts a reset relayed from another tab,
-			// and fires the local subscribers and the upload queue in this tab too.
-			// `TAB_ORIGIN` keeps the update from being echoed back.
-			void this.importState(data, { origin: TAB_ORIGIN }).catch((e) => {
+		channel.onmessage = async ({ data }: MessageEvent<Uint8Array | ReplacedMessage>) => {
+			try {
+				if (this.closed) return;
+				if (ArrayBuffer.isView(data)) {
+					// The same path as a merge from elsewhere, so the change is serialized with this
+					// tab's own writes, adopts a reset relayed from another tab, and fires the local
+					// subscribers and the upload queue in this tab too. `TAB_ORIGIN` keeps the update
+					// from being echoed back, and from being saved again (the sending tab saved it).
+					await this.importState(data, { origin: TAB_ORIGIN });
+				} else if (data?.replaced && this.opening) {
+					// A store this tab never opened has nothing to reload: opening it reads the new state.
+					await this.opening;
+					if (!this.closed) await this.serial(() => this.reloadFromDatabase());
+				}
+			} catch (e) {
 				// A reset this tab chose to wait for changed nothing here.
 				if (e instanceof AdoptDeclinedError) return;
+				// A message that can't be applied (or a closing database) must not break the channel;
+				// the database holds the state for the next load.
 				console.warn('[store] Could not take over a change from another tab:', e);
-			});
+			}
 		};
 		return channel;
 	}
 
-	/** Stops listening to other tabs. For a store that is no longer used, e.g. in tests. */
+	/**
+	 * Opens the persistence of `doc`. Changes relayed in from another tab are not written again:
+	 * that tab saves them itself, and y-indexeddb would otherwise store every update whose origin
+	 * isn't the persistence. They still reach `doc`, and its subscribers, as usual.
+	 */
+	private openPersistence(doc: Y.Doc): IndexeddbPersistence {
+		const persistence = new IndexeddbPersistence(this.dbName, doc);
+		const store = persistence._storeUpdate;
+		doc.off('update', store);
+		persistence._storeUpdate = (update, origin) => {
+			if (origin === TAB_ORIGIN) return;
+			try {
+				store(update, origin);
+			} catch {
+				// The database was deleted or closed by another tab replacing the document; its
+				// 'replaced' message follows and reloads this one.
+			}
+		};
+		// destroy() detaches _storeUpdate by property, so it takes this one off again.
+		doc.on('update', persistence._storeUpdate);
+		return persistence;
+	}
+
+	/** Stops listening to other tabs, and stops telling them of changes. For a store that is no longer used, e.g. in tests. */
 	close(): void {
+		this.closed = true;
+		this.leaveTabs?.();
+		this.leaveTabs = undefined;
 		this.channel?.close();
+	}
+
+	/**
+	 * Another tab replaced its document and saved the result. Loads that into a new document,
+	 * without clearing the database (that was done) or telling the other tabs again.
+	 */
+	private async reloadFromDatabase(): Promise<void> {
+		const next = new Y.Doc();
+		// Closes the connection, which the other tab's deletion of the database would close anyway.
+		await this.persistence?.destroy();
+		this.persistence = this.openPersistence(next);
+		await this.persistence.whenSynced;
+		this.initializedHere = true;
+		this.swapDoc(next);
+		for (const callback of this.recordListeners) callback();
+		this.notifyReplaced('tab');
 	}
 
 	/**
@@ -767,11 +832,27 @@ export abstract class CrdtDocStore<R> {
 	 * new one, moves subscribers over, and runs `populate`. Resolves once it is all committed.
 	 */
 	private async replaceDoc(next: Y.Doc, populate: () => void): Promise<void> {
-		const previous = this._doc;
 		await this.persistence?.clearData();
-		this.persistence = new IndexeddbPersistence(this.dbName, next);
+		this.persistence = this.openPersistence(next);
 		await this.persistence.whenSynced;
 
+		this.replacing = true;
+		try {
+			this.swapDoc(next);
+			populate();
+		} finally {
+			this.replacing = false;
+		}
+		await this.flush();
+		// Subscribers watch the new map from here on, so tell them about the swap itself.
+		for (const callback of this.recordListeners) callback();
+		// Other tabs reload what was just saved, instead of keeping (and writing back) the old records.
+		this.channel?.postMessage({ replaced: true } satisfies ReplacedMessage);
+	}
+
+	/** Makes `next` the document, moving the subscribers over. */
+	private swapDoc(next: Y.Doc): void {
+		const previous = this._doc;
 		for (const callback of this.recordListeners) this._records.unobserve(callback);
 		for (const handler of this.updateListeners) previous.off('update', handler);
 		this._doc = next;
@@ -779,11 +860,6 @@ export abstract class CrdtDocStore<R> {
 		for (const callback of this.recordListeners) this._records.observe(callback);
 		for (const handler of this.updateListeners) next.on('update', handler);
 		previous.destroy();
-
-		populate();
-		await this.flush();
-		// Subscribers watch the new map from here on, so tell them about the swap itself.
-		for (const callback of this.recordListeners) callback();
 	}
 
 	async clear(): Promise<void> {
