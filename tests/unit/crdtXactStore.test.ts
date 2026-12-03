@@ -297,3 +297,21 @@ describe('multi-device merge', () => {
 		expect(await a.contentHash()).toBe(await b.contentHash());
 	});
 });
+
+describe('another tab', () => {
+	it('shows a transaction added in one store in another on the same database', async () => {
+		const name = `test-xacts-tabs-${++counter}`;
+		const first = newStore('A', name);
+		const second = newStore('B', name);
+		await first.initialize();
+		await second.initialize();
+
+		await first.append(groceries('2025-08-10', 'FromTabA'));
+
+		await vi.waitFor(async () =>
+			expect((await second.list()).map((s) => s.xact.payee)).toEqual(['FromTabA'])
+		);
+		first.close();
+		second.close();
+	});
+});

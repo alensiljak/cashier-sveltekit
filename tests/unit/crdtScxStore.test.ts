@@ -260,3 +260,21 @@ describe('sync', () => {
 		expect(await a.contentHash()).toBe(await b.contentHash());
 	});
 });
+
+describe('another tab', () => {
+	it('shows a scheduled transaction added in one store in another on the same database', async () => {
+		const name = `test-scx-tabs-${++counter}`;
+		const first = newStore(name);
+		const second = newStore(name);
+		await first.initialize();
+		await second.initialize();
+
+		await first.addMany([scx('FromTabA')]);
+
+		await vi.waitFor(async () =>
+			expect((await second.list()).map((s) => s.transaction?.payee)).toEqual(['FromTabA'])
+		);
+		first.close();
+		second.close();
+	});
+});
