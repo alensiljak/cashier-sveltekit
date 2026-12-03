@@ -41,5 +41,7 @@ async function resolveStore(): Promise<CrdtScxStore> {
 	const store = new CrdtScxStore();
 	// Start capturing changes for the remote storage right away; see attachConfiguredRemotes.
 	void import('#lib/sync/deltaSyncRegistry').then((m) => m.attachConfiguredRemotes('scx', store));
+	// Reports and lists in this tab follow what other tabs write.
+	void import('#lib/services/tabLedgerRefresh').then((m) => m.refreshLedgerOnTabUpdate(store));
 	return store;
 }
