@@ -586,6 +586,8 @@ export class DeltaSync {
 	 * which the next upload writes.
 	 */
 	private replaced(reason: ReplaceReason): void {
+		// Another tab replaced the document and did all of this; the saved progress is shared.
+		if (reason === 'tab') return;
 		this.pending = [];
 		this.state.bucketSV = {};
 		if (reason === 'reset') this.state.pendingSnapshot = true;
