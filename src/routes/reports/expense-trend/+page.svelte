@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { goto, replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { addMonths, endOfMonth, formatDate, parseDate, startOfMonth } from '#lib/utils/dates';
 	import Toolbar from '#lib/components/Toolbar.svelte';
@@ -13,6 +13,7 @@
 	import { SettingKeys, settings } from '#lib/settings';
 	import { ISODATEFORMAT } from '#lib/constants';
 	import HelpButton from '#lib/help/HelpButton.svelte';
+	import { writeReportState } from '#lib/utils/reportUrlState';
 	import ToolbarMenuItem from '#lib/components/ToolbarMenuItem.svelte';
 	import Funnel from '@lucide/svelte/icons/funnel';
 	import FunnelX from '@lucide/svelte/icons/funnel-x';
@@ -133,11 +134,13 @@
 		currentRange = range;
 		currentRangeState = state;
 
-		const params =
-			state.chip === 'custom'
-				? new URLSearchParams({ dateFrom: range.dateFrom, dateTo: range.dateTo })
-				: new URLSearchParams({ period: state.chip, anchor: state.anchor });
-		replaceState(`?${params}`, {});
+		const custom = state.chip === 'custom';
+		void writeReportState({
+			dateFrom: custom ? range.dateFrom : undefined,
+			dateTo: custom ? range.dateTo : undefined,
+			period: custom ? undefined : state.chip,
+			anchor: custom ? undefined : state.anchor
+		});
 
 		await tick();
 

@@ -95,6 +95,24 @@ the Full Journal and reverted as inconsistent with the device journal.
   `src/routes/sync/beancount/+page.svelte`,
   `src/routes/sync/filesystem/+page.svelte`.
 
+## Report state and drill-down
+
+Report pages (Cash Flow, Expense Trend, Expense Categories) keep their selection
+(account, metric, period chip and anchor, custom dates, granularity) in the
+query string, read once on load. After a drill-down (e.g. a bar click opening
+Transaction Search), browser Back must show the report exactly as it was, while
+opening the report fresh (navbar, Reports tile, Back out of the report) has no
+params and starts on defaults. That is why the state lives in the history
+entry's URL and not in a store, which would survive leaving the report.
+
+The URL is written with `writeReportState` (`utils/reportUrlState.ts`), which
+does a real `goto` with `replaceState` — not a shallow one. A shallow
+navigation (`goto(..., { shallow: true })`, or the old `replaceState`) leaves
+the entry's real page URL param-less in history metadata, and on Back SvelteKit
+navigates to that URL, dropping the state. A real replace updates the entry
+itself, and keeps the component mounted since the route is unchanged. Writes are
+skipped when the query is unchanged.
+
 ## Working Set Store
 
 The device's working set — transactions entered on this device, not yet archived

@@ -13,6 +13,12 @@
   April — not today's quarter), and a caller can link to an explicit period (e.g.
   "2025-11") that stays correct regardless of when the link is opened, rather than an
   offset that silently points somewhere else once "today" has moved on.
+
+  Optionally (showGranularity) a second chip row picks the bucket granularity for reports
+  that group by period. It auto-follows defaultGranularity(range) until the user picks a
+  chip (or `initialGranularity` seeds one); after that the choice sticks across range/anchor
+  changes. Clicking the active explicit chip again, or the "Auto" chip, returns to auto.
+  The value is exposed via bind:granularity and TimeRangeState.granularity.
 -->
 <script lang="ts">
 	import {
@@ -28,6 +34,11 @@
 		startOfYear
 	} from '#lib/utils/dates';
 	import { untrack } from 'svelte';
+	import {
+		GRANULARITIES,
+		defaultGranularity,
+		type Granularity
+	} from '#lib/utils/periodBuckets';
 	import { ISODATEFORMAT } from '#lib/constants';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
@@ -62,6 +73,8 @@
 		/** ISO date identifying the selected period (any date within it — e.g. any day of
 		 * the target month/year). Absolute, not relative to "today". */
 		anchor: string;
+		/** Selected bucket granularity; only set when `showGranularity` is on. */
+		granularity?: Granularity;
 	}
 
 	interface Props {
@@ -76,6 +89,12 @@
 		/** Seed values for the Custom date inputs (e.g. a deep-linked range); only used when initial="custom" */
 		initialCustomFrom?: string;
 		initialCustomTo?: string;
+		/** Show a second chip row to choose bucket granularity (default false) */
+		showGranularity?: boolean;
+		/** Current granularity (bindable); auto-follows the range until the user picks one */
+		granularity?: Granularity;
+		/** Seed granularity (e.g. from the URL); treated as user-overridden */
+		initialGranularity?: Granularity;
 	}
 
 	let {
@@ -83,8 +102,15 @@
 		initial = 'month',
 		initialAnchor,
 		initialCustomFrom,
-		initialCustomTo
+		initialCustomTo,
+		showGranularity = false,
+		granularity = $bindable(),
+		initialGranularity
 	}: Props = $props();
+
+	// null = auto (follows the range); set once the user picks a chip, or seeded via
+	// `initialGranularity` (URL restore). Sticks across range/anchor changes.
+	let granularityOverride = $state<Granularity | null>(untrack(() => initialGranularity ?? null));
 
 	const today = () => formatDate(new Date(), ISODATEFORMAT);
 
@@ -176,16 +202,41 @@
 		);
 	});
 
+	function stateNow(g?: Granularity): TimeRangeState {
+		return showGranularity
+			? { chip: selectedChip, anchor, granularity: g }
+			: { chip: selectedChip, anchor };
+	}
+
+	function effectiveGranularity(range: TimeRange): Granularity {
+		return granularityOverride ?? defaultGranularity(range.dateFrom, range.dateTo);
+	}
+
 	function applyCustom() {
-		if (isCustom) onselect(resolve(), { chip: selectedChip, anchor });
+		if (!isCustom) return;
+		const range = resolve();
+		onselect(range, stateNow(effectiveGranularity(range)));
+	}
+
+	function pickGranularity(g: Granularity) {
+		// Clicking the explicitly chosen chip again hands control back to auto.
+		granularityOverride = granularityOverride === g ? null : g;
 	}
 
 	$effect(() => {
-		// Notify parent whenever the resolved window changes (and on first render).
+		// Notify parent whenever the resolved window or granularity changes (and on first render).
 		// Custom notifies immediately too (with its current defaults), then again via applyCustom.
 		void selectedChip;
 		void anchor;
-		onselect(resolve(), { chip: selectedChip, anchor });
+		void granularityOverride;
+		const range = resolve();
+		const g = showGranularity ? effectiveGranularity(range) : undefined;
+		// `granularity` is only written here (never read), so this can't re-trigger the effect.
+		if (g) granularity = g;
+		// untrack: the parent's callback runs synchronously and may read/write its own $state
+		// before its first await; those reads must not become dependencies of this effect,
+		// or the write-then-read cycle loops (effect_update_depth_exceeded).
+		untrack(() => onselect(range, stateNow(g)));
 	});
 </script>
 
@@ -203,6 +254,35 @@
 			</button>
 		{/each}
 	</div>
+
+	{#if showGranularity}
+		<div class="flex flex-wrap items-center gap-1" role="group" aria-label="Granularity">
+			<span class="text-xs text-base-content/50">By</span>
+			{#each GRANULARITIES as g}
+				<button
+					type="button"
+					class="btn btn-xs"
+					class:btn-primary={granularity === g.key}
+					class:btn-outline={granularity === g.key && granularityOverride === null}
+					class:btn-ghost={granularity !== g.key}
+					aria-pressed={granularity === g.key}
+					onclick={() => pickGranularity(g.key)}
+				>
+					{g.label}
+				</button>
+			{/each}
+			{#if granularityOverride !== null}
+				<button
+					type="button"
+					class="btn btn-ghost btn-xs"
+					title="Choose granularity automatically from the range"
+					onclick={() => (granularityOverride = null)}
+				>
+					Auto
+				</button>
+			{/if}
+		</div>
+	{/if}
 
 	{#if isCustom}
 		<div class="flex items-center gap-2">

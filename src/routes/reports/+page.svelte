@@ -7,6 +7,7 @@
 	import TerminalIcon from '@lucide/svelte/icons/terminal';
 	import LandmarkIcon from '@lucide/svelte/icons/landmark';
 	import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
+	import WavesIcon from '@lucide/svelte/icons/waves';
 	import ReceiptIcon from '@lucide/svelte/icons/receipt';
 	import ArrowLeftRightIcon from '@lucide/svelte/icons/arrow-left-right';
 	import ScaleIcon from '@lucide/svelte/icons/scale';
@@ -41,7 +42,14 @@
 				Expense Trend
 			</SquareButton>
 			<SquareButton
-				Icon={ReceiptIcon}
+				Icon={WavesIcon}
+					classes="bg-secondary text-accent"
+					onclick={() => goto('/reports/cash-flow')}
+				>
+					Cash Flow
+				</SquareButton>
+				<SquareButton
+					Icon={ReceiptIcon}
 				classes="bg-secondary text-accent"
 				onclick={() => goto('/reports/expenses')}
 			>

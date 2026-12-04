@@ -7,7 +7,7 @@
 	import { DATE_FORMAT_DEFAULT, SHORT_DATE_FORMAT_DEFAULT } from '#lib/constants';
 	import Notifier from '#lib/utils/notifier';
 	import appService from '#lib/services/appService';
-	import { goto, replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import {
 		DateFormatStore,
 		DefaultCurrencyStore,
@@ -275,7 +275,7 @@
 		}
 
 		// Remove params from URL without triggering navigation
-		replaceState('', {});
+		void goto('', { state: {}, shallow: true, replace: true });
 	}
 
 	async function loadData() {

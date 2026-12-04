@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { goto, replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import ChartBar from '@lucide/svelte/icons/chart-bar';
 	import ChartPie from '@lucide/svelte/icons/chart-pie';
@@ -17,6 +17,7 @@
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import { SettingKeys, settings } from '#lib/settings';
 	import HelpButton from '#lib/help/HelpButton.svelte';
+	import { writeReportState } from '#lib/utils/reportUrlState';
 
 	type ChartType = 'bar' | 'donut';
 	let chartType = $state<ChartType>('bar');
@@ -106,11 +107,13 @@
 			const defaultCurrency = await settings.get<string>(SettingKeys.currency);
 			await fullLedgerService.ensureLoaded();
 
-			const params =
-				state.chip === 'custom'
-					? new URLSearchParams({ dateFrom: period.dateFrom, dateTo: period.dateTo })
-					: new URLSearchParams({ period: state.chip, anchor: state.anchor });
-			replaceState(`?${params}`, {});
+			const custom = state.chip === 'custom';
+			void writeReportState({
+				dateFrom: custom ? period.dateFrom : undefined,
+				dateTo: custom ? period.dateTo : undefined,
+				period: custom ? undefined : state.chip,
+				anchor: custom ? undefined : state.anchor
+			});
 
 			const bql = `SELECT account, NUMBER(CONVERT(units(position), "${defaultCurrency}")) AS number WHERE account ~ "^Expenses" AND date >= ${period.dateFrom} AND date <= ${period.dateTo}`;
 			const result = await fullLedgerService.query(bql);
