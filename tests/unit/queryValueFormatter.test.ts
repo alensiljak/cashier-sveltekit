@@ -58,10 +58,13 @@ describe('formatFinancialValue', () => {
 		['null', null],
 		['a string', 'text'],
 		['an unrelated object', { foo: 1 }],
-		['an empty inventory', { positions: [] }],
 		['an inventory of junk', { positions: [{ x: 1 }] }]
 	])('returns null for %s', (_name, value) => {
 		expect(formatFinancialValue(value)).toBeNull();
+	});
+
+	it('returns an empty string for an empty inventory (zero balance)', () => {
+		expect(formatFinancialValue({ positions: [] })).toBe('');
 	});
 });
 
