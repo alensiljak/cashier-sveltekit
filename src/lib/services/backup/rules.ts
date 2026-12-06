@@ -166,6 +166,7 @@ export const DEVICE_RULES: Record<ValueOf<typeof DeviceSettingKeys>, BackupRule>
 	[DeviceSettingKeys.enableBankingSessions]: { wholeSecret: 'enableBankingSessions' },
 	[DeviceSettingKeys.enableBankingPendingAuth]: 'excluded',
 	[DeviceSettingKeys.enableBankingBalances]: 'excluded',
+	[DeviceSettingKeys.ibkrFlexCredentials]: { wholeSecret: 'ibkrFlex' },
 	[DeviceSettingKeys.securityKey]: { wholeSecret: 'securityKey' },
 	[DeviceSettingKeys.securityKeyHash]: 'plain',
 	[DeviceSettingKeys.historyFirstDataAt]: 'excluded',

@@ -14,8 +14,8 @@
 
 ## 3. Credentials and staging
 
-- [ ] 3.1 Add the device-only `ibkrFlexCredentials` setting with validation, following `enableBankingCredentials`. Verify with a unit test that it is stored device-only and absent from exported importer config.
-- [ ] 3.2 Add the staging helper for `.cashier/downloads/ibkr/` (date-based name, same-day overwrite, keep newest 10, list, read). Verify with a unit test using the OPFS test double, and that `.cashier/` stays excluded from export and scan (existing tests still pass).
+- [x] 3.1 Add the device-only `ibkrFlexCredentials` setting with validation, following `enableBankingCredentials`. Verify with a unit test that it is stored device-only and absent from exported importer config.
+- [x] 3.2 Add the staging helper for `.cashier/downloads/ibkr/` (date-based name, same-day overwrite, keep newest 10, list, read). Verify with a unit test using the OPFS test double, and that `.cashier/` stays excluded from export and scan (existing tests still pass).
 
 ## 4. UI and hand-off
 

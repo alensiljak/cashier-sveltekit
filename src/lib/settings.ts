@@ -299,6 +299,9 @@ export const DeviceSettingKeys = {
 	// fetched account balances. Device-only, like the sessions they belong to.
 	enableBankingPendingAuth: 'importer.enablebanking.pendingAuth',
 	enableBankingBalances: 'importer.enablebanking.balances',
+	// IBKR Flex Web Service token and query ID (IBKR download,
+	// src/lib/downloaders/ibkr/credentials.ts). Credentials.
+	ibkrFlexCredentials: 'importer.ibkr.flex-credentials',
 	// The user's security key (doc/backup.md#security-key): one key for sensitive operations and,
 	// later, encrypted storage and saved files. Device-only: it is a credential, never displayed.
 	securityKey: 'securityKey',

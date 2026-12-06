@@ -19,6 +19,7 @@ export const CREDENTIAL_NAMES: Record<string, string> = {
 	scalable: 'Scalable Capital',
 	enableBanking: 'Enable Banking',
 	enableBankingSessions: 'Enable Banking sessions',
+	ibkrFlex: 'IBKR Flex',
 	securityKey: 'Security key'
 };
 
