@@ -9,10 +9,12 @@ Constraints: the app is a PWA, so all third-party calls go through `/api/proxy` 
 ## Goals / Non-Goals
 
 **Goals:**
+
 - A reusable downloader shape that the IBKR client fits, without changing `Importer`.
 - IBKR download testable without network or real delays.
 
 **Non-Goals:**
+
 - Browser-automation downloaders (N26), a scheduler, background downloads.
 - Moving Enable Banking onto the downloader type.
 - Changing IBKR parsing, dedup or the review screen.
