@@ -8,8 +8,8 @@
 
 ## 2. Flex client
 
-- [ ] 2.1 Add the `Downloader` type in `src/lib/downloaders/types.ts` (config, secrets, range, injectable `fetch`/`sleep`, `signal`, `onProgress`). Verify with `npm run check` on the file.
-- [ ] 2.2 Implement the Flex client in `src/lib/downloaders/ibkr/flexDownload.ts`: request, wait, fetch, parse status and error responses, retry while the statement is in progress, cancellation. Verify with `tests/unit/ibkrFlexDownload.test.ts` covering success, rejected status, error code and message, in-progress retry then success, retry cap, wrong root tag, abort, and the `from` date in the URL (default 60 days and custom).
+- [x] 2.1 Add the `Downloader` type in `src/lib/downloaders/types.ts` (config, secrets, range, injectable `fetch`/`sleep`, `signal`, `onProgress`). Verify with `npm run check` on the file.
+- [x] 2.2 Implement the Flex client in `src/lib/downloaders/ibkr/flexDownload.ts`: request, wait, fetch, parse status and error responses, retry while the statement is in progress, cancellation. Verify with `tests/unit/ibkrFlexDownload.test.ts` covering success, rejected status, error code and message, in-progress retry then success, retry cap, wrong root tag, abort, and the `from` date in the URL (default 60 days and custom).
 - [ ] 2.3 Confirm the "in progress" error code and the error response shape against a real response and fix the constants and the test fixtures. Verify the fixtures are real-shaped (account IDs and tokens replaced).
 
 ## 3. Credentials and staging
