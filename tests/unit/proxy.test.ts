@@ -448,3 +448,42 @@ describe('PSU headers', () => {
 		expect(other['Psu-Ip-Address']).toBeUndefined();
 	});
 });
+
+describe('IBKR Flex host (ndcdyn.interactivebrokers.com)', () => {
+	const FLEX =
+		'https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService/SendRequest?v=3&t=SECRET-TOKEN&q=123';
+	const okFetch: FetchLike = async () =>
+		new Response('<FlexStatementResponse><Status>Success</Status></FlexStatementResponse>', {
+			headers: { 'content-type': 'text/xml' }
+		});
+
+	it('is allowlisted for GET only', async () => {
+		expect(Object.hasOwn(ALLOWED_HOSTS, 'ndcdyn.interactivebrokers.com')).toBe(true);
+		const response = await handleProxyRequest(proxyRequest(FLEX), { fetchImpl: okFetch });
+		expect(response.status).toBe(200);
+		expect(await response.text()).toContain('FlexStatementResponse');
+		for (const method of ['POST', 'DELETE']) {
+			const rejected = await handleProxyRequest(proxyRequest(FLEX, { method }), {
+				fetchImpl: okFetch
+			});
+			expect(rejected.status).toBe(405);
+		}
+	});
+
+	it('forwards the token query parameter and never logs it', async () => {
+		const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+			vi.spyOn(console, m).mockImplementation(() => {})
+		);
+		let seenUrl = '';
+		const fetchImpl: FetchLike = async (input) => {
+			seenUrl = String(input);
+			return okFetch(input);
+		};
+		await handleProxyRequest(proxyRequest(FLEX), { fetchImpl });
+		expect(seenUrl).toBe(FLEX);
+		for (const spy of spies) {
+			expect(JSON.stringify(spy.mock.calls)).not.toContain('SECRET-TOKEN');
+			spy.mockRestore();
+		}
+	});
+});

@@ -2,8 +2,8 @@
 
 ## 1. Proxy and feasibility
 
-- [ ] 1.1 Add `ndcdyn.interactivebrokers.com` to `ALLOWED_HOSTS` in `worker/proxy.ts` (GET only) and extend `tests/unit/proxy.test.ts`: host allowed, POST and DELETE rejected. Verify with `npx vitest run tests/unit/proxy.test.ts`.
-- [ ] 1.2 Check that neither the Worker nor the Vite middleware logs query strings, and add a test if they could. Verify by reading the code and the test passing.
+- [x] 1.1 Add `ndcdyn.interactivebrokers.com` to `ALLOWED_HOSTS` in `worker/proxy.ts` (GET only) and extend `tests/unit/proxy.test.ts`: host allowed, POST and DELETE rejected. Verify with `npx vitest run tests/unit/proxy.test.ts`.
+- [x] 1.2 Check that neither the Worker nor the Vite middleware logs query strings, and add a test if they could. Verify by reading the code and the test passing.
 - [ ] 1.3 With a real token on the dev server, request a statement through `/api/proxy` and note any user-agent, redirect or CORS problem; fix it (e.g. `BROWSER_UA_HOSTS`) or record it in design.md. Verify by a successful `SendRequest` response through the proxy.
 
 ## 2. Flex client

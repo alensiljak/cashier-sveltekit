@@ -51,7 +51,10 @@ export const ALLOWED_HOSTS: Record<string, true> = {
 	// Scalable Capital MCP (Scalable importer, src/lib/importers/scalable/)
 	'mcp.scalable.capital': true,
 	// Enable Banking API (Enable Banking importer, src/lib/importers/enablebanking/)
-	'api.enablebanking.com': true
+	'api.enablebanking.com': true,
+	// IBKR Flex Web Service (IBKR download, src/lib/downloaders/ibkr/). GET only; the Flex
+	// token is a query parameter, so it travels in the proxied URL.
+	'ndcdyn.interactivebrokers.com': true
 };
 
 /** Hosts that reject the proxy's own User-Agent; they get a browser one instead. */
