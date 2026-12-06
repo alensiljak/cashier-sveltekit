@@ -6,8 +6,6 @@
 	import { goto } from '$app/navigation';
 	import { allRules, type RuleConfig } from '#lib/importers/rules';
 	import { listImporters } from '#lib/importers';
-	import IbkrConfigForm from '#lib/importers/ibkr/IbkrConfigForm.svelte';
-	import type { IbkrConfig } from '#lib/importers/ibkr/config';
 	import IbkrDownload from '#lib/downloaders/ibkr/IbkrDownload.svelte';
 	import ScalableConfigForm from '#lib/importers/scalable/ScalableConfigForm.svelte';
 	import type { ScalableConfig } from '#lib/importers/scalable/config';
@@ -36,7 +34,7 @@
 	let error = $state('');
 
 	/** Importers with a form editor; the others are edited as JSON. */
-	const FORM_IMPORTERS = ['ibkr', 'scalable', 'enablebanking'];
+	const FORM_IMPORTERS = ['scalable', 'enablebanking'];
 	let jsonMode = $state(false);
 	/** Bumped to remount the form after the text changed from outside it (defaults, JSON). */
 	let formKey = $state(0);
@@ -65,7 +63,7 @@
 		}
 		try {
 			const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null');
-			if (draft && importers.some((i) => i.id === draft.editingId)) {
+			if (draft && importers.some((i) => i.id === draft.editingId) && draft.editingId !== 'ibkr') {
 				editingId = draft.editingId;
 				editorText = draft.editorText;
 				jsonMode = draft.jsonMode;
@@ -215,14 +213,7 @@
 								</div>
 							{/if}
 						</div>
-						{#if !jsonMode && importer.id === 'ibkr'}
-							{#key formKey}
-								<IbkrConfigForm
-									value={draftConfig<IbkrConfig>() ?? importer.defaultConfig}
-									onchange={(c) => (editorText = JSON.stringify(c, null, 2))}
-								/>
-							{/key}
-						{:else if !jsonMode && importer.id === 'scalable'}
+						{#if !jsonMode && importer.id === 'scalable'}
 							{#key formKey}
 								<ScalableConfigForm
 									value={draftConfig<ScalableConfig>() ?? importer.defaultConfig}
@@ -269,12 +260,18 @@
 							<div class="flex min-w-0 flex-col gap-3">
 								<span class="font-medium">{importer.name}</span>
 								<div class="flex flex-wrap items-center gap-2">
-									<button
-										class="btn btn-sm"
-										onclick={() => edit(importer.id, importer.defaultConfig)}
-									>
-										{configured ? 'Edit' : 'Configure'}
-									</button>
+									{#if importer.id === 'ibkr'}
+										<a class="btn btn-sm" href="/importers/ibkr">
+											{configured ? 'Edit' : 'Configure'}
+										</a>
+									{:else}
+										<button
+											class="btn btn-sm"
+											onclick={() => edit(importer.id, importer.defaultConfig)}
+										>
+											{configured ? 'Edit' : 'Configure'}
+										</button>
+									{/if}
 									{#if configured}
 										{#if importer.id === 'ibkr'}
 												<IbkrDownload />
