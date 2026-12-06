@@ -97,7 +97,16 @@ async function getText(
 	const response = await fetchFn(url, { signal });
 	if (!response.ok) {
 		// Deliberately without the URL, which holds the token.
-		throw new DownloadError(`IBKR request failed with HTTP ${response.status}`);
+		// The proxy's own errors are JSON `{error}` (e.g. "Host not allowed: …"), which tells
+		// a stale proxy apart from IBKR refusing the request. Nothing else from the body is shown.
+		let reason = '';
+		try {
+			const body = (await response.json()) as { error?: unknown };
+			if (typeof body?.error === 'string') reason = ` (proxy: ${body.error})`;
+		} catch {
+			// Not a proxy error: the answer came from IBKR.
+		}
+		throw new DownloadError(`IBKR request failed with HTTP ${response.status}${reason}`);
 	}
 	return response.text();
 }

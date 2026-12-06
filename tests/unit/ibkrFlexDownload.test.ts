@@ -137,4 +137,21 @@ describe('downloadFlexReport', () => {
 		).rejects.toBeTruthy();
 		expect(fetch).toHaveBeenCalledTimes(1);
 	});
+
+	it('tells a proxy refusal apart from an IBKR one', async () => {
+		const proxy = new Response('{"error":"Host not allowed: ndcdyn.interactivebrokers.com"}', {
+			status: 403,
+			headers: { 'content-type': 'application/json' }
+		});
+		const a = await downloadFlexReport(SECRETS, {}, { fetch: script(proxy).fetch, sleep }).catch(
+			(e) => e
+		);
+		expect(a.message).toContain('HTTP 403 (proxy: Host not allowed');
+		const b = await downloadFlexReport(
+			SECRETS,
+			{},
+			{ fetch: script(new Response('<html>Forbidden</html>', { status: 403 })).fetch, sleep }
+		).catch((e) => e);
+		expect(b.message).toBe('IBKR request failed with HTTP 403');
+	});
 });
