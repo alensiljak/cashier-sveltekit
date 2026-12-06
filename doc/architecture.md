@@ -16,6 +16,7 @@ The decisions made in the architecture of the app.
 - The working set is registered in the worker's file map under a _virtual_ filename, `DEVICE_XACTS_FILE` (`src/lib/constants.ts`, value `cashier.bean`). It is never a real file in OPFS; a real file of that name would be overridden.
 - If the user has configured their own book file, that file is the WASM parse entry point, with the virtual working-set file folded in via an `include` line injected in memory (never written to disk). This keeps `option` directives in the user's book authoritative — rledger only honors options in the entry-point file. With no user book configured, the virtual working-set file is the entry point on its own.
 - Pages send queries and use the returned data asynchronously.
+- **Standard: load the ledger before reading it.** `query()` answers an engine that is not loaded yet with an empty result, indistinguishable from a real empty result — a report or a scheduled-payment repayment then silently shows 0. So any code that reads ledger data calls `await fullLedgerService.ensureLoaded()` before its first query, rather than assuming the app is past `finishInitialization()` or subscribing to `loaded` and waiting. Concurrent callers share one parse. Subscribing to `loaded` / `version` is still how a component re-reads _after_ a reload (invalidate).
 
 ### Key directories
 

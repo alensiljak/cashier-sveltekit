@@ -14,10 +14,23 @@ import fullLedgerService from '#lib/services/ledgerWorkerClient';
  *
  * The Liabilities posting receives -balance (positive, reducing the liability).
  * The Assets posting is cleared so XactAugmenter fills it via zero-sum.
+ *
+ * The ledger engine is loaded first: a query against an unloaded engine answers
+ * with an empty result, which would read as a zero balance and hide the amount.
  */
 export async function applyRepaymentAmounts<T extends ScheduledTransaction>(
 	scxs: T[]
 ): Promise<T[]> {
+	if (!scxs.some((scx) => scx.repayment)) return scxs;
+
+	try {
+		await fullLedgerService.ensureLoaded();
+	} catch (error) {
+		// Keep the stored amounts; the rest of the app still works without them.
+		console.error('Error loading the ledger for repayment amounts', error);
+		return scxs;
+	}
+
 	for (const scx of scxs) {
 		if (!scx.repayment) continue;
 

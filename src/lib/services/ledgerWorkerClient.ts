@@ -38,6 +38,8 @@ class LedgerWorkerClient {
 	private _nextId = 0;
 
 	private _isLoaded = false;
+	/** The load in flight, so that concurrent ensureLoaded() callers share one parse. */
+	private _loading: Promise<void> | null = null;
 	private _loaded = writable(false);
 	private _isConfigured = writable(false);
 	private _version = writable(0);
@@ -169,6 +171,15 @@ class LedgerWorkerClient {
 	 *  at the end of invalidation will retrigger any reactive subscribers. */
 	async ensureLoaded(): Promise<void> {
 		if (this._isLoaded) return;
+		if (!this._loading) {
+			this._loading = this.loadOnce().finally(() => {
+				this._loading = null;
+			});
+		}
+		return this._loading;
+	}
+
+	private async loadOnce(): Promise<void> {
 		if (get(this._isReloading)) return;
 		try {
 			const useCaching =
