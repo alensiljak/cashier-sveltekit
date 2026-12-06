@@ -19,13 +19,13 @@
 
 ## 4. UI and hand-off
 
-- [ ] 4.1 Add a Download action for importers that have a downloader on the Importers page: credentials form, start date, progress stages, cancel, error banner showing the IBKR code and message. Verify with a component test and a manual run on the dev server.
-- [ ] 4.2 On success, stage the report and open the review through `pendingImport`; reject non-Flex text before review. Verify with a test that nothing is written to the ledger until the review is confirmed, and manually with a real download.
-- [ ] 4.3 Let the user pick a previously staged report and review it without a download. Verify with a test that no network call is made.
+- [x] 4.1 Add a Download action for importers that have a downloader on the Importers page: credentials form, start date, progress stages, cancel, error banner showing the IBKR code and message. Verify with a component test and a manual run on the dev server.
+- [x] 4.2 On success, stage the report and open the review through `pendingImport`; reject non-Flex text before review. Verify with a test that nothing is written to the ledger until the review is confirmed, and manually with a real download.
+- [x] 4.3 Let the user pick a previously staged report and review it without a download. Verify with a test that no network call is made.
 
 ## 5. Docs and final checks
 
-- [ ] 5.1 Document the Download action, credentials and staging in `doc/help/importers.md`. Verify the doc steps match what the UI does.
+- [x] 5.1 Document the Download action, credentials and staging in `doc/help/importers.md`. Verify the doc steps match what the UI does.
 - [ ] 5.2 Ask the user to run `npm run verify` and the e2e tests, and confirm a real end-to-end download and import against their account.
 
 ## Workflow follow-up

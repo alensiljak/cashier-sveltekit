@@ -8,6 +8,7 @@
 	import { listImporters } from '#lib/importers';
 	import IbkrConfigForm from '#lib/importers/ibkr/IbkrConfigForm.svelte';
 	import type { IbkrConfig } from '#lib/importers/ibkr/config';
+	import IbkrDownload from '#lib/downloaders/ibkr/IbkrDownload.svelte';
 	import ScalableConfigForm from '#lib/importers/scalable/ScalableConfigForm.svelte';
 	import type { ScalableConfig } from '#lib/importers/scalable/config';
 	import { clearAuth } from '#lib/importers/scalable/auth';
@@ -275,7 +276,10 @@
 										{configured ? 'Edit' : 'Configure'}
 									</button>
 									{#if configured}
-										{#if importer.usesRules}
+										{#if importer.id === 'ibkr'}
+												<IbkrDownload />
+											{/if}
+											{#if importer.usesRules}
 											<a class="btn btn-sm" href="/importers/rules?importer={importer.id}">
 												Rules ({allRules(configs[importer.id] as RuleConfig).length})
 											</a>

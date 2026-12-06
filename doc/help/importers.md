@@ -87,6 +87,16 @@ Cash dividends and interest from an investment account are recognised by the ISI
 - The payee comes from `dividendPayee` (default `{symbol} distribution`), the account from `dividendAccount` (default `Income:Dividends:{symbol}`). The account template does not have to contain `{symbol}` — the `isin` tag on the transaction identifies the security.
 - The card statement does not say if the payer paid in another currency. If the payment was converted, the original amount only exists in your broker's report.
 
+## Interactive Brokers: download the Flex report
+
+Once the IBKR importer is configured, its card has a **Download** button that fetches the Flex Query report for you, instead of saving the XML file by hand.
+
+1. In IBKR Account Management, create a Flex Web Service **token** and a Flex Query (output format **XML**, dates as `yyyy-MM-dd`). Note the token and the query ID.
+2. Tap **Download**, paste the token and query ID, choose the **From** date (the default is 60 days back) and tap **Download and review**. Cashier asks IBKR for the report, waits while IBKR prepares it, and opens it on the review screen. Nothing is recorded until you confirm the import there.
+3. The token and query ID are stored **on this device only** — never synced or exported in plain text; a [Backup](/help/backup) holds them only in its encrypted credentials. **Forget credentials** removes them. You can revoke the token in IBKR Account Management at any time.
+4. Each downloaded report is kept on this device (the last 10). If an import fails or you leave the review, pick the saved report under **Saved reports** to review it again without asking IBKR.
+5. If IBKR refuses the request, its error code and message are shown. Flex limits how often reports may be requested; use the saved reports instead of downloading again.
+
 ## Scalable Capital (MCP)
 
 The Scalable Capital importer is not file-based: it reads your account live from Scalable's MCP endpoint (`https://mcp.scalable.capital/mcp`).
