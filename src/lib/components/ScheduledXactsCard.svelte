@@ -4,9 +4,10 @@
 	import CashierCardTemplate from './CashierCardTemplate.svelte';
 	import { goto } from '$app/navigation';
 	import type { Money, ScheduledTransaction, Xact } from '#lib/data/model';
-	import { onMount } from 'svelte';
+	import { get } from 'svelte/store';
 	import { listScx } from '#lib/services/scxService';
 	import { applyRepaymentAmounts } from '#lib/services/repaymentService';
+	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import { XactAugmenter } from '#lib/utils/xactAugmenter';
 	import {
 		formatAmount,
@@ -19,19 +20,43 @@
 	let scxs: ScheduledTransaction[] = $state([]);
 	let amounts: Money[] = $state([]);
 
-	onMount(async () => {
-		await loadData();
+	const lsVersion = fullLedgerService.version;
 
-		await calculateAmounts();
+	// Reactive like the account balances card: fires on mount and again whenever
+	// the ledger (re)loads, so the rows keep up with ledger changes.
+	$effect(() => {
+		const _v = $lsVersion;
+		void loadData();
 	});
 
-	async function calculateAmounts() {
-		let xacts = scxs.map((scx) => scx.transaction);
-		amounts = await XactAugmenter.calculateXactAmounts(xacts as Xact[]);
+	async function loadData() {
+		if (get(fullLedgerService.isReloading)) return;
+
+		// The rows come from the working set, no ledger needed: render them right
+		// away. Repayment templates carry no amounts, so their amount stays blank
+		// until the engine has answered.
+		scxs = (await listScx()).slice(0, 5);
+		if (!fullLedgerService.isLoaded) await calculateAmounts(false);
+
+		// Only the repayment amounts need the engine: applyRepaymentAmounts waits
+		// for it, and the version bump once it loads re-runs this effect.
+		await applyRepaymentAmounts(scxs);
+		await calculateAmounts(true);
 	}
 
-	async function loadData() {
-		scxs = await applyRepaymentAmounts((await listScx()).slice(0, 5));
+	/** Display amounts aligned with scxs; repayment rows are skipped until their amounts were applied. */
+	async function calculateAmounts(withRepayments: boolean) {
+		const rows = scxs
+			.map((scx, index) => ({ scx, index }))
+			.filter(({ scx }) => withRepayments || !scx.repayment);
+
+		const computed = await XactAugmenter.calculateXactAmounts(
+			rows.map(({ scx }) => scx.transaction as Xact)
+		);
+
+		const next: Money[] = new Array(scxs.length);
+		rows.forEach(({ index }, i) => (next[index] = computed[i]));
+		amounts = next;
 	}
 
 	async function onCalendarClick(e: MouseEvent) {

@@ -1,8 +1,8 @@
 /*
-    The home card computes repayment amounts once, on mount, which happens while the
-    app is still initializing the ledger engine. The engine answers queries with an
-    empty result until then, so the amount must be loaded before it is read: the row
-    used to show "0.00" (no currency) until the card was re-mounted.
+    The card lists the scheduled transactions from the working set, which needs no
+    ledger engine: the rows render right away. Only the repayment amount comes from
+    the ledger, so it is applied reactively once the engine finishes loading (the
+    version bump retriggers the card), and stays blank until then.
 */
 import { cleanup, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,15 +10,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const ledger = vi.hoisted(() => {
 	const state = {
 		loaded: false,
-		rows: [] as unknown[][]
+		rows: [] as unknown[][],
+		loadGate: null as Promise<void> | null
 	};
 	const client = {
 		get isLoaded(): boolean {
 			return state.loaded;
 		},
+		isReloading: { subscribe: (run: (value: boolean) => void) => (run(false), () => {}) },
 		loaded: { subscribe: (run: (value: boolean) => void) => (run(state.loaded), () => {}) },
 		version: { subscribe: (run: (value: number) => void) => (run(0), () => {}) },
 		async ensureLoaded(): Promise<void> {
+			if (state.loadGate) await state.loadGate;
 			state.loaded = true;
 		},
 		async query(): Promise<{ columns: string[]; rows: unknown[][]; errors: unknown[] }> {
@@ -65,15 +68,18 @@ async function seedRepayment() {
 	await addScx([scx]);
 }
 
+function scxRowText(container: HTMLElement): string | undefined {
+	const row = [...container.querySelectorAll('div')].find(
+		(element) =>
+			element.className.includes('flex-row') && element.textContent?.includes('Credit Card Payoff')
+	);
+	return row?.textContent?.replace(/\s+/g, ' ').trim();
+}
+
 async function repaymentRow(container: HTMLElement): Promise<string> {
 	return waitFor(
 		() => {
-			const row = [...container.querySelectorAll('div')].find(
-				(element) =>
-					element.className.includes('flex-row') &&
-					element.textContent?.includes('Credit Card Payoff')
-			);
-			const text = row?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+			const text = scxRowText(container) ?? '';
 			expect(text).toContain('EUR');
 			return text;
 		},
@@ -86,6 +92,7 @@ beforeEach(async () => {
 	resetAppMocks();
 	ledger.state.loaded = false;
 	ledger.state.rows = [[-1500, 'EUR']];
+	ledger.state.loadGate = null;
 	await seedDemoData();
 	await seedRepayment();
 });
@@ -99,5 +106,15 @@ describe('ScheduledXactsCard', () => {
 		const { container } = render(ScheduledXactsCard);
 
 		expect(await repaymentRow(container)).toBe('01.01. Credit Card Payoff -1,500.00 EUR');
+	});
+
+	it('renders the rows before the ledger is loaded, with the repayment amount blank', async () => {
+		// The engine never finishes loading during this test.
+		ledger.state.loadGate = new Promise(() => {});
+
+		const { container } = render(ScheduledXactsCard);
+
+		await waitFor(() => expect(scxRowText(container)).toBeDefined());
+		expect(scxRowText(container)).toBe('01.01. Credit Card Payoff');
 	});
 });
