@@ -53,7 +53,7 @@
 	"devDependencies": {
 		"@lucide/svelte": "^1.0.0",
 		"@playwright/test": "^1.60.0",
-		"@rustledger/wasm": "^0.24.0",
+		"@rustledger/wasm": "^0.25.0",
 		"@sveltejs/adapter-static": "^4.0.0",
 		"@sveltejs/kit": "^3.0.0",
 		"@sveltejs/vite-plugin-svelte": "^7.0.0",
