@@ -53,6 +53,13 @@ export class PeerProtocol {
 	private listFilesAction: RequestAction<null, SyncEntry[]>;
 	private readFileAction: RequestAction<PathRequest, ReadFileResponse>;
 	private syncedAction: MessageAction<SyncAnnouncement>;
+	/** The latest announcement being recorded (never rejects). */
+	private recording: Promise<void> = Promise.resolve();
+
+	/** Resolves when the announcement that arrived last has been recorded in the baseline. */
+	settled(): Promise<void> {
+		return this.recording;
+	}
 
 	/**
 	 * @param presence Room must already be joined (registration happens now).
@@ -76,11 +83,19 @@ export class PeerProtocol {
 		this.syncedAction.onMessage(async (announcement, { peerId: fromId }) => {
 			const peerPersistentId = presence.peersMap[fromId]?.persistentId;
 			if (!peerPersistentId || !presence.peersMap[fromId]?.isTrusted) return;
-			try {
-				await recordPeerAnnouncement(peerPersistentId, announcement, await localSource.listTree());
-			} catch (e) {
-				console.error('Recording peer sync baseline failed', e);
-			}
+			const recording = (async () => {
+				try {
+					await recordPeerAnnouncement(
+						peerPersistentId,
+						announcement,
+						await localSource.listTree()
+					);
+				} catch (e) {
+					console.error('Recording peer sync baseline failed', e);
+				}
+			})();
+			this.recording = recording;
+			await recording;
 		});
 
 		this.readFileAction = presence.makeRequestAction<PathRequest, ReadFileResponse>(

@@ -38,6 +38,7 @@ import { askAboutSettings } from './settingsQuestion';
 import type { CrdtScxStore } from '#lib/storage/crdtScxStore';
 import type { CrdtDocStore } from '#lib/storage/crdtDocStore';
 import type { MessageAction, RequestAction } from '@trystero-p2p/core';
+import type { PeerSyncNotice } from './channel';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const HASH_TIMEOUT_MS = 10_000;
@@ -78,7 +79,14 @@ class PeerConnection {
 	 */
 	storeRevision = $state<Record<StoreKind, number>>({ settings: 0, ydoc: 0, scx: 0 });
 
+	/**
+	 * Called when a trusted device tells us its sync with us is over. Set by the Sync hub, which
+	 * this module cannot import (the hub's channels import this one).
+	 */
+	onSyncComplete: ((fromTrysteroId: string, notice: PeerSyncNotice) => void) | null = null;
+
 	private initPromise: Promise<void> | null = null;
+	private syncCompleteAction: MessageAction<PeerSyncNotice> | null = null;
 	private storeChangedAction: MessageAction<StoreKind> | null = null;
 	private settingsHashAction: RequestAction<null, string> | null = null;
 	private settingsStateAction: RequestAction<null, Uint8Array> | null = null;
@@ -223,9 +231,30 @@ class PeerConnection {
 			if (!this.presence.peersMap[fromId]?.isTrusted) return;
 			if (kind in this.storeRevision) this.storeRevision[kind]++;
 		});
+		// A peer finished syncing with us: what it covered is now settled on its side. It changes
+		// what we show, nothing else, so a peer that may only read is fine.
+		this.syncCompleteAction = this.presence.makeAction<PeerSyncNotice>('sync-complete');
+		this.syncCompleteAction.onMessage((notice, { peerId: fromId }) => {
+			if (!this.presence.peersMap[fromId]?.isTrusted) return;
+			this.onSyncComplete?.(fromId, notice);
+		});
 		void this.startLiveSync();
 
 		this.protocol = new PeerProtocol(this.presence, new OpfsSource());
+	}
+
+	/**
+	 * Tells a trusted peer that our sync with it is over, and what it covered. Best effort: the
+	 * sync is done, and a peer that misses this only shows an older status until it checks.
+	 */
+	async notifySyncComplete(targetTrysteroId: string, notice: PeerSyncNotice): Promise<void> {
+		if (!this.syncCompleteAction) return;
+		if (!Object.keys(notice.docs).length && !notice.files) return;
+		try {
+			await this.syncCompleteAction.send(notice, { target: targetTrysteroId });
+		} catch (e) {
+			console.warn('[peer-sync] Could not tell the peer that the sync is complete', e);
+		}
 	}
 
 	/**
@@ -330,6 +359,7 @@ class PeerConnection {
 		this.scxHashAction = null;
 		this.scxSyncAction = null;
 		this.storeChangedAction = null;
+		this.syncCompleteAction = null;
 		await this.presence.leave();
 		this.settingsHashAction = null;
 		this.settingsStateAction = null;

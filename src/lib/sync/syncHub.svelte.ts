@@ -14,6 +14,7 @@ import {
 	type ChannelId,
 	type ChannelSnapshot,
 	type OverallState,
+	type PeerSyncNotice,
 	type SyncChannel,
 	type SyncResult
 } from './channel';
@@ -187,6 +188,36 @@ export class SyncHub {
 		} finally {
 			this.patch(id, { busy: false });
 		}
+	}
+
+	/**
+	 * A device that synced with us says it is done (peer channel). What its notice covers is
+	 * updated in the last result, without contacting it, and the sync counts as ours too. With no
+	 * result to update, the channel is checked instead.
+	 */
+	async peerSynced(fromId: string, notice: PeerSyncNotice) {
+		const channel = this.channel('peer');
+		const snap = this.snapshotOf('peer');
+		// Our own sync will set the result when it ends.
+		if (!channel.applyPeerNotice || snap.busy) return;
+		const at = this.deps.now();
+		try {
+			if (snap.peers && (snap.status === 'same' || snap.status === 'differs')) {
+				const peers = await channel.applyPeerNotice(fromId, notice, snap.peers);
+				this.patch('peer', {
+					status: peers.some((p) => p.status === 'differs') ? 'differs' : 'same',
+					error: undefined,
+					checkedAt: at,
+					peers
+				});
+			} else {
+				await this.check('peer');
+			}
+		} catch (e) {
+			console.warn('[sync-hub] Could not apply a peer notice', e);
+		}
+		this.patch('peer', { lastSync: at });
+		await this.remember('peer', at);
 	}
 
 	private async remember(id: ChannelId, at: Date) {

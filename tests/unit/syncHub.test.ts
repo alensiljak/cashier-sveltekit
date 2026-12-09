@@ -10,8 +10,10 @@ import {
 	isStale,
 	newestSync,
 	overallState,
+	peerStatus,
 	type ChannelCheck,
 	type ChannelSnapshot,
+	type PeerDetail,
 	type SyncChannel
 } from '#lib/sync/channel';
 import { SyncHub } from '#lib/sync/syncHub.svelte';
@@ -85,6 +87,7 @@ interface FakeOpts {
 	check?: () => Promise<'same' | 'differs' | ChannelCheck>;
 	sync?: () => Promise<{ errors: string[]; merged: boolean; decisions?: number }>;
 	lastSync?: () => Promise<Date | null>;
+	applyPeerNotice?: SyncChannel['applyPeerNotice'];
 }
 
 function fake(id: SyncChannel['id'], o: FakeOpts = {}): SyncChannel & { calls: string[] } {
@@ -106,7 +109,8 @@ function fake(id: SyncChannel['id'], o: FakeOpts = {}): SyncChannel & { calls: s
 			const r = await (o.sync ?? (async () => ({ errors: [], merged: false })))();
 			return { decisions: 0, ...r };
 		},
-		lastSync: o.lastSync
+		lastSync: o.lastSync,
+		applyPeerNotice: o.applyPeerNotice
 	};
 }
 
@@ -337,6 +341,90 @@ describe('SyncHub', () => {
 			message = (e as Error).message;
 		}
 		assert.match(message, /Unknown sync channel/);
+	});
+});
+
+describe('peerStatus', () => {
+	test('a different document or file makes it differ', () => {
+		assert.equal(peerStatus({ ydoc: false, scx: true }, undefined), 'differs');
+		assert.equal(peerStatus({ ydoc: true }, { pull: 0, conflict: 1 }), 'differs');
+	});
+
+	test('same when everything that can be compared matches', () => {
+		assert.equal(
+			peerStatus({ settings: true, ydoc: true, scx: null }, { pull: 0, conflict: 0 }),
+			'same'
+		);
+	});
+
+	test('unknown only when no document could be read', () => {
+		assert.equal(peerStatus({ settings: null, ydoc: null, scx: null }, undefined), 'unknown');
+	});
+});
+
+describe('SyncHub.peerSynced', () => {
+	const detail = (over: Partial<PeerDetail> = {}): PeerDetail => ({
+		id: 'p1',
+		name: 'Phone',
+		status: 'differs',
+		docs: { ydoc: false },
+		...over
+	});
+
+	/** A peer channel whose last check found `peers`, and whose notice handling is `apply`. */
+	async function checked(peers: PeerDetail[], apply?: SyncChannel['applyPeerNotice']) {
+		const ch = fake('peer', {
+			check: async () => ({ status: 'differs', peers }),
+			applyPeerNotice: apply
+		});
+		const ctx = hub([ch]);
+		await ctx.h.check('peer');
+		ch.calls.length = 0;
+		return { ...ctx, ch };
+	}
+
+	test('settles what the notice covers, and counts as a sync here too', async () => {
+		const { h, ch, saved } = await checked([detail()], async (_id, _n, peers) =>
+			peers.map((p) => ({ ...p, docs: { ydoc: true }, status: 'same' as const }))
+		);
+		await h.peerSynced('p1', { docs: { ydoc: 'h' } });
+		const s = h.snapshotOf('peer');
+		assert.equal(s.status, 'same');
+		assert.equal(s.peers?.[0].status, 'same');
+		assert.equal(s.lastSync?.getTime(), NOW.getTime());
+		assert.deepEqual(saved.at(-1), { peer: NOW.toISOString() });
+		assert.deepEqual(ch.calls, [], 'nothing was contacted');
+	});
+
+	test('another device that still differs keeps the channel at differs', async () => {
+		const { h } = await checked(
+			[detail(), detail({ id: 'p2', name: 'Tablet' })],
+			async (id, _n, peers) =>
+				peers.map((p) => (p.id === id ? { ...p, status: 'same' as const } : p))
+		);
+		await h.peerSynced('p1', { docs: {} });
+		assert.equal(h.snapshotOf('peer').status, 'differs');
+	});
+
+	test('without an earlier result the channel is checked instead', async () => {
+		const ch = fake('peer', { applyPeerNotice: async () => assert.fail('no result to update') });
+		const { h } = hub([ch]);
+		await h.peerSynced('p1', { docs: { ydoc: 'h' } });
+		assert.deepEqual(ch.calls, ['check']);
+		assert.equal(h.snapshotOf('peer').lastSync?.getTime(), NOW.getTime());
+	});
+
+	test('is ignored while this device is syncing', async () => {
+		let release!: () => void;
+		const ch = fake('peer', {
+			sync: () => new Promise((r) => (release = () => r({ errors: [], merged: false }))),
+			applyPeerNotice: async () => assert.fail('our own sync sets the result')
+		});
+		const { h } = hub([ch]);
+		const running = h.sync('peer');
+		await h.peerSynced('p1', { docs: {} });
+		release();
+		await running;
 	});
 });
 

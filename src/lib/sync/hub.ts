@@ -7,6 +7,7 @@ import { deviceSettings, DeviceSettingKeys } from '#lib/settings';
 import Notifier from '#lib/utils/notifier';
 import { setLockWaitNotice } from '#lib/utils/webLock';
 import { defaultChannels } from './channels';
+import { peerConnection } from './peerConnection.svelte';
 import { SyncHub } from './syncHub.svelte';
 
 setLockWaitNotice((name) =>
@@ -30,3 +31,6 @@ export const syncHub = new SyncHub(defaultChannels(), {
 	},
 	onMerged: reloadLedgerFromOpfs
 });
+
+// A device that synced with us says so; the hub updates what it shows.
+peerConnection.onSyncComplete = (fromId, notice) => void syncHub.peerSynced(fromId, notice);

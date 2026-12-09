@@ -35,6 +35,9 @@ export interface FileCounts {
 export const hasFileChanges = (f: FileCounts | undefined) =>
 	!!f && f.upload + f.download + f.conflict > 0;
 
+/** The synced CRDT documents that a peer comparison covers. */
+export type DocKind = 'settings' | 'ydoc' | 'scx';
+
 /** One other device in a peer comparison. `unknown` = it did not answer. */
 export interface PeerDetail {
 	id: string;
@@ -42,8 +45,32 @@ export interface PeerDetail {
 	persistentId?: string;
 	name: string;
 	status: 'same' | 'differs' | 'unknown';
+	/** Per document: same as ours, different, or null when it cannot be compared. */
+	docs?: Partial<Record<DocKind, boolean | null>>;
 	/** Beancount files this device would pull, and the ones needing a decision. */
 	files?: { pull: number; conflict: number };
+}
+
+/**
+ * What a device tells a peer when its sync with that peer is over, so the peer can update what it
+ * shows without asking back. Only what the sync covered is in it.
+ */
+export type PeerSyncNotice = {
+	/** The sender's content hash of each document it synced, as it is after the sync. */
+	docs: { settings?: string; ydoc?: string; scx?: string };
+	/** The sender pulled Beancount files, which may have settled differences on the receiver too. */
+	files?: boolean;
+};
+
+/** A peer's verdict from its per-document results and its file counts. */
+export function peerStatus(
+	docs: PeerDetail['docs'],
+	files: PeerDetail['files']
+): PeerDetail['status'] {
+	const same = Object.values(docs ?? {});
+	if ((!!files && files.pull + files.conflict > 0) || same.includes(false)) return 'differs';
+	// Unknown only when neither the records nor the files could be read.
+	return same.length > 0 && same.every((s) => s === null || s === undefined) ? 'unknown' : 'same';
 }
 
 /** What a check found. `pending` and `peers` are extra detail when the channel can tell. */
@@ -99,6 +126,15 @@ export interface SyncChannel {
 	sync(onLine?: (line: SyncLine) => void): Promise<Omit<SyncResult, 'ok'>>;
 	/** The channel's own record of its last sync, when it keeps one. */
 	lastSync?(): Promise<Date | null>;
+	/**
+	 * A device tells us its sync with us is over: returns `peers` with that device's entry updated
+	 * for what the notice covers. Local work, apart from re-reading files when the notice says so.
+	 */
+	applyPeerNotice?(
+		fromId: string,
+		notice: PeerSyncNotice,
+		peers: PeerDetail[]
+	): Promise<PeerDetail[]>;
 }
 
 export const emptySnapshot = (): ChannelSnapshot => ({
