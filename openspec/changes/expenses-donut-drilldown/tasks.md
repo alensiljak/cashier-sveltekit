@@ -1,0 +1,37 @@
+# Tasks
+
+## 1. Date utilities
+
+- [ ] 1.1 Add `startOfWeek`/`endOfWeek` (Monday start), quarter helpers (`startOfQuarter`/`endOfQuarter`), `'quarter'` in `DateUnit`/`add()`, and a unit-generic `isSameUnit` in `src/lib/utils/dates.ts`; verify with unit tests covering year-boundary weeks, quarter boundaries and month-end stepping
+- [ ] 1.2 Add a unit-generic "periods between" helper for the jump list (day/week/month/quarter/year) and verify with unit tests
+
+## 2. TimeRangeSelector
+
+- [ ] 2.1 Replace string preset keys with an exported typed `PERIODS` list and derived `PeriodKey` type; verify existing expense-trend and cash-flow selector tests still pass with unchanged chips
+- [ ] 2.2 Add Day, Week and Quarter periods and a `presets` prop (default = current chips); generalize `unit`, step, "at newest" and jump list; verify with component tests for stepping, clamping at today and chip switching keeping the same period
+- [ ] 2.3 Update the selector's header doc comment and verify it describes the new units and `presets` prop
+
+## 3. Account tree and slice model
+
+- [ ] 3.1 Build a pure function that rolls (account, number) rows into a tree and, given a drill path and depth (`2` | `all`), returns the slices for that level; verify with unit tests (default level, all accounts, parent with own postings, shallow hierarchy fallback)
+- [ ] 3.2 Add the "Other" rule (`MAX_SLICES`, no "Other" when children fit, drillable "Other" with the same rule applied to its members, sized relative to the current level); verify with unit tests including the 98%/2% case
+
+## 4. Donut component
+
+- [ ] 4.1 Add legend mode to `ExpensesDonutChart` (color, name, amount, %; tappable rows) and center total with currency; verify with a component test that every slice has a legend row and the total is shown
+- [ ] 4.2 Add ring-label mode behind a `labels` prop (small slices unlabelled); verify with a component test that the prop switches modes, then compare both on a phone and record the default choice in design.md
+
+## 5. Expenses page
+
+- [ ] 5.1 Wire the tree/slice model, depth switch and breadcrumb into the Expenses page; tapping a slice with children drills, a leaf opens tx-search; verify with a component test
+- [ ] 5.2 Store the drill path in the URL (pushed history entries; period stays `replaceState`), restore on load and on Back, and keep the period when returning from tx-search; verify with a test of URL read/write and by manual Back navigation
+- [ ] 5.3 Pass the Day/Week/Month/Quarter/Year/Custom + rolling presets to the selector on the Expenses page only; verify expense-trend and cash-flow chips are unchanged
+
+## 6. Wrap-up
+
+- [ ] 6.1 Update `/doc/architecture.md` or the relevant doc if the selector or report description changed; verify the doc matches the implementation
+- [ ] 6.2 Run `npm run verify` (lint, check, unit and e2e) and fix any failures
+
+## Workflow follow-up
+
+- Archive the change once implementation is verified.
