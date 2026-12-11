@@ -10,6 +10,11 @@
 		type TimeRangeState
 	} from '#lib/components/TimeRangeSelector.svelte';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
+	import {
+		isMoney,
+		loadFiatCurrencies,
+		type FiatCurrencies
+	} from '#lib/services/fiatCurrencies';
 	import { SettingKeys, settings } from '#lib/settings';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import { formatAmount } from '#lib/utils/formatter';
@@ -51,6 +56,8 @@
 	let isLoading = $state(false);
 	let error = $state<string | null>(null);
 	let baseCurrency = $state('');
+	/** The book's money, loaded before any row query, so `fetchRows` can filter on it. */
+	let fiat = $state<FiatCurrencies>({ currencies: new Set(), declared: false });
 	let currentRange = $state<TimeRange | null>(null);
 	let currentRangeState = $state<TimeRangeState | null>(null);
 
@@ -142,10 +149,11 @@
 		}
 		const out: FlowRow[] = [];
 		for (const row of (result?.rows ?? []) as any[]) {
-			// Skip commodity positions (tickers longer than fiat/crypto codes): CONVERT would
-			// multiply units by market price, inflating amounts.
+			// Skip held quantities (shares, fund units): CONVERT would multiply units by the
+			// market price, inflating amounts. Money is what the book marks `fiat: TRUE`
+			// (see #lib/services/fiatCurrencies).
 			const orig = currencyIdx !== -1 ? String(row[currencyIdx] ?? '') : currency;
-			if (orig.length > 4) continue;
+			if (!isMoney(fiat, orig)) continue;
 			out.push({
 				date: toDateStr(row[dateIdx]),
 				amount: parseFloat(String(row[numberIdx] ?? '0')) || 0
@@ -177,6 +185,7 @@
 			const currency = (await settings.get<string>(SettingKeys.currency)) ?? 'EUR';
 			baseCurrency = currency;
 			await fullLedgerService.ensureLoaded();
+			fiat = await loadFiatCurrencies();
 
 			const g = state.granularity ?? defaultGranularity(range.dateFrom, range.dateTo);
 			const list = bucketsBetween(range.dateFrom, range.dateTo, g);

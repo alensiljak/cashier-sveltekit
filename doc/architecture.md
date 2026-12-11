@@ -34,6 +34,16 @@ The decisions made in the architecture of the app.
 - `src/routes/` — SvelteKit file-based routes (~110 pages)
 - `worker/` — Cloudflare Worker (CORS proxy)
 
+## Commodity classification: money vs held quantity
+
+Beancount has no "this commodity is money" flag, so the book declares it with a
+`commodity` directive's `fiat: TRUE` metadata, and
+`src/lib/services/fiatCurrencies.ts` is the single place that reads it. Display
+precision (Account Tree), the report filters that skip held quantities, the Tax
+Summary currency list and the Price Download FX/security split all derive from
+it. See [commodity-fiat.md](commodity-fiat.md) for the convention, the parse
+pitfalls, and the fallback for books that carry no flag.
+
 ## Transaction List Ordering
 
 Any UI that lists transactions (device journal, Full Journal, account registers,

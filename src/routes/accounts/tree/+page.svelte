@@ -10,6 +10,11 @@
 	import MultiCurrencyBalance from '#lib/components/MultiCurrencyBalance.svelte';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import appService from '#lib/services/appService';
+	import {
+		decimalsForCurrency,
+		loadFiatCurrencies,
+		type FiatCurrencies
+	} from '#lib/services/fiatCurrencies';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import { ListSearch } from '#lib/utils/ListSearch';
 
@@ -28,6 +33,10 @@
 	let defaultCurrency = $state('');
 	let showBaseCurrency = $state(false);
 	let searchTerm = $state('');
+	let fiat = $state<FiatCurrencies>({ currencies: new Set(), declared: false });
+
+	/** Money shows 2 decimals here; the full amount is a tap away in Account Transactions. */
+	const decimalsFor = $derived((currency: string) => decimalsForCurrency(fiat, currency));
 
 	onMount(async () => {
 		await loadData();
@@ -38,6 +47,7 @@
 		await fullLedgerService.ensureLoaded();
 
 		defaultCurrency = await appService.getDefaultCurrency();
+		fiat = await loadFiatCurrencies();
 
 		const allAccounts = await fullLedgerService.getAllAccounts();
 
@@ -270,7 +280,7 @@
 								balances={node.balances}
 								{defaultCurrency}
 								loaded={true}
-								maxDecimals={2}
+								{decimalsFor}
 								class="text-sm pr-2 shrink-0"
 							/>
 						</div>

@@ -10,6 +10,7 @@
 		type TimeRangeState
 	} from '#lib/components/TimeRangeSelector.svelte';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
+	import { isMoney, loadFiatCurrencies } from '#lib/services/fiatCurrencies';
 	import { SettingKeys, settings } from '#lib/settings';
 	import { ISODATEFORMAT } from '#lib/constants';
 	import HelpButton from '#lib/help/HelpButton.svelte';
@@ -147,6 +148,7 @@
 		try {
 			const currency = await settings.get<string>(SettingKeys.currency);
 			await fullLedgerService.ensureLoaded();
+			const fiat = await loadFiatCurrencies();
 
 			hiddenAccounts = (await settings.get<string[]>(SettingKeys.expenseTrendHiddenAccounts)) ?? [];
 			if (!filterInitialized) {
@@ -184,10 +186,11 @@
 			for (const { key } of monthList) totals.set(key, new Map());
 
 			for (const row of rows as any[]) {
-				// Skip commodity positions (stock tickers longer than fiat/crypto codes) —
-				// CONVERT would multiply units by current market price, inflating amounts.
+				// Skip held quantities (shares, fund units) — CONVERT would multiply units by
+				// the market price, inflating amounts. Money is what the book marks
+				// `fiat: TRUE` (see #lib/services/fiatCurrencies).
 				const origCurrency = currencyIdx !== -1 ? String(row[currencyIdx] ?? '') : (currency ?? '');
-				if (origCurrency.length > 4) continue;
+				if (!isMoney(fiat, origCurrency)) continue;
 
 				const dateStr = toDateStr(row[dateIdx]);
 				const monthKey = dateStr.slice(0, 7);

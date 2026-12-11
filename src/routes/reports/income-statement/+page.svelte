@@ -5,6 +5,7 @@
 	import AccordionSection from '#lib/components/AccordionSection.svelte';
 	import IncomeExpenseChart from '#lib/components/IncomeExpenseChart.svelte';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
+	import { isMoney, loadFiatCurrencies } from '#lib/services/fiatCurrencies';
 	import { SettingKeys, settings } from '#lib/settings';
 
 	interface DayEntry {
@@ -111,6 +112,7 @@
 		try {
 			const currency = await settings.get<string>(SettingKeys.currency);
 			await fullLedgerService.ensureLoaded();
+			const fiat = await loadFiatCurrencies();
 
 			const monthList = getMonthList();
 			const dateFrom = monthList[0].key + '-01';
@@ -147,11 +149,11 @@
 			}
 
 			for (const row of rows as any[]) {
-				// Skip commodity positions — their units (e.g. 100 AAPL) get multiplied by
-				// current market price by CONVERT, producing wildly inflated amounts.
-				// Fiat and crypto currencies are ≤4 chars; stock tickers are typically longer.
+				// Skip held quantities (shares, fund units) — CONVERT multiplies their units
+				// by the current market price, producing wildly inflated amounts. Money is
+				// whatever the book marks `fiat: TRUE` (see #lib/services/fiatCurrencies).
 				const origCurrency = currencyIdx !== -1 ? String(row[currencyIdx] ?? '') : currency ?? '';
-				if (origCurrency.length > 4) continue;
+				if (!isMoney(fiat, origCurrency)) continue;
 
 				const dateStr = toDateStr(row[dateIdx]);
 				const monthKey = dateStr.slice(0, 7);

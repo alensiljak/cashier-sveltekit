@@ -10,6 +10,10 @@ export interface CurrencyUsage {
  * Beancount has no "security" flag, so a commodity counts as a security when it is
  * held at cost (has a cost currency on any posting). Cost currencies themselves are
  * currencies. Operating currencies declared in the book are always included.
+ *
+ * This is now only the fallback for books that do not mark money with
+ * `fiat: TRUE`; `#lib/services/fiatCurrencies` owns that question and calls this
+ * when no flag is present. Do not use it directly from a page.
  */
 export function detectCurrencies(
 	usages: CurrencyUsage[],

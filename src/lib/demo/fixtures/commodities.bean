@@ -1,8 +1,13 @@
 ; Demo commodities — referenced by accounts.bean, book.bean and asset-allocation.toml,
 ; plus a Vanguard Australia fund the price downloader can resolve by APIR.
+;
+; `fiat: TRUE` marks money. Everything else is a held quantity: shown to full
+; precision, skipped by the expense reports, and planned by the price
+; downloader as a security. See doc/commodity-fiat.md.
 
 2020-01-01 commodity EUR
   name: "Euro"
+  fiat: TRUE
 
 2020-01-01 commodity VTI
   name: "Vanguard Total Stock Market ETF"
@@ -16,10 +21,12 @@
 
 2020-01-01 commodity USD
   name: "US Dollar"
+  fiat: TRUE
   price: "EUR:ecbrates/USD-EUR"
 
 2020-01-01 commodity AUD
   name: "Australian Dollar"
+  fiat: TRUE
   price: "EUR:ecbrates/AUD-EUR"
 
 2020-01-01 commodity RING

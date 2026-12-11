@@ -15,10 +15,10 @@
 		validateTaxReportConfig
 	} from '#lib/taxReport/engine';
 	import {
-		detectCurrencies,
 		findUnconvertedCurrencies,
 		type ConvertedAmount
 	} from '#lib/taxReport/currencies';
+	import { loadFiatCurrencies } from '#lib/services/fiatCurrencies';
 	import { defaultTaxReportConfig } from '#lib/taxReport/templates';
 	import type { CategoryResult, TaxReportConfig, TaxReportResult } from '#lib/taxReport/types';
 
@@ -64,22 +64,10 @@
 		return `/reports/tx-search?${params}`;
 	}
 
-	/** Currencies in the book, excluding securities (commodities held at cost). */
+	/** Currencies in the book: the commodities it marks `fiat: TRUE`. */
 	async function loadBookCurrencies() {
-		const res = await fullLedgerService.query(
-			'SELECT currency, cost_currency GROUP BY currency, cost_currency'
-		);
-		// On failure leave the list empty: the report then keeps every posting.
-		if (res?.errors?.length) return;
-		const cols = res?.columns ?? [];
-		const ci = cols.indexOf('currency');
-		const cci = cols.indexOf('cost_currency');
-		const usages = ((res?.rows ?? []) as any[]).map((r) => ({
-			currency: String(r[ci] ?? ''),
-			costCurrency: cci === -1 ? null : ((r[cci] as string | null) ?? null)
-		}));
-		const operating = await fullLedgerService.getOperatingCurrencies();
-		bookCurrencies = detectCurrencies(usages, operating);
+		const fiat = await loadFiatCurrencies();
+		bookCurrencies = [...fiat.currencies].sort();
 	}
 
 	async function changeCurrency() {

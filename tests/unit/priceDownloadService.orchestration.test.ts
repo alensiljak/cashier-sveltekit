@@ -36,6 +36,7 @@ vi.mock('#lib/services/ledgerWorkerClient', () => ({
 	default: {
 		ensureLoaded: vi.fn(async () => {}),
 		query: vi.fn(async () => state.queryResult),
+		getOperatingCurrencies: vi.fn(async () => []),
 		getCommodityDirectives: vi.fn(async () =>
 			(
 				state.directives as Array<{

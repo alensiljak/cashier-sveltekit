@@ -7,11 +7,12 @@
  * candidates; usage (existing price directives) is only consulted for the
  * direction of a pair the book already maintains.
  *
- * - A commodity carrying ticker/ISIN/APIR metadata is a security: the FX plan
- *   moves it to the `securities` bucket, and a securities provider matches it
- *   by that metadata (or by symbol, if it says so through `covers`).
- * - A commodity without an identifier is a currency candidate for an FX
+ * - Money is whatever the book declares `fiat: TRUE` (see
+ *   `#lib/services/fiatCurrencies`), and it is a currency candidate for an FX
  *   provider; `covers` decides whether the provider publishes it.
+ * - Every other commodity is a held quantity: the FX plan moves it to the
+ *   `securities` bucket, and a securities provider matches it by its
+ *   ticker/ISIN/APIR metadata (or by symbol, if it says so through `covers`).
  * - For a currency whose pair the book already maintains, the download must
  *   NOT write a second, opposite-direction series: the ledger coalesces both
  *   directions of a pair (the denser series wins), so a fresh
@@ -21,6 +22,7 @@
  */
 
 import fullLedgerService from '#lib/services/ledgerWorkerClient';
+import { isMoney, type FiatCurrencies } from '#lib/services/fiatCurrencies';
 import type { DeclaredCommodity } from './priceProvider';
 
 export interface PricePair {
@@ -71,6 +73,20 @@ function seriesDirection(
 }
 
 /**
+ * Decide whether a declared commodity is money, for the FX/security split.
+ *
+ * A book that declares `fiat: TRUE` flags answers directly (see
+ * `#lib/services/fiatCurrencies`). A book without them keeps the older rule —
+ * a commodity carrying an identifier (ticker/ISIN/APIR) is a security — because
+ * this planner works from *declared* commodities, including ones never traded,
+ * which the cost-basis fallback behind `loadFiatCurrencies` cannot classify.
+ */
+export function currencyClassifier(fiat: FiatCurrencies): (c: DeclaredCommodity) => boolean {
+	if (fiat.declared) return (commodity) => isMoney(fiat, commodity.name);
+	return (commodity) => !(commodity.ticker || commodity.isin || commodity.apir);
+}
+
+/**
  * Pure core for FX providers. Direction comes from the book's own series
  * (`userPairs`, one entry per directive, destination file excluded) first; only
  * when the user keeps none for a pair do the destination file's earlier
@@ -85,6 +101,8 @@ export function derivePriceSymbols(input: {
 	userPairs: PricePair[];
 	/** Price directives previously written to the destination file, one per directive. */
 	destinationPairs: PricePair[];
+	/** Whether a declared commodity is money rather than a held quantity. */
+	isCurrency: (c: DeclaredCommodity) => boolean;
 	covers: (symbol: string) => boolean;
 }): SymbolPlan {
 	const symbols: string[] = [];
@@ -98,7 +116,7 @@ export function derivePriceSymbols(input: {
 		if (!candidate || candidate === input.base || seen.has(candidate)) continue;
 		seen.add(candidate);
 
-		if (commodity.ticker || commodity.isin || commodity.apir) {
+		if (!input.isCurrency(commodity)) {
 			securitiesOut.push(candidate);
 			continue;
 		}
@@ -133,6 +151,8 @@ export function deriveSecuritySymbols(input: {
 	declaredCommodities: DeclaredCommodity[];
 	/** Commodity names the provider's catalogue covers. */
 	covered: string[];
+	/** Whether a declared commodity is money rather than a held quantity. */
+	isCurrency: (c: DeclaredCommodity) => boolean;
 }): SymbolPlan {
 	const coveredSet = new Set(input.covered);
 	const symbols: string[] = [];
@@ -143,9 +163,9 @@ export function deriveSecuritySymbols(input: {
 		if (!name || seen.has(name)) continue;
 		seen.add(name);
 		if (coveredSet.has(name)) symbols.push(name);
-		// Only an identifier-marked commodity is a security; an uncovered
-		// currency is not a "skipped security".
-		else if (commodity.ticker || commodity.isin || commodity.apir) skippedUnsupported.push(name);
+		// Only a held quantity is a security; an uncovered currency is not a
+		// "skipped security".
+		else if (!input.isCurrency(commodity)) skippedUnsupported.push(name);
 	}
 	return { symbols, invertedSymbols: [], skippedUnsupported, securities: [] };
 }

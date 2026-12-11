@@ -5,9 +5,18 @@
     and no query is ever sent.
 */
 import { describe, expect, it } from 'vitest';
-import { derivePriceSymbols, deriveSecuritySymbols } from '#lib/services/prices/priceCurrencies';
+import {
+	currencyClassifier,
+	derivePriceSymbols,
+	deriveSecuritySymbols
+} from '#lib/services/prices/priceCurrencies';
+import type { FiatCurrencies } from '#lib/services/fiatCurrencies';
 
 const covers = (symbol: string) => ['USD', 'CHF', 'AUD', 'GBP'].includes(symbol);
+
+/** A book with no `fiat` flags: the legacy identifier rule applies. */
+const LEGACY: FiatCurrencies = { currencies: new Set(), declared: false };
+const legacyIsCurrency = currencyClassifier(LEGACY);
 
 function plan(input: Partial<Parameters<typeof derivePriceSymbols>[0]> = {}) {
 	return derivePriceSymbols({
@@ -15,10 +24,41 @@ function plan(input: Partial<Parameters<typeof derivePriceSymbols>[0]> = {}) {
 		declaredCommodities: [],
 		userPairs: [],
 		destinationPairs: [],
+		isCurrency: legacyIsCurrency,
 		covers,
 		...input
 	});
 }
+
+describe('currencyClassifier', () => {
+	it('follows the declared fiat flags once the book has them', () => {
+		const isCurrency = currencyClassifier({
+			currencies: new Set(['EUR', 'USD']),
+			declared: true
+		});
+		expect(isCurrency({ name: 'EUR' })).toBe(true);
+		expect(isCurrency({ name: 'USD', ticker: 'USDT' })).toBe(true);
+		// Declared, held at no cost, but not marked: a quantity, not money.
+		expect(isCurrency({ name: 'BTC' })).toBe(false);
+	});
+
+	it('falls back to the identifier rule for a book without flags', () => {
+		expect(legacyIsCurrency({ name: 'USD' })).toBe(true);
+		expect(legacyIsCurrency({ name: 'VTI', ticker: 'VTI' })).toBe(false);
+		expect(legacyIsCurrency({ name: 'VAN0004AU', apir: 'VAN0004AU' })).toBe(false);
+	});
+
+	it('flags move an identified commodity out of the securities bucket', () => {
+		const result = plan({
+			declaredCommodities: [{ name: 'VTI', ticker: 'VTI' }, { name: 'USD' }],
+			isCurrency: currencyClassifier({ currencies: new Set(['USD', 'VTI']), declared: true })
+		});
+		// Money the provider cannot serve is a skipped candidate, not a security.
+		expect(result.symbols).toEqual(['USD']);
+		expect(result.securities).toEqual([]);
+		expect(result.skippedUnsupported).toEqual(['VTI']);
+	});
+});
 
 describe('derivePriceSymbols', () => {
 	it('uses the declared commodities, deduplicated', () => {
@@ -147,7 +187,8 @@ describe('deriveSecuritySymbols', () => {
 				{ name: 'VTI', ticker: 'VTI' },
 				{ name: 'UNKNOWN', ticker: 'UNKNOWN' }
 			],
-			covered: ['VAN0004AU', 'VTI']
+			covered: ['VAN0004AU', 'VTI'],
+			isCurrency: legacyIsCurrency
 		});
 		expect(result).toEqual({
 			symbols: ['VAN0004AU', 'VTI'],
@@ -164,7 +205,8 @@ describe('deriveSecuritySymbols', () => {
 				{ name: 'VTI', ticker: 'VTI' },
 				{ name: 'UNKNOWN', ticker: 'UNKNOWN' }
 			],
-			covered: ['VTI']
+			covered: ['VTI'],
+			isCurrency: legacyIsCurrency
 		});
 		expect(result.symbols).toEqual(['VTI']);
 		expect(result.skippedUnsupported).toEqual(['UNKNOWN']);
@@ -176,13 +218,16 @@ describe('deriveSecuritySymbols', () => {
 				{ name: 'VAN0004AU', apir: 'VAN0004AU' },
 				{ name: 'VAN0004AU', apir: 'VAN0004AU' }
 			],
-			covered: ['VAN0004AU']
+			covered: ['VAN0004AU'],
+			isCurrency: legacyIsCurrency
 		});
 		expect(result.symbols).toEqual(['VAN0004AU']);
 	});
 
 	it('returns an empty plan when nothing is declared', () => {
-		expect(deriveSecuritySymbols({ declaredCommodities: [], covered: [] })).toEqual({
+		expect(
+			deriveSecuritySymbols({ declaredCommodities: [], covered: [], isCurrency: legacyIsCurrency })
+		).toEqual({
 			symbols: [],
 			invertedSymbols: [],
 			skippedUnsupported: [],

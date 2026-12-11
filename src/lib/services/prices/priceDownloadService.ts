@@ -25,6 +25,7 @@ import type { PriceProvider } from './priceProvider';
 import { getPriceProvider, defaultPriceProvider } from './priceProviderRegistry';
 import { getCatalogueSelection } from './priceCatalogueService';
 import {
+	currencyClassifier,
 	derivePriceSymbols,
 	deriveSecuritySymbols,
 	fetchBookPricePairs,
@@ -32,6 +33,7 @@ import {
 	type PricePair,
 	type SymbolPlan
 } from './priceCurrencies';
+import { loadFiatCurrencies } from '#lib/services/fiatCurrencies';
 import { buildPriceFile, mergePriceFile, parsePriceFile, toDirectives } from './priceFileService';
 
 export type PriceWriteMode = 'overwrite' | 'append';
@@ -240,10 +242,12 @@ export async function planDownload(configArg?: PriceDownloadConfig): Promise<Pri
 	const provider = getPriceProvider(config.providerId);
 
 	await fullLedgerService.ensureLoaded();
-	const [declaredCommodities, bookPairs] = await Promise.all([
+	const [declaredCommodities, bookPairs, fiat] = await Promise.all([
 		fetchDeclaredCommodities(),
-		fetchBookPricePairs()
+		fetchBookPricePairs(),
+		loadFiatCurrencies()
 	]);
+	const isCurrency = currencyClassifier(fiat);
 
 	// Direction priority: the user's own series (outside the destination
 	// file) first, then pairs this app itself wrote earlier — so a
@@ -276,6 +280,7 @@ export async function planDownload(configArg?: PriceDownloadConfig): Promise<Pri
 		provider.kind === 'securities'
 			? deriveSecuritySymbols({
 					declaredCommodities,
+					isCurrency,
 					// Local only: the user's stored catalogue selection, never a fetch.
 					covered: provider.resolveCovered
 						? await provider.resolveCovered(
@@ -291,6 +296,7 @@ export async function planDownload(configArg?: PriceDownloadConfig): Promise<Pri
 					declaredCommodities,
 					userPairs,
 					destinationPairs,
+					isCurrency,
 					covers: (symbol) => provider.covers(symbol)
 				});
 
