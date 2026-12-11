@@ -41,3 +41,29 @@ export async function writeReportState(state: ReportUrlState): Promise<void> {
 		// Router not started yet; the next selection change writes the state.
 	}
 }
+
+/**
+ * Like writeReportState, but pushes a NEW history entry, so Back returns to the previous state.
+ * For steps the user would think of as "going somewhere" (e.g. drilling into a category) as
+ * opposed to adjusting the current view. Same route, so the component is not remounted; pages
+ * that use this should read the pushed params reactively from `page.url`.
+ */
+export async function pushReportState(state: ReportUrlState): Promise<void> {
+	if (typeof location === 'undefined') return;
+	const params = buildReportParams(state);
+	if (sameQuery(location.search, params.toString())) return;
+	try {
+		await goto(`${location.pathname}?${params}`, { replace: false, reset: false });
+	} catch {
+		// Router not started yet; nothing to push onto.
+	}
+}
+
+/** Drill path <-> URL value. Account names contain ":" but never "|". */
+export function encodeDrillPath(path: string[]): string | undefined {
+	return path.length > 0 ? path.join('|') : undefined;
+}
+
+export function decodeDrillPath(value: string | null | undefined): string[] {
+	return value ? value.split('|').filter(Boolean) : [];
+}

@@ -9,18 +9,30 @@
 	import ListFilter from '@lucide/svelte/icons/list-filter';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import TimeRangeSelector, {
+		type PeriodKey,
 		type TimeRange,
 		type TimeRangeState
 	} from '#lib/components/TimeRangeSelector.svelte';
 	import ExpensesBarChart from '#lib/components/ExpensesBarChart.svelte';
-	import ExpensesDonutChart from '#lib/components/ExpensesDonutChart.svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import DrilldownDonutChart from '#lib/components/DrilldownDonutChart.svelte';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import { SettingKeys, settings } from '#lib/settings';
 	import HelpButton from '#lib/help/HelpButton.svelte';
-	import { writeReportState } from '#lib/utils/reportUrlState';
+	import {
+		decodeDrillPath,
+		encodeDrillPath,
+		pushReportState,
+		writeReportState
+	} from '#lib/utils/reportUrlState';
+	import { accountsPattern, buildTree, getSliceView, type Slice } from '#lib/utils/expenseSlices';
 
 	type ChartType = 'bar' | 'donut';
-	let chartType = $state<ChartType>('bar');
+	// Chart type and label style are view state like the period: seeded from the URL (so Back
+	// from tx-search restores them, since the page is remounted) and written back on change.
+	let chartType = $state<ChartType>(
+		page.url.searchParams.get('chart') === 'donut' ? 'donut' : 'bar'
+	);
 	let isLoading = $state(false);
 	let error = $state<string | null>(null);
 
@@ -35,6 +47,32 @@
 	let filterSettingsLoaded = false;
 
 	let currentPeriod = $state<TimeRange | null>(null);
+	// The selector's (chip, anchor) as last reported; lets drill/depth changes rewrite the URL
+	// without losing the selected period.
+	let selection: { range: TimeRange; state: TimeRangeState } | null = null;
+	let currency = $state('');
+
+	// Periods this report offers (the selector's default set plus Day, Week and Quarter).
+	const PRESETS: PeriodKey[] = [
+		'day',
+		'week',
+		'month',
+		'quarter',
+		'rolling_3',
+		'rolling_12',
+		'year',
+		'custom'
+	];
+
+	// Donut view state lives in the URL (read reactively): `path` is the drill path, `depth` is
+	// "all" for individual accounts (absent = second level). Drilling pushes history entries, so
+	// Back steps up a level; the period params ride along unchanged.
+	type LabelMode = 'legend' | 'ring';
+	let labelMode = $state<LabelMode>(
+		page.url.searchParams.get('labels') === 'ring' ? 'ring' : 'legend'
+	);
+	const drillParam = $derived(page.url.searchParams.get('path'));
+	const depth = $derived<2 | 'all'>(page.url.searchParams.get('depth') === 'all' ? 'all' : 2);
 
 	// The URL is the source of truth for which period is showing, read once on load:
 	// - ?period=&anchor= identifies an exact period (e.g. "month" + "2025-11-15") — used both
@@ -70,6 +108,70 @@
 
 	const expenseTotal = $derived(chartValues.reduce((sum, v) => sum + v, 0));
 
+	const tree = $derived(
+		buildTree(chartLabels.map((account, i) => ({ account, number: chartValues[i] })))
+	);
+	const view = $derived(getSliceView(tree, decodeDrillPath(drillParam), depth));
+
+	/** URL params for the current period plus the given donut view state. */
+	function urlState(path: string[], d: 2 | 'all') {
+		if (!selection) return {};
+		const custom = selection.state.chip === 'custom';
+		return {
+			dateFrom: custom ? selection.range.dateFrom : undefined,
+			dateTo: custom ? selection.range.dateTo : undefined,
+			period: custom ? undefined : selection.state.chip,
+			anchor: custom ? undefined : selection.state.anchor,
+			path: encodeDrillPath(path),
+			depth: d === 'all' ? 'all' : undefined,
+			chart: chartType === 'donut' ? 'donut' : undefined,
+			labels: labelMode === 'ring' ? 'ring' : undefined
+		};
+	}
+
+	function setChartType(t: ChartType) {
+		chartType = t;
+		void writeReportState(urlState(decodeDrillPath(drillParam), depth));
+	}
+
+	function setLabelMode(m: LabelMode) {
+		labelMode = m;
+		void writeReportState(urlState(decodeDrillPath(drillParam), depth));
+	}
+
+	function drillTo(path: string[]) {
+		void pushReportState(urlState(path, depth));
+	}
+
+	function handleSliceClick(slice: Slice) {
+		if (slice.hasChildren) drillTo([...view.path, slice.key]); // includes the "Other" group
+		else handleBarClick(slice.key);
+	}
+
+	function setDepth(d: 2 | 'all') {
+		if (d === depth) return;
+		// A different depth lists different items, so a drill path no longer applies.
+		void writeReportState(urlState([], d));
+	}
+
+	// Back/Forward changes the drill path without going through the selector, so the entry we
+	// land on may carry an older period than the one now selected: rewrite it (replace) to match.
+	$effect(() => {
+		void drillParam;
+		if (selection) void writeReportState(urlState(decodeDrillPath(drillParam), depth));
+	});
+
+	/** Transactions for every account listed at the current level (Other's members included). */
+	function showLevelTransactions() {
+		if (!currentPeriod || view.accounts.length === 0) return;
+		const params = new URLSearchParams({
+			account: accountsPattern(view.accounts),
+			dateFrom: currentPeriod.dateFrom,
+			dateTo: currentPeriod.dateTo
+		});
+		goto(`/reports/tx-search?${params}`);
+	}
+
 	function handleBarClick(account: string) {
 		if (!currentPeriod) return;
 		const params = new URLSearchParams({
@@ -82,6 +184,7 @@
 
 	async function loadExpenses(period: TimeRange, state: TimeRangeState) {
 		currentPeriod = period;
+		selection = { range: period, state };
 
 		isLoading = true;
 		error = null;
@@ -105,15 +208,11 @@
 			}
 
 			const defaultCurrency = await settings.get<string>(SettingKeys.currency);
+			currency = defaultCurrency ?? '';
 			await fullLedgerService.ensureLoaded();
 
-			const custom = state.chip === 'custom';
-			void writeReportState({
-				dateFrom: custom ? period.dateFrom : undefined,
-				dateTo: custom ? period.dateTo : undefined,
-				period: custom ? undefined : state.chip,
-				anchor: custom ? undefined : state.anchor
-			});
+			// Keep the drill path/depth already in the URL; only the period part changes here.
+			void writeReportState(urlState(decodeDrillPath(drillParam), depth));
 
 			const bql = `SELECT account, NUMBER(CONVERT(units(position), "${defaultCurrency}")) AS number WHERE account ~ "^Expenses" AND date >= ${period.dateFrom} AND date <= ${period.dateTo}`;
 			const result = await fullLedgerService.query(bql);
@@ -192,6 +291,7 @@
 	<div class="flex items-start gap-3 border-b border-base-300 px-4 py-3">
 		<TimeRangeSelector
 			onselect={loadExpenses}
+			presets={PRESETS}
 			initial={initialChip}
 			{initialAnchor}
 			initialCustomFrom={urlDateFrom ?? undefined}
@@ -199,23 +299,71 @@
 		/>
 		<div class="ml-auto flex gap-1">
 			<button
-				class="btn btn-ghost btn-sm btn-square"
-				class:bg-base-200={chartType === 'bar'}
-				onclick={() => (chartType = 'bar')}
+				class="btn btn-sm btn-square"
+				class:btn-primary={chartType === 'bar'}
+				class:btn-ghost={chartType !== 'bar'}
+				aria-pressed={chartType === 'bar'}
+				onclick={() => setChartType('bar')}
 				title="Bar chart"
 			>
 				<ChartBar size={16} />
 			</button>
 			<button
-				class="btn btn-ghost btn-sm btn-square"
-				class:bg-base-200={chartType === 'donut'}
-				onclick={() => (chartType = 'donut')}
+				class="btn btn-sm btn-square"
+				class:btn-primary={chartType === 'donut'}
+				class:btn-ghost={chartType !== 'donut'}
+				aria-pressed={chartType === 'donut'}
+				onclick={() => setChartType('donut')}
 				title="Donut chart"
 			>
 				<ChartPie size={16} />
 			</button>
 		</div>
 	</div>
+
+	{#if chartType === 'donut' && !isLoading && !error && chartLabels.length > 0}
+		<!-- Donut controls: depth, label mode, and the drill breadcrumb -->
+		<div class="flex flex-wrap items-center gap-2 border-b border-base-300 px-4 py-2">
+			<div class="join" role="group" aria-label="Account depth">
+				<button
+					class="join-item btn btn-xs"
+					class:btn-primary={depth === 2}
+					onclick={() => setDepth(2)}>Level 2</button
+				>
+				<button
+					class="join-item btn btn-xs"
+					class:btn-primary={depth === 'all'}
+					onclick={() => setDepth('all')}>All accounts</button
+				>
+			</div>
+			<div class="join ml-auto" role="group" aria-label="Label style">
+				<button
+					class="join-item btn btn-xs"
+					class:btn-primary={labelMode === 'legend'}
+					onclick={() => setLabelMode('legend')}>Legend</button
+				>
+				<button
+					class="join-item btn btn-xs"
+					class:btn-primary={labelMode === 'ring'}
+					onclick={() => setLabelMode('ring')}>Labels</button
+				>
+			</div>
+			{#if view.path.length > 0}
+				<nav class="flex w-full flex-wrap items-center gap-1 text-sm" aria-label="Drill path">
+					{#each view.crumbs as crumb, i (i)}
+						{#if i > 0}<ChevronRight size={14} class="opacity-50" />{/if}
+						{#if i === view.crumbs.length - 1}
+							<span class="font-medium">{crumb.label}</span>
+						{:else}
+							<button class="link link-hover" onclick={() => drillTo(crumb.path)}>
+								{crumb.label}
+							</button>
+						{/if}
+					{/each}
+				</nav>
+			{/if}
+		</div>
+	{/if}
 
 	<!-- Chart area -->
 	<section class="grow overflow-y-auto touch-pan-y px-4 py-2">
@@ -234,12 +382,23 @@
 		{:else if chartType === 'bar'}
 			<ExpensesBarChart labels={chartLabels} values={chartValues} onclick={handleBarClick} />
 		{:else}
-			<ExpensesDonutChart labels={chartLabels} values={chartValues} onclick={handleBarClick} />
+			<DrilldownDonutChart
+				slices={view.slices}
+				total={view.total}
+				{currency}
+				labels={labelMode}
+				onslice={handleSliceClick}
+			/>
+			<div class="flex justify-center py-3">
+				<button class="btn btn-outline btn-sm" onclick={showLevelTransactions}>
+					Transactions
+				</button>
+			</div>
 		{/if}
 	</section>
 
-	<!-- Total -->
-	{#if chartValues.length > 0}
+	<!-- Total (the donut shows its own in the center) -->
+	{#if chartType === 'bar' && chartValues.length > 0}
 		<div
 			class="flex items-center justify-end gap-2 px-4 py-2 border-t border-base-300 text-sm font-medium"
 		>

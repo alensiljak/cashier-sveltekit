@@ -4,7 +4,7 @@
  * Month/year arithmetic clamps to the end of a shorter month (Jan 31 + 1 month = Feb 28/29).
  */
 
-export type DateUnit = 'day' | 'week' | 'month' | 'year';
+export type DateUnit = 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 const MONTHS = [
 	'January',
@@ -48,6 +48,28 @@ export function startOfYear(d: Date): Date {
 	return new Date(d.getFullYear(), 0, 1);
 }
 
+/** The Monday of the week containing `d` (ISO weeks start on Monday), at local midnight. */
+export function startOfWeek(d: Date): Date {
+	const daysSinceMonday = (d.getDay() + 6) % 7;
+	return new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysSinceMonday);
+}
+
+/** The Sunday of the week containing `d`, at local midnight. */
+export function endOfWeek(d: Date): Date {
+	const start = startOfWeek(d);
+	return new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+}
+
+/** The first day of the calendar quarter (Jan/Apr/Jul/Oct 1) containing `d`. */
+export function startOfQuarter(d: Date): Date {
+	return new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1);
+}
+
+/** The last day of the calendar quarter containing `d`. */
+export function endOfQuarter(d: Date): Date {
+	return new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3 + 3, 0);
+}
+
 /** The last calendar day of the month, at local midnight. */
 export function endOfMonth(d: Date): Date {
 	return new Date(d.getFullYear(), d.getMonth() + 1, 0);
@@ -86,14 +108,54 @@ export function add(d: Date, n: number, unit: DateUnit): Date {
 			return addDays(d, n * 7);
 		case 'month':
 			return addMonths(d, n);
+		case 'quarter':
+			return addMonths(d, n * 3);
 		case 'year':
 			return addYears(d, n);
 	}
 }
 
-/** Whether both dates fall in the same calendar month or year. */
-export function isSameUnit(a: Date, b: Date, unit: 'month' | 'year'): boolean {
-	return a.getFullYear() === b.getFullYear() && (unit === 'year' || a.getMonth() === b.getMonth());
+/** The first day of the calendar unit (day/week/month/quarter/year) containing `d`. */
+export function startOf(d: Date, unit: DateUnit): Date {
+	switch (unit) {
+		case 'day':
+			return startOfDay(d);
+		case 'week':
+			return startOfWeek(d);
+		case 'month':
+			return startOfMonth(d);
+		case 'quarter':
+			return startOfQuarter(d);
+		case 'year':
+			return startOfYear(d);
+	}
+}
+
+/** Whether both dates fall in the same calendar day, week (Mon-Sun), month, quarter or year. */
+export function isSameUnit(a: Date, b: Date, unit: DateUnit): boolean {
+	return startOf(a, unit).getTime() === startOf(b, unit).getTime();
+}
+
+/**
+ * Whole calendar units from `b` to `a` (negative when `a` is earlier), comparing the
+ * units the two dates fall in rather than the exact dates: Sunday to the next Monday is
+ * 1 week. This is what stepping/jump lists need, unlike the truncating `diffMonths`.
+ */
+export function unitsBetween(a: Date, b: Date, unit: DateUnit): number {
+	const sa = startOf(a, unit);
+	const sb = startOf(b, unit);
+	switch (unit) {
+		case 'day':
+			return diffDays(sa, sb);
+		case 'week':
+			return Math.round(diffDays(sa, sb) / 7);
+		case 'month':
+			return (sa.getFullYear() - sb.getFullYear()) * 12 + sa.getMonth() - sb.getMonth();
+		case 'quarter':
+			return Math.round(unitsBetween(sa, sb, 'month') / 3);
+		case 'year':
+			return sa.getFullYear() - sb.getFullYear();
+	}
 }
 
 /** Whole calendar days from `b` to `a`, ignoring the time of day. */

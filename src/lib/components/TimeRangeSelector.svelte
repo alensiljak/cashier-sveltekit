@@ -1,11 +1,16 @@
 <!--
   TimeRangeSelector - time-slice picker built from plain units, not "this/last" pairs.
-  Each chip picks a SHAPE (calendar month/year, or a rolling N-month trailing span); an
-  absolute ANCHOR date (defaulting to today) says where the window sits. Arrows/the jump
-  list move the anchor by exactly one unit of the active shape — 1 month for
-  calendar-month and rolling presets, 1 year for calendar-year — so "last month" is just
-  "Month" + one arrow back, not a separate preset. Rolling presets slide by 1 month (a
-  scrub), not by their full span, so trend charts move smoothly rather than page-jumping.
+  Each chip picks a SHAPE (a calendar day/week/month/quarter/year, or a rolling N-month
+  trailing span); an absolute ANCHOR date (defaulting to today) says where the window
+  sits. Weeks run Monday-Sunday; quarters are calendar quarters. Arrows/the jump list move
+  the anchor by exactly one unit of the active shape — a day, week, month, quarter or
+  year — so "last month" is just "Month" + one arrow back, not a separate preset. Rolling
+  presets slide by 1 month (a scrub), not by their full span, so trend charts move
+  smoothly rather than page-jumping.
+
+  The available periods are the exported, typed PERIODS list (keys are also the `?period=`
+  URL values). The `presets` prop picks which chips to show and in what order; it defaults
+  to Month, 3 Mo, 12 Mo, Year, Custom, so Day/Week/Quarter are opt-in per report.
 
   The anchor is absolute (an ISO date), not "N steps back from today", for two reasons:
   switching chips keeps you looking at the same period instead of snapping back to
@@ -20,18 +25,54 @@
   changes. Clicking the active explicit chip again, or the "Auto" chip, returns to auto.
   The value is exposed via bind:granularity and TimeRangeState.granularity.
 -->
+<script lang="ts" module>
+	/**
+	 * Every period the selector knows. Each is either a CALENDAR unit (the day/week/month/
+	 * quarter/year containing the anchor; weeks run Monday-Sunday) or a ROLLING window of
+	 * `months` months ending in the anchor's month. Rolling windows step by one month.
+	 * `custom` is a free two-date range and has no unit.
+	 * Keys are the values used in `initial`, `presets` and the `?period=` URL parameter.
+	 */
+	export const PERIODS = [
+		{ key: 'day', chipLabel: 'Day', shape: 'calendar', unit: 'day', months: 0 },
+		{ key: 'week', chipLabel: 'Week', shape: 'calendar', unit: 'week', months: 0 },
+		{ key: 'month', chipLabel: 'Month', shape: 'calendar', unit: 'month', months: 1 },
+		{ key: 'quarter', chipLabel: 'Quarter', shape: 'calendar', unit: 'quarter', months: 3 },
+		{ key: 'rolling_3', chipLabel: '3 Mo', shape: 'rolling', unit: 'month', months: 3 },
+		{ key: 'rolling_12', chipLabel: '12 Mo', shape: 'rolling', unit: 'month', months: 12 },
+		{ key: 'year', chipLabel: 'Year', shape: 'calendar', unit: 'year', months: 12 },
+		{ key: 'custom', chipLabel: 'Custom', shape: 'rolling', unit: 'month', months: 0 }
+	] as const;
+
+	export type Period = (typeof PERIODS)[number];
+	export type PeriodKey = Period['key'];
+
+	/** The chips offered when a caller doesn't pass `presets`. */
+	export const DEFAULT_PRESETS: readonly PeriodKey[] = [
+		'month',
+		'rolling_3',
+		'rolling_12',
+		'year',
+		'custom'
+	];
+</script>
+
 <script lang="ts">
 	import {
 		add,
-		diffMonths,
-		diffYears,
 		endOfMonth,
+		endOfQuarter,
+		endOfWeek,
 		endOfYear,
 		formatDate,
 		isSameUnit,
 		parseDate,
+		startOfDay,
 		startOfMonth,
-		startOfYear
+		startOfQuarter,
+		startOfWeek,
+		startOfYear,
+		unitsBetween
 	} from '#lib/utils/dates';
 	import { untrack } from 'svelte';
 	import {
@@ -50,24 +91,6 @@
 		dateTo: string;
 	}
 
-	type Shape = 'calendar-month' | 'calendar-year' | 'rolling';
-
-	interface Preset {
-		key: string;
-		chipLabel: string;
-		shape: Shape;
-		/** Span in months (1 for calendar-month, 12 for calendar-year and default rolling) */
-		months: number;
-	}
-
-	const PRESETS: Preset[] = [
-		{ key: 'month', chipLabel: 'Month', shape: 'calendar-month', months: 1 },
-		{ key: 'rolling_3', chipLabel: '3 Mo', shape: 'rolling', months: 3 },
-		{ key: 'rolling_12', chipLabel: '12 Mo', shape: 'rolling', months: 12 },
-		{ key: 'year', chipLabel: 'Year', shape: 'calendar-year', months: 12 },
-		{ key: 'custom', chipLabel: 'Custom', shape: 'rolling', months: 0 }
-	];
-
 	export interface TimeRangeState {
 		chip: string;
 		/** ISO date identifying the selected period (any date within it — e.g. any day of
@@ -82,6 +105,9 @@
 		 * the URL) and hand it back via `initial`/`initialAnchor` to restore this exact
 		 * selection later, distinct from the component's own hardcoded default. */
 		onselect: (range: TimeRange, state: TimeRangeState) => void;
+		/** Which period chips to offer, in order (defaults to Month, 3 Mo, 12 Mo, Year, Custom).
+		 * Opt in to Day/Week/Quarter here; reports that don't ask for them are unaffected. */
+		presets?: readonly PeriodKey[];
 		/** Chip key to select initially (defaults to "month") */
 		initial?: string;
 		/** Anchor date to select initially (defaults to today); only meaningful alongside `initial` */
@@ -99,6 +125,7 @@
 
 	let {
 		onselect,
+		presets = DEFAULT_PRESETS,
 		initial = 'month',
 		initialAnchor,
 		initialCustomFrom,
@@ -127,8 +154,16 @@
 	);
 
 	const isCustom = $derived(selectedChip === 'custom');
-	const activePreset = $derived(PRESETS.find((p) => p.key === selectedChip) ?? PRESETS[0]);
-	const unit = $derived(activePreset.shape === 'calendar-year' ? 'year' : 'month');
+	// Looked up in the full list, not just `presets`, so a deep-linked period that this
+	// instance doesn't show a chip for (e.g. ?period=week) still resolves.
+	const activePreset = $derived(
+		PERIODS.find((p) => p.key === selectedChip) ?? PERIODS.find((p) => p.key === 'month')!
+	);
+	const visiblePeriods = $derived(
+		presets.map((k) => PERIODS.find((p) => p.key === k)).filter((p) => p !== undefined)
+	);
+	// Stepping unit: a calendar period steps by itself, rolling windows slide by a month.
+	const unit = $derived(activePreset.unit);
 
 	// "Later" is disabled, and stepping/jumping forward is clamped, once the anchor is
 	// already in the same unit as today — periods can't run into the future.
@@ -155,20 +190,43 @@
 		const preset = activePreset;
 		const m = parseDate(a);
 
-		if (preset.shape === 'calendar-month') {
-			return {
-				label: formatDate(m, 'MMM YYYY'),
-				dateFrom: formatDate(startOfMonth(m), ISODATEFORMAT),
-				dateTo: formatDate(endOfMonth(m), ISODATEFORMAT)
-			};
-		}
-
-		if (preset.shape === 'calendar-year') {
-			return {
-				label: formatDate(m, 'YYYY'),
-				dateFrom: formatDate(startOfYear(m), ISODATEFORMAT),
-				dateTo: formatDate(endOfYear(m), ISODATEFORMAT)
-			};
+		if (preset.shape === 'calendar') {
+			const iso = (d: Date) => formatDate(d, ISODATEFORMAT);
+			switch (preset.unit) {
+				case 'day':
+					return {
+						label: formatDate(m, 'D MMM YYYY'),
+						dateFrom: iso(startOfDay(m)),
+						dateTo: iso(startOfDay(m))
+					};
+				case 'week': {
+					const from = startOfWeek(m);
+					const to = endOfWeek(m);
+					return {
+						label: `${formatDate(from, 'D MMM')} – ${formatDate(to, 'D MMM YYYY')}`,
+						dateFrom: iso(from),
+						dateTo: iso(to)
+					};
+				}
+				case 'month':
+					return {
+						label: formatDate(m, 'MMM YYYY'),
+						dateFrom: iso(startOfMonth(m)),
+						dateTo: iso(endOfMonth(m))
+					};
+				case 'quarter':
+					return {
+						label: `Q${Math.floor(m.getMonth() / 3) + 1} ${formatDate(m, 'YYYY')}`,
+						dateFrom: iso(startOfQuarter(m)),
+						dateTo: iso(endOfQuarter(m))
+					};
+				case 'year':
+					return {
+						label: formatDate(m, 'YYYY'),
+						dateFrom: iso(startOfYear(m)),
+						dateTo: iso(endOfYear(m))
+					};
+			}
 		}
 
 		// Rolling: trailing `months`-month window ending in the anchor's month.
@@ -195,7 +253,7 @@
 	const jumpAnchors = $derived.by(() => {
 		if (isCustom) return [];
 		const base = parseDate(anchor);
-		const unitsToToday = (unit === 'year' ? diffYears : diffMonths)(new Date(), base);
+		const unitsToToday = Math.max(0, unitsBetween(new Date(), base, unit));
 		const forwardCount = Math.min(JUMP_WINDOW, unitsToToday);
 		return Array.from({ length: JUMP_WINDOW + forwardCount + 1 }, (_, i) =>
 			formatDate(add(base, i - JUMP_WINDOW, unit), ISODATEFORMAT)
@@ -242,7 +300,7 @@
 
 <div class="flex flex-col gap-2">
 	<div class="flex flex-wrap gap-1">
-		{#each PRESETS as preset}
+		{#each visiblePeriods as preset (preset.key)}
 			<button
 				type="button"
 				class="btn btn-xs"

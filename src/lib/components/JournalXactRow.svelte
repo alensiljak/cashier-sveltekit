@@ -17,8 +17,18 @@
 		/** Short label shown as a pill after the narration, e.g. the name of the device that created the record. */
 		badge?: string | null;
 		badgeTitle?: string;
+		/** Show posting amounts in the app number format, with thousand separators and at
+		 * least two decimals ("2,000.00"). Default false: amounts are shown as stored. */
+		formatNumbers?: boolean;
 	}
-	let { xact, onclick, linksEnabled = true, badge = null, badgeTitle }: Props = $props();
+	let {
+		xact,
+		onclick,
+		linksEnabled = true,
+		badge = null,
+		badgeTitle,
+		formatNumbers = false
+	}: Props = $props();
 
 	function onRowClicked() {
 		if (linksEnabled && onclick) {
@@ -71,7 +81,8 @@
 							<data class="text-xs opacity-45 font-mono">{price}</data>
 						{/if}
 						<data class={getAmountColour(posting.amount as number)}>
-							{posting.amount} {posting.currency}
+							{formatNumbers ? formatAmount(posting.amount as number) : posting.amount}
+							{posting.currency}
 						</data>
 					</div>
 				</div>

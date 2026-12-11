@@ -6,12 +6,17 @@ import {
 	diffMonths,
 	diffYears,
 	endOfMonth,
+	endOfQuarter,
+	endOfWeek,
 	endOfYear,
 	formatDate,
 	isSameUnit,
 	parseDate,
 	startOfMonth,
-	startOfYear
+	startOfQuarter,
+	startOfWeek,
+	startOfYear,
+	unitsBetween
 } from '#lib/utils/dates';
 
 const iso = (d: Date) => formatDate(d);
@@ -72,6 +77,58 @@ describe('isSameUnit', () => {
 		expect(isSameUnit(parseDate('2025-08-01'), parseDate('2025-08-31'), 'month')).toBe(true);
 		expect(isSameUnit(parseDate('2025-08-01'), parseDate('2024-08-01'), 'month')).toBe(false);
 		expect(isSameUnit(parseDate('2025-01-01'), parseDate('2025-12-31'), 'year')).toBe(true);
+	});
+});
+
+describe('week and quarter helpers', () => {
+	it.each([
+		['2025-12-10', '2025-12-08', '2025-12-14'], // Wednesday
+		['2025-12-08', '2025-12-08', '2025-12-14'], // Monday
+		['2025-12-14', '2025-12-08', '2025-12-14'], // Sunday
+		['2025-01-01', '2024-12-30', '2025-01-05'], // week spanning a year boundary
+		['2024-03-01', '2024-02-26', '2024-03-03'] // spanning a leap-day month end
+	])('week of %s runs %s to %s (Mon-Sun)', (day, from, to) => {
+		expect(iso(startOfWeek(parseDate(day)))).toBe(from);
+		expect(iso(endOfWeek(parseDate(day)))).toBe(to);
+	});
+
+	it.each([
+		['2025-01-01', '2025-01-01', '2025-03-31'],
+		['2025-05-15', '2025-04-01', '2025-06-30'],
+		['2025-09-30', '2025-07-01', '2025-09-30'],
+		['2025-12-31', '2025-10-01', '2025-12-31']
+	])('quarter of %s runs %s to %s', (day, from, to) => {
+		expect(iso(startOfQuarter(parseDate(day)))).toBe(from);
+		expect(iso(endOfQuarter(parseDate(day)))).toBe(to);
+	});
+
+	it('steps quarters by three months, clamping month ends', () => {
+		expect(iso(add(parseDate('2025-11-30'), 1, 'quarter'))).toBe('2026-02-28');
+		expect(iso(add(parseDate('2025-05-15'), -1, 'quarter'))).toBe('2025-02-15');
+	});
+
+	it('compares weeks, quarters and days', () => {
+		expect(isSameUnit(parseDate('2025-12-08'), parseDate('2025-12-14'), 'week')).toBe(true);
+		expect(isSameUnit(parseDate('2025-12-14'), parseDate('2025-12-15'), 'week')).toBe(false);
+		expect(isSameUnit(parseDate('2025-04-01'), parseDate('2025-06-30'), 'quarter')).toBe(true);
+		expect(isSameUnit(parseDate('2025-06-30'), parseDate('2025-07-01'), 'quarter')).toBe(false);
+		expect(isSameUnit(parseDate('2025-06-30'), parseDate('2025-06-30'), 'day')).toBe(true);
+	});
+});
+
+describe('unitsBetween', () => {
+	it.each([
+		['2025-12-15', '2025-12-14', 'day', 1],
+		['2025-12-15', '2025-12-14', 'week', 1], // Sunday -> next Monday is a new week
+		['2025-12-14', '2025-12-08', 'week', 0],
+		['2025-01-02', '2024-12-25', 'week', 1],
+		['2025-12-01', '2025-01-31', 'month', 11],
+		['2025-07-01', '2025-06-30', 'quarter', 1],
+		['2025-06-30', '2024-12-31', 'quarter', 2],
+		['2026-01-01', '2025-12-31', 'year', 1],
+		['2025-01-01', '2026-06-01', 'year', -1]
+	] as const)('%s vs %s in %s = %i', (a, b, unit, expected) => {
+		expect(unitsBetween(parseDate(a), parseDate(b), unit)).toBe(expected);
 	});
 });
 

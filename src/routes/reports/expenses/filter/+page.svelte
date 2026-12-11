@@ -22,12 +22,21 @@
 	let searchTerm = $state('');
 	let isLoading = $state(true);
 
+	// Accounts that were already hidden when the page opened are listed first. Deliberately a
+	// snapshot, not the live selection: rows must not jump to the top while being ticked.
+	let pinned: Set<string> = $state(new Set());
+
 	const filteredAccounts: string[] = $derived.by(() => {
-		if (!searchTerm) return allAccounts;
-		const search = new ListSearch();
-		const regex = search.getRegex(searchTerm);
-		return allAccounts.filter((name) => regex.test(name));
+		let list = allAccounts;
+		if (searchTerm) {
+			const regex = new ListSearch().getRegex(searchTerm);
+			list = list.filter((name) => regex.test(name));
+		}
+		return [...list.filter((n) => pinned.has(n)), ...list.filter((n) => !pinned.has(n))];
 	});
+
+	// Number of leading pinned rows in the (filtered) list; a separator follows them.
+	const pinnedCount = $derived(filteredAccounts.filter((n) => pinned.has(n)).length);
 
 	const hiddenCount = $derived(hiddenAccounts.size);
 
@@ -47,6 +56,7 @@
 
 			const saved = await settings.get<string[]>(settingKey);
 			hiddenAccounts = new Set(saved ?? []);
+			pinned = new Set(hiddenAccounts);
 		} finally {
 			isLoading = false;
 		}
@@ -103,7 +113,16 @@
 		{:else if filteredAccounts.length === 0}
 			<div class="py-12 text-center text-base-content/50 text-sm">No expense accounts found.</div>
 		{:else}
-			{#each filteredAccounts as account (account)}
+			{#each filteredAccounts as account, i (account)}
+				{#if i === pinnedCount && pinnedCount > 0}
+					<!-- Separator between the hidden-on-open accounts and the rest -->
+					<div
+						class="px-4 py-1 text-xs uppercase tracking-wide text-base-content/40 bg-base-200/60 border-b border-base-content/10"
+						role="separator"
+					>
+						Not hidden
+					</div>
+				{/if}
 				<label
 					class="flex items-center gap-3 px-4 py-2.5 border-b border-base-content/10 cursor-pointer hover:bg-base-200 active:bg-base-300"
 				>

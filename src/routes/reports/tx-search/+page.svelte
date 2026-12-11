@@ -418,7 +418,7 @@
 			<div class="flex flex-col">
 				{#each visibleXacts as xact, i (xact.id ?? (xact.date ?? '') + (xact.payee ?? ''))}
 					<div class="py-2 px-1 cursor-pointer {i % 2 === 1 ? 'bg-base-200' : ''}">
-						<JournalXactRow {xact} onclick={onXactClick} />
+						<JournalXactRow {xact} onclick={onXactClick} formatNumbers />
 					</div>
 				{/each}
 			</div>
