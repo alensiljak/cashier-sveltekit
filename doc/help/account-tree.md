@@ -7,3 +7,5 @@ Balances roll up: a parent account's balance is the sum of its own postings plus
 Income, Expenses, and Liabilities account names are color-coded, matching the [Accounts](/help/accounts) list.
 
 By default balances are shown in their original currencies. Use the toolbar menu's **Show balances in base currency** option to convert everything to your default currency instead; toggle it again to switch back to original balances.
+
+Amounts are rounded to two decimals here to keep the columns easy to scan. For the exact figure, tap an account's name: the [Account Transactions](/help/account-transactions) header shows its balance to full precision.

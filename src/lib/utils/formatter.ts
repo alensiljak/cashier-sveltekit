@@ -94,9 +94,14 @@ export function formatAmount(amount: number, maxDecimals = 4): string {
 		return '';
 	}
 
-	return amount.toLocaleString('en-GB', {
+	const digits = Math.max(2, maxDecimals);
+	// A small amount can round to zero at the requested precision; show plain zero
+	// rather than a signed "-0.00".
+	const value = Number(amount.toFixed(digits)) === 0 ? 0 : amount;
+
+	return value.toLocaleString('en-GB', {
 		minimumFractionDigits: 2,
-		maximumFractionDigits: Math.max(2, maxDecimals)
+		maximumFractionDigits: digits
 	});
 }
 

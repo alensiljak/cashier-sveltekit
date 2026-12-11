@@ -111,6 +111,12 @@ describe('formatAmount', () => {
 		expect(formatAmount(1.23456, 3)).toBe('1.235');
 	});
 
+	it('shows zero instead of a signed zero when rounding away a small amount', () => {
+		expect(formatAmount(-0.001, 2)).toBe('0.00');
+		expect(formatAmount(0.001, 2)).toBe('0.00');
+		expect(formatAmount(-0.001)).toBe('-0.001');
+	});
+
 	it('returns an empty string for null/undefined', () => {
 		expect(formatAmount(null as unknown as number)).toBe('');
 		expect(formatAmount(undefined as unknown as number)).toBe('');

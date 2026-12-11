@@ -270,6 +270,7 @@
 								balances={node.balances}
 								{defaultCurrency}
 								loaded={true}
+								maxDecimals={2}
 								class="text-sm pr-2 shrink-0"
 							/>
 						</div>

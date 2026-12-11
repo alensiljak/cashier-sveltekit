@@ -5,9 +5,17 @@
 		balances: Record<string, number> | undefined;
 		defaultCurrency: string;
 		loaded: boolean;
+		/** Most fraction digits to show; 4 by default so quantities keep their precision. */
+		maxDecimals?: number;
 		class?: string;
 	};
-	let { balances, defaultCurrency, loaded, class: className = '' }: Props = $props();
+	let {
+		balances,
+		defaultCurrency,
+		loaded,
+		maxDecimals = 4,
+		class: className = ''
+	}: Props = $props();
 
 	const primaryCurrency = $derived(
 		balances && defaultCurrency && defaultCurrency in balances
@@ -42,7 +50,7 @@
 		onkeydown={hasMultiple && loaded ? (e) => e.key === 'Enter' && toggle(e) : undefined}
 	>
 		{#if loaded}
-			{formatAmount(primaryQuantity)}&nbsp;<span class="font-mono">{primaryCurrency}</span>{#if hasMultiple}<span class="text-base-content/40"> …</span>{/if}
+			{formatAmount(primaryQuantity, maxDecimals)}&nbsp;<span class="font-mono">{primaryCurrency}</span>{#if hasMultiple}<span class="text-base-content/40"> …</span>{/if}
 		{:else}
 			···
 		{/if}
@@ -51,7 +59,7 @@
 	{#if expanded && loaded}
 		{#each extraBalances as [currency, amount]}
 			<data class={`text-right ${getAmountColour(amount)}`}>
-				{formatAmount(amount)}&nbsp;<span class="font-mono">{currency}</span>
+				{formatAmount(amount, maxDecimals)}&nbsp;<span class="font-mono">{currency}</span>
 			</data>
 		{/each}
 	{/if}
