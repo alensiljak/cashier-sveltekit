@@ -43,6 +43,8 @@ import DownloadPage from '../../src/routes/prices/download/+page.svelte';
 import FilePickerPage from '../../src/routes/opfs/file-picker/+page.svelte';
 import SettingsPage from '../../src/routes/settings/+page.svelte';
 import { SettingKeys, settings } from '#lib/settings';
+import { saveFile } from '#lib/utils/opfslib';
+import Notifier from '#lib/utils/notifier';
 import { demoLedgerFiles } from '../helpers/demoLedger';
 import { seedDemoData, type SeededDemo } from '../helpers/seedDemo';
 import {
@@ -232,5 +234,32 @@ describe('price download page (/prices/download, demo book)', () => {
 				'e2e-proxy-key'
 			);
 		});
+	});
+
+	it('the output file preview copies the file content to the clipboard', async () => {
+		// a destination with prices already in it, as after an earlier download
+		const content = '2026-01-05 price EUR 1.61 AUD\n2026-01-05 price EUR 1.04 USD\n';
+		await saveFile('prices/preview.bean', content);
+		await settings.set(SettingKeys.priceTargetFile, 'prices/preview.bean');
+		vi.mocked(navigator.clipboard.writeText).mockClear();
+		vi.mocked(Notifier.success).mockClear();
+
+		const page = render(DownloadPage);
+
+		const preview = await waitFor(() => {
+			const button = page.getByRole('button', {
+				name: /Preview output file/
+			}) as HTMLButtonElement;
+			expect(button).toBeTruthy();
+			return button;
+		});
+		await fireEvent.click(preview);
+
+		// jsdom's default stylesheet hides a <dialog> without `open`, so the
+		// modal's buttons only resolve with `hidden: true`
+		await fireEvent.click(await page.findByRole('button', { name: /Copy/, hidden: true }));
+
+		expect(navigator.clipboard.writeText).toHaveBeenCalledWith(content);
+		expect(Notifier.success).toHaveBeenCalled();
 	});
 });

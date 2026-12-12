@@ -31,6 +31,7 @@
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import { PRICES_DEFAULT_DESTINATION } from '#lib/constants';
 	import { readFile } from '#lib/utils/opfslib';
+	import Notifier from '#lib/utils/notifier';
 	import { SettingKeys } from '#lib/settings';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
@@ -42,6 +43,7 @@
 	import EyeIcon from '@lucide/svelte/icons/eye';
 	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import CopyIcon from '@lucide/svelte/icons/copy';
 
 	const providerNames = new Map(listPriceProviders().map((p) => [p.id, p.name]));
 	const ledgerVersion = fullLedgerService.version;
@@ -254,6 +256,21 @@
 	function openPreview() {
 		void refreshWritten();
 		previewOpen = true;
+	}
+
+	/** Copies the destination file's content, so it can be pasted into an editor
+	 * on a device that cannot reach the app's storage. */
+	async function copyWritten() {
+		if (!written) {
+			Notifier.info('The file is empty.');
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(written);
+			Notifier.success('Prices copied to clipboard');
+		} catch {
+			Notifier.error('Could not copy to the clipboard.');
+		}
 	}
 
 	/** True only while an Ignore/Unignore click is in flight, so rows explode on that
@@ -627,7 +644,10 @@
 			readonly
 			aria-label="Prices written to the output file"
 			value={written ?? ''}></textarea>
-		<footer class="mt-4 flex justify-end gap-2">
+		<footer class="mt-4 flex flex-wrap justify-end gap-2">
+			<button type="button" class="btn btn-ghost" onclick={copyWritten}>
+				<CopyIcon size={16} /> Copy
+			</button>
 			<button
 				type="button"
 				class="btn btn-ghost"
