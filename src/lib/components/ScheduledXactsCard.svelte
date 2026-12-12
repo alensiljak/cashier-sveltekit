@@ -54,7 +54,7 @@
 			rows.map(({ scx }) => scx.transaction as Xact)
 		);
 
-		const next: Money[] = new Array(scxs.length);
+		const next: Money[] = [];
 		rows.forEach(({ index }, i) => (next[index] = computed[i]));
 		amounts = next;
 	}
