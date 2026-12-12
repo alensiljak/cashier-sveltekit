@@ -139,6 +139,9 @@
 			const { changed, waiting } = await peerConnection.syncSettings(targetId);
 			if (!waiting) {
 				Notifier.success(changed ? 'Shared settings merged' : 'Shared settings already in sync');
+				await peerConnection.notifySyncComplete(targetId, {
+					docs: { settings: await peerConnection.getLocalSettingsHash() }
+				});
 			}
 			await checkSettingsHash(targetId);
 		} catch (e) {
@@ -186,6 +189,9 @@
 			const changed = await peerConnection.syncYdoc(targetId);
 			if (changed) await reloadLedgerFromOpfs();
 			Notifier.success(changed ? 'Working set merged' : 'Working set already in sync');
+			await peerConnection.notifySyncComplete(targetId, {
+				docs: { ydoc: await peerConnection.getLocalYdocHash() }
+			});
 			await checkYdocHash(targetId);
 		} catch (e) {
 			Notifier.error('Sync failed: ' + (e as Error).message);
@@ -235,6 +241,9 @@
 					? `Scheduled transactions merged: ${summarizeScxReport(report)}`
 					: 'Scheduled transactions already in sync'
 			);
+			await peerConnection.notifySyncComplete(targetId, {
+				docs: { scx: await peerConnection.getLocalScxHash() }
+			});
 			await checkScxHash(targetId);
 		} catch (e) {
 			Notifier.error('Sync failed: ' + (e as Error).message);
@@ -305,6 +314,9 @@
 				Notifier.success(
 					`Pulled ${filesPullable.length} file${filesPullable.length === 1 ? '' : 's'}`
 				);
+			}
+			if (failures.length < filesPullable.length) {
+				await peerConnection.notifySyncComplete(targetId, { docs: {}, files: true });
 			}
 			await reloadLedgerFromOpfs();
 			await checkFiles(targetId);

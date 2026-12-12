@@ -321,6 +321,12 @@ export class BeancountSyncController {
 		this.patchPeerState(peer.id, { overrides: new Map(), baseline: await getBaseline(peer.id) });
 		this.applying = false;
 
+		if (failures.length < toPull.length) {
+			const trysteroId = this.presence.onlineTrysteroId(peer.id);
+			if (trysteroId) {
+				await peerConnection.notifySyncComplete(trysteroId, { docs: {}, files: true });
+			}
+		}
 		if (failures.length) {
 			this.applyError = failures.join('; ');
 			Notifier.error(`${failures.length} file${failures.length === 1 ? '' : 's'} failed to sync`);
