@@ -8,7 +8,8 @@ import {
 } from '../../src/lib/downloaders/ibkr/run';
 import { DownloadError } from '../../src/lib/downloaders/types';
 
-const REPORT = readFileSync('tests/data/ibkr/cash-balances.xml', 'utf8');
+// OPFS writes canonicalize line endings (CRLF → LF), so the fixture is compared in that form.
+const REPORT = readFileSync('tests/data/ibkr/cash-balances.xml', 'utf8').replace(/\r\n?/g, '\n');
 const SECRETS = { token: 'TOKEN-12345', queryId: '1' };
 const OK_REQUEST =
 	'<FlexStatementResponse><Status>Success</Status><ReferenceCode>R</ReferenceCode></FlexStatementResponse>';
