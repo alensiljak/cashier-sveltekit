@@ -106,13 +106,16 @@ Selecting the "Other" slice SHALL show the accounts grouped into it, applying th
 - **THEN** "Other" grouping applies to Food's children and is sized relative to Food's total
 
 ### Requirement: Transactions for everything listed
+
 The donut view SHALL offer a Transactions action that opens the transaction search for all accounts listed at the current level, including those grouped into "Other", and the selected period.
 
 #### Scenario: Top level
+
 - **WHEN** the user taps Transactions with no category drilled into
 - **THEN** the transaction search opens for all listed expense accounts and the selected period
 
 #### Scenario: Drilled into a category
+
 - **GIVEN** the user has drilled into "Food"
 - **WHEN** the user taps Transactions
 - **THEN** the transaction search shows only transactions for Food's accounts

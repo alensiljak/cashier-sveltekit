@@ -39,9 +39,10 @@ beforeEach(() => {
 	resetLedgerWorkerMock();
 	setRoute('http://localhost/reports/expenses/filter');
 	ledgerWorkerMock.getAllAccounts.mockImplementation(async () =>
-		['Expenses:Fees', 'Expenses:Food', 'Expenses:Tax:Income', 'Expenses:Transport'].map(
-			(name) => ({ name, currencies: [] })
-		)
+		['Expenses:Fees', 'Expenses:Food', 'Expenses:Tax:Income', 'Expenses:Transport'].map((name) => ({
+			name,
+			currencies: []
+		}))
 	);
 });
 
