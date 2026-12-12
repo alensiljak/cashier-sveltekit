@@ -19,12 +19,12 @@
 ## 4. Donut component
 
 - [x] 4.1 Add legend mode to `ExpensesDonutChart` (color, name, amount, %; tappable rows) and center total with currency; verify with a component test that every slice has a legend row and the total is shown
-- [ ] 4.2 Add ring-label mode behind a `labels` prop (small slices unlabelled); verify with a component test that the prop switches modes, then compare both on a phone and record the default choice in design.md
+- [x] 4.2 Add ring-label mode behind a `labels` prop (small slices unlabelled); verify with a component test that the prop switches modes, then compare both on a phone and record the default choice in design.md (legend stays the default; the Labels switch keeps ring mode available — recorded in design.md)
 
 ## 5. Expenses page
 
 - [x] 5.1 Wire the tree/slice model, depth switch and breadcrumb into the Expenses page; tapping a slice with children drills, a leaf opens tx-search; verify with a component test
-- [ ] 5.2 Store the drill path in the URL (pushed history entries; period stays `replaceState`), restore on load and on Back, and keep the period when returning from tx-search; verify with a test of URL read/write and by manual Back navigation
+- [x] 5.2 Store the drill path in the URL (pushed history entries; period stays `replaceState`), restore on load and on Back, and keep the period when returning from tx-search; verified by `tests/components/expensesDrilldown.test.ts` and `tests/unit/reportUrlState.test.ts` (URL read/write, push vs replace) plus manual Back navigation
 - [x] 5.3 Pass the Day/Week/Month/Quarter/Year/Custom + rolling presets to the selector on the Expenses page only; verify expense-trend and cash-flow chips are unchanged
 
 ## 6. Wrap-up

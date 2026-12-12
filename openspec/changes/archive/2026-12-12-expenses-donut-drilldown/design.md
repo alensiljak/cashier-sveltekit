@@ -70,4 +70,4 @@ Drawn by a small Chart.js plugin (or an absolutely positioned element), showing 
 ## Open Questions
 
 - Exact `MAX_SLICES` value (8 proposed); tune on a phone.
-- Whether the label mode default should be legend or ring after the comparison.
+- ~~Whether the label mode default should be legend or ring after the comparison.~~ Resolved 2026-12-12: both modes stay behind the Legend/Labels switch; legend remains the default (ring labels remain available via the Labels button, `?labels=ring`).
