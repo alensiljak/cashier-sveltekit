@@ -51,14 +51,6 @@ function canonicalizeEol(filename: string, content: string): string {
 	return out;
 }
 
-async function openRead(filename: string) {
-	const fileHandle = getHandle(filename);
-	if (!fileHandle) {
-		console.warn('File could not be opened', filename);
-		return;
-	}
-}
-
 async function openWrite(filename: string, create: boolean = true) {
 	const fileHandle = await getHandle(filename, create);
 	if (!fileHandle) return;

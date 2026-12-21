@@ -65,10 +65,7 @@ export class PeerProtocol {
 	 * @param presence Room must already be joined (registration happens now).
 	 * @param localSource This device's own files, used to answer requests from peers.
 	 */
-	constructor(
-		private presence: PeerPresence,
-		localSource: SyncSource
-	) {
+	constructor(presence: PeerPresence, localSource: SyncSource) {
 		this.listFilesAction = presence.makeRequestAction<null, SyncEntry[]>(
 			'list-files',
 			async (_request, { peerId: fromId }) => {

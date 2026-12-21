@@ -46,6 +46,8 @@ export class SyncHub {
 
 	snapshots = $state<Record<string, ChannelSnapshot>>({});
 	loaded = $state(false);
+	/** Checks currently running, by channel. Callers join these rather than start a second one. */
+	private readonly inflight = new Map<ChannelId, Promise<ChannelSnapshot>>();
 	/** Days without a completed sync before `overall` becomes `stale`. */
 	staleDays = $state(DEFAULT_STALE_MS / DAY_MS);
 
@@ -117,12 +119,26 @@ export class SyncHub {
 	async check(id: ChannelId): Promise<ChannelSnapshot> {
 		const channel = this.channel(id);
 		const current = this.snapshotOf(id);
-		if (current.busy || current.status === 'checking') return current;
+		if (current.busy) return current;
+		// Join a check that is already running instead of handing back a stale snapshot:
+		// callers such as a peer's sync notice still need the settled result.
+		const running = this.inflight.get(id);
+		if (running) return running;
 		const reason = channel.unavailableReason();
 		if (reason) {
 			this.patch(id, { status: 'error', error: reason, checkedAt: this.deps.now() });
 			return this.snapshotOf(id);
 		}
+		const promise = this.runCheck(id, channel);
+		this.inflight.set(id, promise);
+		try {
+			return await promise;
+		} finally {
+			this.inflight.delete(id);
+		}
+	}
+
+	private async runCheck(id: ChannelId, channel: SyncChannel): Promise<ChannelSnapshot> {
 		this.patch(id, { status: 'checking', error: undefined, pending: undefined, peers: undefined });
 		try {
 			const { status, pending, peers } = await channel.check();
@@ -197,11 +213,16 @@ export class SyncHub {
 	 */
 	async peerSynced(fromId: string, notice: PeerSyncNotice) {
 		const channel = this.channel('peer');
-		const snap = this.snapshotOf('peer');
 		// Our own sync will set the result when it ends.
-		if (!channel.applyPeerNotice || snap.busy) return;
+		if (!channel.applyPeerNotice || this.snapshotOf('peer').busy) return;
 		const at = this.deps.now();
 		try {
+			// A check may still be running (e.g. one triggered when the peer appeared). Wait for it
+			// so this notice updates its settled result instead of being dropped.
+			const running = this.inflight.get('peer');
+			if (running) await running;
+			const snap = this.snapshotOf('peer');
+			if (snap.busy) return; // our own sync started meanwhile; it sets the result
 			if (snap.peers && (snap.status === 'same' || snap.status === 'differs')) {
 				const peers = await channel.applyPeerNotice(fromId, notice, snap.peers);
 				this.patch('peer', {
@@ -211,6 +232,8 @@ export class SyncHub {
 					peers
 				});
 			} else {
+				// No usable result to update (never checked, or the last check failed): check
+				// fresh. The peer just synced with us, so it is reachable now.
 				await this.check('peer');
 			}
 		} catch (e) {

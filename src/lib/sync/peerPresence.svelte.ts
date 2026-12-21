@@ -351,12 +351,17 @@ export class PeerPresence {
 		await this.reloadIntroductions();
 		await this.reloadRevocations();
 		// Evictions read from a bucket or folder change the trusted list behind this class's back.
-		this.unsubscribeBucketEvictions ??= onRevocationsApplied(() => void this.refreshEvictions());
-		this.unsubscribeSignOut ??= onSignedOut(() => void this.signedOut());
+		// Guarded so a retried init() (the caller resets its promise on failure) does not
+		// subscribe twice; the subscriptions live for the lifetime of the app.
+		if (!this.subscriptionsRegistered) {
+			onRevocationsApplied(() => void this.refreshEvictions());
+			onSignedOut(() => void this.signedOut());
+			this.subscriptionsRegistered = true;
+		}
 		this.loaded = true;
 	}
 
-	private unsubscribeSignOut: (() => void) | null = null;
+	private subscriptionsRegistered = false;
 
 	/** The sync group secret and the TURN credentials are gone: leaves the room that used them. */
 	private async signedOut(): Promise<void> {
@@ -644,8 +649,6 @@ export class PeerPresence {
 		}
 		await this.refreshEvictions(ids);
 	}
-
-	private unsubscribeBucketEvictions: (() => void) | null = null;
 
 	/** Re-reads trust and tombstones, and marks the connected peers that are evicted (all of them when `ids` is omitted). */
 	private async refreshEvictions(ids?: Set<string>): Promise<void> {

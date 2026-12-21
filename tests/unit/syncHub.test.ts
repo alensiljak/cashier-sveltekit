@@ -228,6 +228,21 @@ describe('SyncHub', () => {
 		assert.equal(s.error, 'bucket unreachable');
 	});
 
+	test('a second check joins the one already running', async () => {
+		let release!: () => void;
+		const ch = fake('peer', {
+			check: () => new Promise<'same'>((r) => (release = () => r('same')))
+		});
+		const { h } = hub([ch]);
+		const first = h.check('peer');
+		const second = h.check('peer');
+		release();
+		const [a, b] = await Promise.all([first, second]);
+		assert.deepEqual(ch.calls, ['check'], 'the channel was contacted only once');
+		assert.equal(a.status, 'same');
+		assert.equal(b.status, 'same');
+	});
+
 	test('an unavailable channel is not contacted', async () => {
 		const p = fake('peer', { unavailable: 'Peer sync is off' });
 		const { h } = hub([p]);
@@ -425,6 +440,52 @@ describe('SyncHub.peerSynced', () => {
 		await h.peerSynced('p1', { docs: {} });
 		release();
 		await running;
+	});
+
+	test('a notice that arrives during a check updates the settled result', async () => {
+		let release!: (r: ChannelCheck) => void;
+		const ch = fake('peer', {
+			check: () => new Promise<ChannelCheck>((r) => (release = r)),
+			applyPeerNotice: async (_id, _n, peers) =>
+				peers.map((p) => ({ ...p, docs: { ydoc: true }, status: 'same' as const }))
+		});
+		const { h } = hub([ch]);
+		const checking = h.check('peer'); // still in flight when the notice arrives
+		const noticed = h.peerSynced('p1', { docs: { ydoc: 'h' } });
+		release({ status: 'differs', peers: [detail()] });
+		await checking;
+		await noticed;
+		const s = h.snapshotOf('peer');
+		assert.equal(s.status, 'same', 'the notice was applied to the settled result, not dropped');
+		assert.equal(s.peers?.[0].status, 'same');
+		assert.equal(s.lastSync?.getTime(), NOW.getTime());
+		assert.deepEqual(ch.calls, ['check'], 'no second check was needed');
+	});
+
+	test('a notice that arrives during a failed check re-checks instead of staying failed', async () => {
+		let release!: () => void;
+		let fail = true;
+		const ch = fake('peer', {
+			check: () => {
+				if (fail) {
+					fail = false;
+					return new Promise<ChannelCheck>((_, rej) => (release = () => rej(new Error('timeout'))));
+				}
+				return Promise.resolve<ChannelCheck>({
+					status: 'same',
+					peers: [detail({ status: 'same', docs: { ydoc: true } })]
+				});
+			},
+			applyPeerNotice: async () => assert.fail('no result to update')
+		});
+		const { h } = hub([ch]);
+		const checking = h.check('peer');
+		const noticed = h.peerSynced('p1', { docs: { ydoc: 'h' } });
+		release(); // the in-flight check fails
+		await checking;
+		await noticed;
+		assert.deepEqual(ch.calls, ['check', 'check'], 'a fresh check replaced the failed one');
+		assert.equal(h.snapshotOf('peer').status, 'same');
 	});
 });
 
