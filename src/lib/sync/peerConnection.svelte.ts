@@ -486,9 +486,19 @@ class PeerConnection {
 		return hash || null;
 	}
 
-	/** Content hash of this device's scheduled transactions. */
+	/** Content hash of this device's scheduled transactions. Creates the store if needed: for
+	 *  user-initiated syncs, which set the store up (and migrate) before merging into it. */
 	async getLocalScxHash(): Promise<string> {
 		return (await getReadyScxStore()).contentHash();
+	}
+
+	/**
+	 * Content hash of this device's scheduled transactions, or null when they are not set up
+	 * here yet. Like the hash answered to peers, reading it must not create the store: a
+	 * background status check must not pre-empt the first-launch migration prompt.
+	 */
+	async getExistingScxHash(): Promise<string | null> {
+		return (await existingScxStore())?.contentHash() ?? null;
 	}
 
 	/**

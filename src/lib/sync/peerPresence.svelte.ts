@@ -323,10 +323,9 @@ export class PeerPresence {
 
 	room: Room | null = null;
 	private helloAction: MessageAction<HelloMessage> | null = null;
-	/** Polls `room.getPeers()` so a dead RTCPeerConnection is evicted even when
-	 *  `onPeerLeave` never fires — WebRTC's own disconnect detection can take
-	 *  tens of seconds to minutes, which otherwise leaves a since-refreshed
-	 *  peer looking "online" indefinitely. */
+	/** Safety net under `onPeerLeave`: polls `room.getPeers()` so a peer trystero has dropped
+	 *  without telling us, or whose RTCPeerConnection reached a final state, is evicted here.
+	 *  `disconnected` is deliberately not evicted on — see `pruneStaleConnections`. */
 	private pruneTimer: number | null = null;
 	private handlePageHide: (() => void) | null = null;
 
@@ -827,11 +826,17 @@ export class PeerPresence {
 		}
 	}
 
-	/** Drops any `peersMap` entry whose RTCPeerConnection has gone dead without `onPeerLeave` firing. */
+	/**
+	 * Drops any `peersMap` entry whose peer is gone from the room, or whose RTCPeerConnection
+	 * reached a final state, without `onPeerLeave` firing. `disconnected` is deliberately not
+	 * evicted on: it is often transient (ICE recovers on its own), trystero already waits out a
+	 * grace period before closing such a peer and firing `onPeerLeave`, and evicting here first
+	 * would drop a peer that then recovers — nothing re-adds it until it rejoins the room.
+	 */
 	private pruneStaleConnections(): void {
 		if (!this.room) return;
 		const live = this.room.getPeers();
-		const deadStates = new Set(['disconnected', 'failed', 'closed']);
+		const deadStates = new Set(['failed', 'closed']);
 		let changed = false;
 		const next = { ...this.peersMap };
 		for (const trysteroId of Object.keys(next)) {

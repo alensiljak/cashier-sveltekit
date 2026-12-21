@@ -5,6 +5,7 @@
 
 import {
 	DEFAULT_STALE_MS,
+	compareHashes,
 	emptySnapshot,
 	formatAge,
 	isStale,
@@ -374,6 +375,19 @@ describe('peerStatus', () => {
 
 	test('unknown only when no document could be read', () => {
 		assert.equal(peerStatus({ settings: null, ydoc: null, scx: null }, undefined), 'unknown');
+	});
+});
+
+describe('compareHashes', () => {
+	test('equal hashes compare same, different ones differ', () => {
+		assert.equal(compareHashes('a', 'a'), true);
+		assert.equal(compareHashes('a', 'b'), false);
+	});
+
+	test('a missing hash on either side is not comparable, not different', () => {
+		assert.isNull(compareHashes(null, 'a'));
+		assert.isNull(compareHashes('a', null));
+		assert.isNull(compareHashes(null, null));
 	});
 });
 

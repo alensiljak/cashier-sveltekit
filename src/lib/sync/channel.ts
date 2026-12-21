@@ -73,6 +73,16 @@ export function peerStatus(
 	return same.length > 0 && same.every((s) => s === null || s === undefined) ? 'unknown' : 'same';
 }
 
+/**
+ * Compares two content hashes of the same document. `null` on either side means the document
+ * cannot be compared there (no such store on that device, or no answer), which is not the same
+ * as "different": the verdict skips it, like `peerStatus` skips null results.
+ */
+export function compareHashes(theirs: string | null, mine: string | null): boolean | null {
+	if (theirs === null || mine === null) return null;
+	return theirs === mine;
+}
+
 /** What a check found. `pending` and `peers` are extra detail when the channel can tell. */
 export interface ChannelCheck {
 	status: 'same' | 'differs';

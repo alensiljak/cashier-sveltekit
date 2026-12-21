@@ -119,10 +119,13 @@ empty. The settings form is now disabled until the load completes (`loaded` in
 readiness signal.
 
 Specs (smoke only, since step 6 of the faster-testing plan): `critical-journeys`
-(app shell + route sweep of the ~19 main pages: title + demo content + no
-console errors — exhaustive per-route render coverage lives in Vitest, see
-`tests/components/routeSmoke.test.ts`), one `transaction-entry` happy path,
-`backup-restore`
+(app shell + route sweep of 4 representative pages — `/journal`,
+`/reports/balance-sheet`, `/prices/download`, `/settings` — chosen for distinct
+browser-API/rendering concerns: title + demo content + no console errors;
+exhaustive per-route render coverage lives in Vitest, see
+`tests/components/routeSmoke.test.ts`; the sweep was trimmed from ~19 pages to 4
+as pure-display pages are covered by routeSmoke + unit/integration tests), one
+`transaction-entry` happy path, `backup-restore`
 (real download/OPFS round-trip, signatures, encryption),
 `api-proxy` (the `/api/proxy` key + host-allowlist checks over real HTTP).
 `user-flows`, `reconcile`, `currency-converter`, `sync-hub` and the

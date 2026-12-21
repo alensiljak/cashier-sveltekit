@@ -10,6 +10,7 @@ import type { Folder } from '#lib/services/folder/storage';
 import type { ActivePeer } from './peerPresence.svelte';
 import type { DiffEntry } from './syncDiff';
 import {
+	compareHashes,
 	peerStatus,
 	type ChannelCheck,
 	type DocKind,
@@ -142,10 +143,12 @@ const pullsUnasked = (d: DiffEntry) => d.status === 'remote-newer' && !!d.remote
 const needsDecision = (d: DiffEntry) =>
 	d.status === 'conflict' || d.status === 'differs' || (d.status === 'remote-newer' && !d.remote);
 
-/** Per synced document: its hash here, and how to ask a peer for its own. */
+/** Per synced document: its hash here, and how to ask a peer for its own. A null local hash
+ *  means the document is not set up on this device and cannot be compared — reading it must
+ *  not create the store (see `getExistingScxHash`). */
 const DOCS: {
 	kind: DocKind;
-	local: () => Promise<string>;
+	local: () => Promise<string | null>;
 	remote: (id: string) => Promise<string | null>;
 }[] = [
 	{
@@ -160,7 +163,7 @@ const DOCS: {
 	},
 	{
 		kind: 'scx',
-		local: () => peerConnection.getLocalScxHash(),
+		local: () => peerConnection.getExistingScxHash(),
 		remote: (id) => peerConnection.fetchRemoteScxHash(id)
 	}
 ];
@@ -181,7 +184,7 @@ export async function applyPeerNotice(
 			const docs = { ...detail.docs };
 			for (const doc of DOCS) {
 				const theirs = notice.docs[doc.kind];
-				if (theirs !== undefined) docs[doc.kind] = theirs === (await doc.local());
+				if (theirs !== undefined) docs[doc.kind] = compareHashes(theirs, await doc.local());
 			}
 			let files = detail.files;
 			const p = peerConnection.presence.activePeerList.find((a) => a.trysteroId === fromId);
@@ -265,12 +268,13 @@ const peer: SyncChannel = {
 		);
 		const peers: PeerDetail[] = await Promise.all(
 			trustedPeers().map(async (p) => {
-				// Null when it cannot be compared, e.g. the peer has no such store yet.
+				// Null when it cannot be compared, e.g. the peer has no such store yet, or this
+				// device has not set it up.
 				const docs: NonNullable<PeerDetail['docs']> = {};
 				await Promise.all(
 					documents.map(async (doc) => {
 						const theirs = await doc.remote(p.trysteroId).catch(() => null);
-						docs[doc.kind] = theirs === null ? null : theirs === doc.hash;
+						docs[doc.kind] = compareHashes(theirs, doc.hash);
 					})
 				);
 				const files = (await peerFileCounts(p).catch(() => null)) ?? undefined;

@@ -6,7 +6,8 @@
     asserted at the end, so one broken page doesn't hide the others.
 
     This is pure render smoke — no interaction, no content assertions. The
-    real-browser route sweep for the main pages stays in E2E
+    real-browser route sweep for a representative sample of pages (distinct
+    browser-API/rendering concerns) stays in E2E
     (tests/e2e/critical-journeys.spec.ts); BQL/data assertions live in the
     demo-book integration tests (tests/unit/demoBookFlows.integration.test.ts).
 

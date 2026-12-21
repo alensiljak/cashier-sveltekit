@@ -23,32 +23,26 @@ test.describe('app shell', () => {
 });
 
 /**
- * Route sweep: each page opens with demo data, shows its toolbar title and
- * some content from the demo book (`expected`), and raises no errors.
+ * Route sweep: a representative sample of pages, each opening with demo data,
+ * showing its toolbar title and some content from the demo book (`expected`),
+ * and raising no console/page errors in a real browser.
+ *
+ * Kept to pages with distinct browser-API or rendering concerns. The full
+ * ~110-route render sweep lives in Vitest (tests/components/routeSmoke.test.ts);
+ * data correctness for reports/lists is covered by unit/integration tests.
+ * Trimmed pages (pure display, covered above): /accounts, /payees, /commodities,
+ * /securities, /budget, /search, /reports, /reports/income-statement,
+ * /reports/trial-balance, /reports/net-worth, /reports/expenses,
+ * /reports/portfolio-returns, /forecast-settings, /scheduled-xacts, /favourites.
  */
 const pages: { path: string; title: string; expected?: string | RegExp }[] = [
+	// Core data path: CRDT store + WASM query through the real Worker.
 	{ path: '/journal', title: 'Device Journal' },
-	{ path: '/accounts', title: 'Accounts', expected: 'Expenses:Groceries' },
-	{ path: '/payees', title: 'Payees', expected: 'Acme Corp' },
-	{ path: '/commodities', title: 'Commodities', expected: 'VTI' },
-	{ path: '/securities', title: 'Securities', expected: 'VTI' },
-	{ path: '/budget', title: 'Budget' },
-	{ path: '/search', title: 'Search' },
-	{ path: '/reports', title: 'Reports' },
+	// Representative financial report: WASM query + table rendering.
 	{ path: '/reports/balance-sheet', title: 'Balance Sheet', expected: /Assets/ },
-	{ path: '/reports/income-statement', title: 'Income Statement', expected: /Income/ },
-	{ path: '/reports/trial-balance', title: 'Trial Balance', expected: /Assets/ },
-	{ path: '/reports/net-worth', title: 'Net Worth' },
-	{ path: '/reports/expenses', title: 'Expense Categories' },
-	{ path: '/reports/portfolio-returns', title: 'Portfolio Returns' },
-	{
-		path: '/forecast-settings',
-		title: 'Financial Forecast Settings',
-		expected: 'Assets:Cash:Wallet'
-	},
-	{ path: '/scheduled-xacts', title: 'Scheduled Transactions' },
-	{ path: '/favourites', title: 'Favourites' },
+	// Heaviest browser-API page: OPFS, proxy fetch, canvas, dialogs.
 	{ path: '/prices/download', title: 'Price Download' },
+	// OPFS + async load patterns (form disabled until loaded).
 	{ path: '/settings', title: 'Settings' }
 ];
 
