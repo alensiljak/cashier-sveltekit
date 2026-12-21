@@ -26,7 +26,6 @@ async function dirHandleFor(
 /** Every file under `dir`, recursing into sub-directories; `prefix` is `dir`'s own key prefix. */
 async function walk(dir: FileSystemDirectoryHandle, prefix: string): Promise<RemoteObjectInfo[]> {
 	const out: RemoteObjectInfo[] = [];
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	for await (const [name, handle] of (dir as any).entries()) {
 		const key = prefix ? `${prefix}/${name}` : name;
 		if (handle.kind === 'directory') {

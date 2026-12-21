@@ -51,7 +51,6 @@ function canonicalizeEol(filename: string, content: string): string {
 	return out;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function openRead(filename: string) {
 	const fileHandle = getHandle(filename);
 	if (!fileHandle) {
@@ -80,7 +79,6 @@ async function getHandle(filename: string, create: boolean = false) {
 		}
 
 		return await dir.getFileHandle(name, { create });
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	} catch (error: any) {
 		// A missing file is an expected answer, not something to log: callers
 		// treat `undefined` as "not there" (e.g. history's keep.json before the
@@ -149,7 +147,6 @@ export async function listFileTree(): Promise<FileTreeEntry[]> {
 		) {
 			const items: FileTreeEntry[] = [];
 
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			for await (const [name, handle] of (dirHandle as any).entries()) {
 				const path = prefix ? `${prefix}/${name}` : name;
 				const entry: FileTreeEntry = { name, kind: handle.kind, path, depth };
@@ -325,7 +322,6 @@ export async function readBinaryFile(filename: string): Promise<Uint8Array | und
 
 export async function deleteAll(): Promise<void> {
 	const root = await navigator.storage.getDirectory();
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	for await (const [name, handle] of (root as any).entries()) {
 		if (handle.kind === 'directory') {
 			await root.removeEntry(name, { recursive: true });

@@ -7,7 +7,6 @@ import type { Importer } from './types';
 export type { Importer, DedupResult } from './types';
 export { findDuplicates } from './dedup';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const importers: Importer<any>[] = [
 	n26Importer,
 	ibkrImporter,
