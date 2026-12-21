@@ -5,7 +5,8 @@
  * or console error (see fixtures.ts).
  *
  * Other data-dependent flows (import, sync, backup/restore round-trips) live
- * in their own specs.
+ * in their own specs. The asset-allocation data test moved to Vitest
+ * (tests/components/assetAllocation.test.ts).
  */
 import { expect, test } from './fixtures';
 
@@ -57,26 +58,4 @@ test.describe('pages render with demo data', () => {
 			}
 		});
 	}
-});
-
-test.describe('asset allocation with demo data', () => {
-	test('opens and calculates values from the seeded demo book', async ({ demoPage: page }) => {
-		await page.goto('/asset-allocation');
-
-		// Root asset classes from the demo target (asset-allocation.toml).
-		for (const name of ['Equity', 'Bonds', 'Cash']) {
-			await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
-		}
-
-		await expect(page.getByText('No asset allocation data available')).not.toBeVisible();
-
-		// Values are calculated from seeded holdings/prices, not left at zero.
-		const rows = page.locator('table tbody tr');
-		await expect(rows).not.toHaveCount(0);
-
-		const equityRow = rows.filter({ has: page.getByRole('link', { name: 'Equity', exact: true }) });
-		const currentValueCell = equityRow.locator('td').nth(5);
-		await expect(currentValueCell).not.toHaveText('0.00');
-		await expect(currentValueCell).not.toHaveText('');
-	});
 });

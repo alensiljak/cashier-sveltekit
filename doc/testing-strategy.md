@@ -144,7 +144,10 @@ or a narrower E2E spec (verified one-to-one by test name):
 `tests/components/priceDownload.test.ts` (layout, picker round-trip, proxy
 settings; "reload" = remount, navigation asserted on the goto mock) +
 `tests/e2e/api-proxy.spec.ts` (the `/api/proxy` HTTP wiring, which needs the
-real server).
+real server). The `critical-journeys` asset-allocation data test →
+`tests/components/assetAllocation.test.ts` (root class links, calculated
+current values, no empty-state placeholder; real WASM engine over the demo
+book via the worker-boundary mock).
 Not yet covered: OPFS import/sync round-trip; WebDAV/S3
 against a real server.
 
