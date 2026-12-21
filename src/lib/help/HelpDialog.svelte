@@ -18,7 +18,6 @@
 			<button type="button" class="btn btn-ghost btn-circle btn-sm" onclick={() => (isOpen = false)}>✕</button>
 		</header>
 		<article class="prose prose-sm max-w-none pt-2">
-			<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 			{@html html}
 		</article>
 	</div>

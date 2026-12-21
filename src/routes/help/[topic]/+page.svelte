@@ -26,7 +26,6 @@
 	<section class="p-1">
 		{#if html}
 			<article class="prose prose-sm max-w-none">
-				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 				{@html html}
 			</article>
 		{:else}
