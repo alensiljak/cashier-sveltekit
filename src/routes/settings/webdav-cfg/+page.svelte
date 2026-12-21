@@ -15,30 +15,30 @@
 		webDavFolder
 	} from '#lib/services/folder/folders';
 
-	let url = '';
-	let username = '';
-	let password = '';
-	let uploadFilename = 'test.txt';
-	let downloadFilename = 'test.txt';
-	let content = '';
-	let readContent = '';
-	let isUploading = false;
-	let isDownloading = false;
-	let corsError = false;
-	let uploadOpen = false;
-	let downloadOpen = false;
-	let isTesting = false;
-	let remoteFiles: WebDavEntry[] = [];
-	let testDone = false;
+	let url = $state('');
+	let username = $state('');
+	let password = $state('');
+	let uploadFilename = $state('test.txt');
+	let downloadFilename = $state('test.txt');
+	let content = $state('');
+	let readContent = $state('');
+	let isUploading = $state(false);
+	let isDownloading = $state(false);
+	let corsError = $state(false);
+	let uploadOpen = $state(false);
+	let downloadOpen = $state(false);
+	let isTesting = $state(false);
+	let remoteFiles = $state<WebDavEntry[]>([]);
+	let testDone = $state(false);
 
 	// The connection as saved: its address changes only after the security key was entered.
-	let savedUrl = '';
-	let encrypt = true;
-	let confirmingAddress = false;
+	let savedUrl = $state('');
+	let encrypt = $state(true);
+	let confirmingAddress = $state(false);
 
 	// Secrets a backup restore left empty; marked as required until entered.
-	let missing: string[] = [];
-	$: passwordRequired = missing.includes('webdav.password') && !password;
+	let missing = $state<string[]>([]);
+	let passwordRequired = $derived(missing.includes('webdav.password') && !password);
 
 	async function filled(...ids: string[]) {
 		await clearRestoreMissing(...ids);
