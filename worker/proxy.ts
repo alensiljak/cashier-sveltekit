@@ -59,7 +59,9 @@ export const ALLOWED_HOSTS: Record<string, true> = {
 
 /** Hosts that reject the proxy's own User-Agent; they get a browser one instead. */
 export const BROWSER_UA_HOSTS: Record<string, true> = {
-	'query1.finance.yahoo.com': true
+	'query1.finance.yahoo.com': true,
+	// Vanguard's Akamai edge answers 403 "Access Denied" to the proxy UA.
+	'www.vanguard.com.au': true
 };
 const BROWSER_USER_AGENT =
 	'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';

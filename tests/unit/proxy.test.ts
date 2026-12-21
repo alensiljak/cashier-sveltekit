@@ -109,8 +109,10 @@ describe('handleProxyRequest', () => {
 			});
 		};
 
+		// ECB is not in BROWSER_UA_HOSTS, so this exercises the default proxy UA.
+		const ecbUrl = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml';
 		const response = await handleProxyRequest(
-			proxyRequest(ALLOWED, {
+			proxyRequest(ecbUrl, {
 				headers: {
 					Origin: 'https://cashier.test',
 					Referer: 'https://cashier.test/prices/download',
@@ -122,12 +124,29 @@ describe('handleProxyRequest', () => {
 
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ ok: true });
-		expect(String(seen?.input)).toBe(ALLOWED);
+		expect(String(seen?.input)).toBe(ecbUrl);
 		expect(seen?.init?.headers).toEqual({
 			Accept: 'application/json, text/plain, */*',
 			'User-Agent': 'Cashier price proxy (+https://cashier.alensiljak.cc)'
 		});
 		expect(seen?.init?.redirect).toBe('manual');
+	});
+
+	it('sends a browser User-Agent to hosts that reject the proxy UA (Vanguard)', async () => {
+		let seen: { input: RequestInfo | URL; init?: RequestInit } | undefined;
+		const fetchImpl: FetchLike = async (input, init) => {
+			seen = { input, init };
+			return new Response('{"ok":true}', {
+				headers: { 'content-type': 'application/json; charset=utf-8' }
+			});
+		};
+
+		const response = await handleProxyRequest(proxyRequest(ALLOWED), { fetchImpl });
+
+		expect(response.status).toBe(200);
+		const headers = seen?.init?.headers as Record<string, string>;
+		expect(headers['User-Agent']).toContain('Mozilla/5.0');
+		expect(headers['User-Agent']).not.toContain('Cashier price proxy');
 	});
 
 	it('passes an upstream error status and body through', async () => {
