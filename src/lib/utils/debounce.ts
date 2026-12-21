@@ -6,19 +6,20 @@ export function debounce<T extends unknown[], R>(func: (...args: T) => R, delay:
 	};
 }
 
-export function debounceAction(
-	node: HTMLInputElement,
-	{ callback, delay = 300 }: { callback: (value: string) => void; delay?: number }
-) {
-	const handleInput = debounce((event: Event) => {
-		callback((event.target as HTMLInputElement).value);
-	}, delay);
+export function debounceAttachment({
+	callback,
+	delay = 300
+}: {
+	callback: (value: string) => void;
+	delay?: number;
+}) {
+	return (node: HTMLInputElement) => {
+		const handleInput = debounce((event: Event) => {
+			callback((event.target as HTMLInputElement).value);
+		}, delay);
 
-	node.addEventListener('input', handleInput);
+		node.addEventListener('input', handleInput);
 
-	return {
-		destroy() {
-			node.removeEventListener('input', handleInput);
-		}
+		return () => node.removeEventListener('input', handleInput);
 	};
 }

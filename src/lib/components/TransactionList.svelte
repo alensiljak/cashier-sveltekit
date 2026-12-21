@@ -71,12 +71,9 @@
 		requestAnimationFrame(step);
 	}
 
-	function scrollToHighlight(node: HTMLElement, isTarget: boolean) {
-		if (isTarget) scrollIntoViewFast(node);
-		return {
-			update(newIsTarget: boolean) {
-				if (newIsTarget) scrollIntoViewFast(node);
-			}
+	function scrollToHighlight(isTarget: boolean) {
+		return (node: HTMLElement) => {
+			if (isTarget) scrollIntoViewFast(node);
 		};
 	}
 
@@ -113,7 +110,7 @@
 					: ''} {row === highlightRow ? 'highlight-target' : ''}"
 			onclick={() => onRowClick(row)}
 			onkeypress={() => onRowClick(row)}
-			use:scrollToHighlight={row === highlightRow}
+			{@attach scrollToHighlight(row === highlightRow)}
 			role="button"
 			tabindex="0"
 		>

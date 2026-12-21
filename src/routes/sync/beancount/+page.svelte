@@ -80,12 +80,9 @@
 
 	/** Sets the DOM `indeterminate` property (not reflectable as a plain attribute) on a
 	 *  checkbox — used to show an unresolved conflict as neither checked nor unchecked. */
-	function indeterminateAction(node: HTMLInputElement, value: boolean) {
-		node.indeterminate = value;
-		return {
-			update(next: boolean) {
-				node.indeterminate = next;
-			}
+	function indeterminateAttachment(value: boolean) {
+		return (node: HTMLInputElement) => {
+			node.indeterminate = value;
 		};
 	}
 
@@ -190,7 +187,7 @@
 		type="checkbox"
 		class="checkbox checkbox-primary checkbox-sm shrink-0"
 		checked={row.effectiveAction === 'pull'}
-		use:indeterminateAction={row.effectiveAction === 'conflict'}
+		{@attach indeterminateAttachment(row.effectiveAction === 'conflict')}
 		aria-label={`Pull ${row.name}`}
 		onchange={(e) => ctrl.setAction(row.path, e.currentTarget.checked ? 'pull' : 'skip')}
 	/>

@@ -106,7 +106,7 @@
 				bind:value={nameInput}
 				onblur={confirmRename}
 				onkeydown={handleNameKey}
-				use:focusOnMount
+				{@attach focusOnMount}
 			/>
 		{:else}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->

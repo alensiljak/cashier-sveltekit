@@ -72,7 +72,7 @@
 			class="textarea textarea-bordered w-full flex-1"
 			placeholder="Type a note…"
 			bind:value={noteText}
-			use:focusOnMount></textarea>
+			{@attach focusOnMount}></textarea>
 	</section>
 	<Fab Icon={CheckIcon} ariaLabel="Save note" onclick={saveNote} disabled={isSaving} />
 </main>

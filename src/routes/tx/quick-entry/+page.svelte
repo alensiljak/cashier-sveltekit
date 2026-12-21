@@ -455,7 +455,7 @@
 				class="input min-w-0 flex-1 rounded-full border-2 border-primary bg-primary/5 shadow-none focus:outline-none"
 				type="search"
 				placeholder="e.g. 10 euros for Decathlon, t-shirt"
-				use:focusOnMount
+				{@attach focusOnMount}
 				bind:value={searchText}
 				oninput={onInput}
 			/>
