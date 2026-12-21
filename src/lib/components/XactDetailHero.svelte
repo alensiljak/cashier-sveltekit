@@ -57,9 +57,9 @@
 	{#if xact.postings}
 		<div class="font-mono text-sm space-y-2.5">
 			{#each xact.postings as posting (posting)}
-				{@const cost = formatPostingCost(posting)}
-				{@const price = formatPostingPrice(posting)}
-				{@const sep = posting.account.lastIndexOf(':')}
+				{const cost = $derived(formatPostingCost(posting))}
+				{const price = $derived(formatPostingPrice(posting))}
+				{const sep = $derived(posting.account.lastIndexOf(':'))}
 				<div class="space-y-0.5">
 					<button
 						type="button"

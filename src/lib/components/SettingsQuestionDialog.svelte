@@ -56,7 +56,7 @@
 </script>
 
 {#if $settingsQuestion}
-	{@const question = $settingsQuestion}
+	{const question = $derived($settingsQuestion)}
 	<div class="modal modal-open" role="dialog" aria-labelledby="settings-question-title">
 		<div class="modal-box flex max-h-[90vh] max-w-2xl flex-col gap-3">
 			<div class="flex items-start justify-between gap-2">

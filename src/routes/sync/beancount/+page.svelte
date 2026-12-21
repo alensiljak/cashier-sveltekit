@@ -252,7 +252,7 @@
 					<p class="mb-2 text-sm font-semibold opacity-70">Select a peer to sync with</p>
 					<ul class="space-y-2">
 						{#each ctrl.onlineTrustedPeers as tp (tp.id)}
-							{@const counts = ctrl.diffCountsFor(tp.id)}
+							{const counts = $derived(ctrl.diffCountsFor(tp.id))}
 							<li>
 								<button
 									type="button"
@@ -388,7 +388,7 @@
 						{#if row.kind === 'directory'}
 							<li>{@render directoryRow(row)}</li>
 						{:else}
-							{@const isOpen = expandedRows.has(row.path)}
+							{const isOpen = $derived(expandedRows.has(row.path))}
 							<li>
 								<div class="flex w-full items-center gap-2 py-2">
 									<button

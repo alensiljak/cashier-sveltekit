@@ -131,10 +131,10 @@
 
 			<ul class="space-y-3">
 				{#each syncHub.enabled as channel (channel.id)}
-					{@const snap = syncHub.snapshotOf(channel.id)}
-					{@const reason = channel.unavailableReason()}
-					{@const Icon = icons[channel.id]}
-					{@const queue = channel.id === 'peer' ? null : $uploadQueue[channel.id]}
+					{const snap = $derived(syncHub.snapshotOf(channel.id))}
+					{const reason = $derived(channel.unavailableReason())}
+					{const Icon = $derived(icons[channel.id])}
+					{const queue = $derived(channel.id === 'peer' ? null : $uploadQueue[channel.id])}
 					<li class="rounded-box bg-base-200 space-y-2 p-3" data-testid="channel-{channel.id}">
 						<div class="flex items-center gap-2">
 							<Icon size={20} />
@@ -159,7 +159,7 @@
 						</div>
 
 						{#if queue && waitingCount(queue) && channel.id !== 'peer'}
-							{@const id = channel.id}
+							{const id = $derived(channel.id)}
 							<p class="flex flex-wrap items-center gap-2 text-sm" data-testid="waiting-{id}">
 								<ArrowUpIcon size={14} />
 								{waitingText(queue)}
@@ -188,7 +188,7 @@
 						{/if}
 
 						{#if snap.pending?.files && hasFileChanges(snap.pending.files)}
-							{@const f = snap.pending.files}
+							{const f = $derived(snap.pending.files)}
 							<p class="text-sm" data-testid="files-{channel.id}">
 								Beancount files:
 								{[

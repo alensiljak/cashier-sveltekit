@@ -111,7 +111,7 @@
 {/snippet}
 
 {#snippet waitingBadge(id: UploadChannel)}
-	{@const count = waitingCount($uploadQueue[id])}
+	{const count = $derived(waitingCount($uploadQueue[id]))}
 	{#if count}
 		<a
 			href="/sync/{id}"

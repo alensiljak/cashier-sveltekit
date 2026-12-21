@@ -134,9 +134,9 @@
 	<!-- Calendar grid -->
 	<div class="grid grid-cols-7 px-1">
 		{#each calendarDays() as cell}
-			{@const isToday = cell.iso === toIso(today.getFullYear(), today.getMonth(), today.getDate())}
-			{@const isSelected = cell.iso === selectedDate}
-			{@const hasItems = markedDates.has(cell.iso)}
+			{const isToday = $derived(cell.iso === toIso(today.getFullYear(), today.getMonth(), today.getDate()))}
+			{const isSelected = $derived(cell.iso === selectedDate)}
+			{const hasItems = $derived(markedDates.has(cell.iso))}
 			<!-- svelte-ignore a11y_click_events_have_key_events -->
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div

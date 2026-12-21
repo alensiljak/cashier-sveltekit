@@ -197,7 +197,7 @@
 			</div>
 		{:else}
 			{#each results as match (match.path + ':' + match.line + ':' + match.col)}
-				{@const link = deepLinkFor(match)}
+				{const link = $derived(deepLinkFor(match))}
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 				<div

@@ -168,8 +168,8 @@
 {/if}
 
 {#if overwrite && conflicts.length}
-	{@const toStorage = overwrite === 'upload'}
-	{@const many = conflicts.length > 1}
+	{const toStorage = $derived(overwrite === 'upload')}
+	{const many = $derived(conflicts.length > 1)}
 	<div class="modal modal-open">
 		<div class="modal-box">
 			<h3 class="text-lg font-bold">

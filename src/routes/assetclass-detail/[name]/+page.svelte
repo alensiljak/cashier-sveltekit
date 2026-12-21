@@ -432,8 +432,8 @@
 								{#if irrBySymbol[stock.name]?.loading}
 									<span class="loading loading-spinner loading-xs"></span>
 								{:else if irrBySymbol[stock.name]?.irrPct !== null && irrBySymbol[stock.name]?.irrPct !== undefined}
-									{@const irrData = irrBySymbol[stock.name]}
-									{@const irrPct = irrData.irrPct as number}
+									{const irrData = $derived(irrBySymbol[stock.name])}
+									{const irrPct = $derived(irrData.irrPct as number)}
 									<span
 										class="font-mono tabular-nums"
 										class:text-success={irrPct >= 0}
@@ -560,7 +560,7 @@
 							Asset Class Values
 						</button>
 						{#if assetClassValuesOpen && data.assetClass}
-							{@const ac = data.assetClass}
+							{const ac = $derived(data.assetClass)}
 							<table class="mt-1 border-collapse">
 								<tbody>
 									<tr class="border-b"
@@ -684,7 +684,7 @@
 										{:else if symbolDebug[stock.name]?.error}
 											<div class="text-error">{symbolDebug[stock.name].error}</div>
 										{:else if symbolDebug[stock.name]}
-											{@const sd = symbolDebug[stock.name]}
+											{const sd = $derived(symbolDebug[stock.name])}
 
 											{#each [{ label: 'income balance', result: sd.income }, { label: 'value balance', result: sd.value }, { label: 'gain/loss (cost + convert)', result: sd.gainLoss }, { label: 'cost only (no convert) — isolates cost() vs convert()', result: sd.costOnly }, { label: 'raw positions per lot', result: sd.rawPositions }] as { label, result }}
 												<div>

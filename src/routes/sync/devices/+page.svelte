@@ -209,8 +209,8 @@
 
 			<ul class="space-y-2">
 				{#each devices as d (d.id)}
-					{@const tp = d.peer}
-					{@const peerText = peerPlace(d)}
+					{const tp = $derived(d.peer)}
+					{const peerText = $derived(peerPlace(d))}
 					<li class="rounded-box bg-base-200 flex items-start gap-2 p-3" data-testid="device">
 						<div class="min-w-0 flex-1">
 							{#if tp && renaming === tp.id}
@@ -258,9 +258,9 @@
 								<p class="text-xs opacity-60">Calls itself "{tp.announcedName}"</p>
 							{/if}
 							{#if tp?.addedBy}
-								{@const introducer = presence.trustedPeers.find(
+								{const introducer = $derived(presence.trustedPeers.find(
 									(p) => p.id === tp.addedBy || p.legacyIds?.includes(tp.addedBy!)
-								)}
+								))}
 								<p class="text-xs opacity-60">
 									Trusted on the introduction of {introducer?.name ?? 'a device since removed'}
 								</p>
@@ -286,7 +286,7 @@
 								{/if}
 							</ul>
 							{#if onlineId(d) || hasChanges(d)}
-								{@const online = onlineId(d)}
+								{const online = $derived(onlineId(d))}
 								<div class="flex flex-wrap gap-2 py-1">
 									{#if online}
 										<button

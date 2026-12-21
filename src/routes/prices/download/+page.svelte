@@ -356,8 +356,8 @@
 
 					<ul class="flex flex-col divide-y divide-base-200">
 						{#each activeProviders as p (p.providerId)}
-							{@const symbols = groups.get(p.providerId) ?? []}
-							{@const open = expanded.has(p.providerId)}
+							{const symbols = $derived(groups.get(p.providerId) ?? [])}
+							{const open = $derived(expanded.has(p.providerId))}
 							<li class="py-1.5">
 								<div class="flex items-center gap-2">
 									<input
@@ -415,7 +415,7 @@
 						{/each}
 						<!-- Enabled but unmapped providers always show; disabled ones only on request. -->
 						{#each plan.providers.filter((p) => !p.included && (showDisabled || !disabledIds.has(p.providerId))) as p (p.providerId)}
-							{@const off = disabledIds.has(p.providerId)}
+							{const off = $derived(disabledIds.has(p.providerId))}
 							<li class="flex items-center gap-2 py-1.5">
 								{#if off}
 									<input

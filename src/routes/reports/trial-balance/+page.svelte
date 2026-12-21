@@ -244,9 +244,9 @@
 </script>
 
 {#snippet renderNode(node: BalanceNode)}
-	{@const visChildren = node.children.filter((c) => isVisible(c))}
-	{@const debit = Math.max(node.value, 0)}
-	{@const credit = Math.max(-node.value, 0)}
+	{const visChildren = $derived(node.children.filter((c) => isVisible(c)))}
+	{const debit = $derived(Math.max(node.value, 0))}
+	{const credit = $derived(Math.max(-node.value, 0))}
 	{#if isVisible(node)}
 		{#if node.children.length > 0}
 			<div>

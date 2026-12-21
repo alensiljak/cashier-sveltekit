@@ -225,11 +225,11 @@
 	{:else}
 		<div class="rounded bg-base-200 p-2 font-mono text-xs leading-5">
 			{#each diffLines as line, i}
-				{@const hunkIndex = lineHunkIndex[i]}
-				{@const theirs = hunkIndex !== null && !rejectedHunks.has(hunkIndex)}
-				{@const included =
-					hunkIndex === null ||
-					(line.type === 'added' ? theirs : line.type === 'removed' ? !theirs : true)}
+				{const hunkIndex = $derived(lineHunkIndex[i])}
+				{const theirs = $derived(hunkIndex !== null && !rejectedHunks.has(hunkIndex))}
+				{const included =
+					$derived(hunkIndex === null ||
+					(line.type === 'added' ? theirs : line.type === 'removed' ? !theirs : true))}
 				{#if onApplyMerge && hunkIndex !== null && hunkRanges[hunkIndex].start === i}
 					<div class="join mt-2 mb-1">
 						<button

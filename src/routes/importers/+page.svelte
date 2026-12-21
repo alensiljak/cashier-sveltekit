@@ -188,7 +188,7 @@
 		</p>
 
 		{#each importers as importer (importer.id)}
-			{@const configured = importer.id in configs}
+			{const configured = $derived(importer.id in configs)}
 			<div class="card bg-base-200">
 				<div class="card-body p-4 gap-3">
 					{#if editingId === importer.id}

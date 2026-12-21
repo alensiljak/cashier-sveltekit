@@ -618,7 +618,7 @@
 						{:else}
 							<ul class="space-y-2" role="radiogroup" aria-label="Sync source">
 								{#each presence.activePeerList as peer (peer.trysteroId)}
-									{@const selected = peer.isTrusted && syncTargetId === peer.trysteroId}
+									{const selected = $derived(peer.isTrusted && syncTargetId === peer.trysteroId)}
 									<li>
 										{#if peer.isTrusted}
 											<button

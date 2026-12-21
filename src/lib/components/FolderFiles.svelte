@@ -468,7 +468,7 @@
 										{/if}
 									</button>
 								{:else if row.entry}
-									{@const auto = autoStatus[row.path]}
+									{const auto = $derived(autoStatus[row.path])}
 									<div
 										class="flex items-center gap-2 py-2"
 										style="padding-left: {row.depth * 1.25 + 0.5}rem"

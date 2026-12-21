@@ -167,7 +167,7 @@
 
 			<!-- Difference (calculated) -->
 			{#if enteredBalance !== ''}
-				{@const diff = parseFloat(enteredBalance) - ledgerBalance}
+				{const diff = $derived(parseFloat(enteredBalance) - ledgerBalance)}
 				{#if !isNaN(diff) && diff !== 0}
 					<div class="form-control">
 						<div class="label">

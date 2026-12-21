@@ -531,7 +531,7 @@
 						<JournalXactRow xact={nlpXact} onclick={selectNlpXact} />
 					</div>
 					{#each RESOLVABLE_FIELDS as { field, label } (field)}
-						{@const resolution = parseResult.resolution?.[field]}
+						{const resolution = $derived(parseResult.resolution?.[field])}
 						{#if resolution?.kind === 'ambiguous'}
 							<div class="flex flex-wrap items-center gap-1 text-xs">
 								<span class="opacity-60">{label}?</span>

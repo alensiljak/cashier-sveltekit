@@ -129,7 +129,7 @@
 			<p>The device journal is empty</p>
 		{:else}
 			{#each storedXacts as item, i (item.id)}
-				{@const from = foreignOrigin(item.origin)}
+				{const from = $derived(foreignOrigin(item.origin))}
 				<div class="px-1 py-1 {i % 2 === 1 ? 'bg-base-200' : ''}">
 					<JournalXactRow
 						xact={item.xact}

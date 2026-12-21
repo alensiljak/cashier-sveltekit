@@ -344,7 +344,7 @@
 
 	{#snippet treeNode(node: TreeNode)}
 		{#if node.row}
-			{@const row = node.row}
+			{const row = $derived(node.row)}
 			<a
 				href={`/assetclass-detail/${encodeURIComponent(row.name)}`}
 				class="flex items-center justify-between gap-2 py-3 {indentClass(

@@ -228,7 +228,7 @@
 </script>
 
 {#snippet badge(key: keyof RemoteOverview)}
-	{@const b = badgeFor(key)}
+	{const b = $derived(badgeFor(key))}
 	{#if b}
 		<span class="badge badge-sm badge-soft {b.cls} ml-1 gap-0.5" title={b.text} aria-label={b.text}>
 			{#each b.kinds as kind}
@@ -299,7 +299,7 @@
 							<span class="text-right">{lastSync ? lastSync.toLocaleString() : 'never'}</span>
 						</p>
 						{#each statusRows as row (row.key)}
-							{@const act = actionsFor(row.key)}
+							{const act = $derived(actionsFor(row.key))}
 							<div
 								class="flex items-start gap-3 border-t border-base-300 pt-3 first:border-t-0 first:pt-0"
 								data-testid="item-{row.key}"

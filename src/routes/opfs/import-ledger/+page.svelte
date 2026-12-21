@@ -514,10 +514,10 @@
 
 		<!-- Scan results -->
 		{#if scanStats !== null}
-			{@const preview =
-				importMode === 'modified'
+			{const preview =
+				$derived(importMode === 'modified'
 					? scannedFiles.filter((f) => f.status !== 'identical')
-					: scannedFiles}
+					: scannedFiles)}
 			<section class="flex flex-col gap-3">
 				<div class="flex items-center gap-2 flex-wrap">
 					<span class="text-sm font-semibold text-base-content/70">Scan results:</span>

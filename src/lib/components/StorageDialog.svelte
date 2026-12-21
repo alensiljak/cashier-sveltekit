@@ -165,7 +165,7 @@
 </script>
 
 {#if $storageQuestion}
-	{@const question = $storageQuestion}
+	{const question = $derived($storageQuestion)}
 	{#if askKey || needsOwnKey(question)}
 		<SecurityKeyDialog
 			purpose="encrypt {question.folder.label}"

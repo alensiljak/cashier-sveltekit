@@ -421,11 +421,11 @@
 						</thead>
 						<tbody>
 							{#each syncEntries as entry}
-								{@const isConflict = entry.action === 'conflict'}
-								{@const isSkip = entry.action === 'skip'}
-								{@const opfsIsSource = entry.action === 'opfs-to-fs'}
-								{@const fsIsSource = entry.action === 'fs-to-opfs'}
-								{@const overridden = isOverridden(entry)}
+								{const isConflict = $derived(entry.action === 'conflict')}
+								{const isSkip = $derived(entry.action === 'skip')}
+								{const opfsIsSource = $derived(entry.action === 'opfs-to-fs')}
+								{const fsIsSource = $derived(entry.action === 'fs-to-opfs')}
+								{const overridden = $derived(isOverridden(entry))}
 								<tr class="{isConflict ? 'opacity-60' : ''} {overridden ? 'bg-warning/15' : ''}">
 									<!-- OPFS column -->
 									<td class="font-mono text-xs {fsIsSource ? 'opacity-40' : ''}">

@@ -317,7 +317,7 @@
 								</thead>
 								<tbody>
 									{#each holdings as h (h.isin)}
-										{@const gain = holdingGain(h)}
+										{const gain = $derived(holdingGain(h))}
 										<tr>
 											<td class="max-w-56 truncate" title={h.name}>{h.name}</td>
 											<td class="font-mono text-xs">{h.isin}</td>
@@ -357,7 +357,7 @@
 					</div>
 					<div class="flex flex-col">
 						{#each filteredTxs as t (t.id)}
-							{@const amount = txAmount(t)}
+							{const amount = $derived(txAmount(t))}
 							<div>
 								<button
 									class="flex w-full items-center gap-2 py-2 text-left hover:bg-base-300 rounded px-1"

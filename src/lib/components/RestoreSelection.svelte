@@ -49,7 +49,7 @@
 <div class="card border-base-300 space-y-3 border p-3" role="group" aria-label={label}>
 	<ul class="space-y-1">
 		{#each sections as section (section)}
-			{@const present = held.includes(section)}
+			{const present = $derived(held.includes(section))}
 			<li>
 				<label class="flex cursor-pointer items-start gap-2" class:opacity-50={!present}>
 					<input

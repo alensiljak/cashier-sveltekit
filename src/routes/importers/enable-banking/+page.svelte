@@ -380,7 +380,7 @@
 			{#if sessions.length}
 				<div class="flex flex-col gap-2">
 					{#each sessions as session (session.sessionId)}
-						{@const status = sessionStatus(session)}
+						{const status = $derived(sessionStatus(session))}
 						<div class="flex items-center gap-2 flex-wrap text-sm">
 							<span class="font-medium">{session.aspsp.name} ({session.aspsp.country})</span>
 							{#if status}
@@ -433,8 +433,8 @@
 								</thead>
 								<tbody>
 									{#each accounts as row (row.key)}
-										{@const cached = balances[row.key]}
-										{@const balance = displayBalance(cached?.balances)}
+										{const cached = $derived(balances[row.key])}
+										{const balance = $derived(displayBalance(cached?.balances))}
 										<tr
 											class="cursor-pointer hover:bg-base-300"
 											class:bg-base-300={selectedKey === row.key}
@@ -527,7 +527,7 @@
 						</div>
 						<div class="flex flex-col">
 							{#each filteredTxs as { key, tx } (key)}
-								{@const amount = txAmount(tx)}
+								{const amount = $derived(txAmount(tx))}
 								<div>
 									<button
 										class="flex w-full items-center gap-2 py-2 text-left hover:bg-base-300 rounded px-1"

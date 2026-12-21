@@ -230,7 +230,7 @@
 </script>
 
 {#snippet renderNode(node: BalanceNode)}
-	{@const visChildren = node.children.filter((c) => isVisible(c))}
+	{const visChildren = $derived(node.children.filter((c) => isVisible(c)))}
 	{#if isVisible(node)}
 		{#if node.children.length > 0}
 			<div>

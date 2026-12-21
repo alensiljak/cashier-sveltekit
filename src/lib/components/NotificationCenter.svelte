@@ -213,7 +213,7 @@
 										</a>
 									{/if}
 									{#if notice.action}
-										{@const action = notice.action}
+										{const action = $derived(notice.action)}
 										<button
 											type="button"
 											class="btn btn-neutral btn-xs"

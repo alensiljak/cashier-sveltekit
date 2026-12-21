@@ -61,9 +61,9 @@
 	{#if xact.postings}
 		<div class="pl-6 leading-4">
 			{#each xact.postings as posting (posting)}
-				{@const cost = formatPostingCost(posting)}
-				{@const price = formatPostingPrice(posting)}
-				{@const sep = posting.account.indexOf(':')}
+				{const cost = $derived(formatPostingCost(posting))}
+				{const price = $derived(formatPostingPrice(posting))}
+				{const sep = $derived(posting.account.indexOf(':'))}
 				<div class="flex opacity-85">
 					<data class="flex min-w-0 flex-auto overflow-hidden text-sm">
 						{#if sep === -1}

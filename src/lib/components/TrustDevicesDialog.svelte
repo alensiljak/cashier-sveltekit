@@ -36,7 +36,7 @@
 </script>
 
 {#if $trustRequest}
-	{@const request = $trustRequest}
+	{const request = $derived($trustRequest)}
 	<div class="modal modal-open" role="dialog" aria-labelledby="trust-devices-title">
 		<div class="modal-box flex max-h-[90vh] flex-col gap-3">
 			<div class="flex items-start justify-between gap-2">
