@@ -82,8 +82,11 @@ registerRoute(
 declare const __BUILD_TIMESTAMP__: string;
 
 // Prompt-style update: the new worker waits until the page asks it to take over.
+type ServiceWorkerMessage = { type: 'SKIP_WAITING' } | { type: 'GET_BUILD_TIMESTAMP' };
+
 self.addEventListener('message', (event) => {
-	if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting();
+	const data = event.data as ServiceWorkerMessage | undefined;
+	if (data?.type === 'SKIP_WAITING') void self.skipWaiting();
 	// Reply only to the page that asked, via the port it supplied.
-	if (event.data?.type === 'GET_BUILD_TIMESTAMP') event.ports[0]?.postMessage(__BUILD_TIMESTAMP__);
+	if (data?.type === 'GET_BUILD_TIMESTAMP') event.ports[0]?.postMessage(__BUILD_TIMESTAMP__);
 });

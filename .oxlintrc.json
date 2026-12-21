@@ -40,5 +40,13 @@
 		"browser": true
 	},
 	"globals": {},
-	"ignorePatterns": ["build/", ".svelte-kit/", "dist/", "node_modules/", "package/"]
+	"ignorePatterns": [
+		"build/",
+		".svelte-kit/",
+		"dist/",
+		"node_modules/",
+		"package/",
+		"src/service-worker.ts",
+		"scripts/"
+	]
 }
