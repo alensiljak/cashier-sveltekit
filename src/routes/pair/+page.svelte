@@ -125,8 +125,7 @@
 					</p>
 					<input
 						type="text"
-						class="input input-bordered w-full"
-						class:input-error={!!problem}
+						class={['input input-bordered w-full', { 'input-error': !!problem }]}
 						placeholder="Paste invite code or link"
 						aria-label="Invite code"
 						autocomplete="off"

@@ -14,10 +14,7 @@
 		financialYearRange,
 		validateTaxReportConfig
 	} from '#lib/taxReport/engine';
-	import {
-		findUnconvertedCurrencies,
-		type ConvertedAmount
-	} from '#lib/taxReport/currencies';
+	import { findUnconvertedCurrencies, type ConvertedAmount } from '#lib/taxReport/currencies';
 	import { loadFiatCurrencies } from '#lib/services/fiatCurrencies';
 	import { defaultTaxReportConfig } from '#lib/taxReport/templates';
 	import type { CategoryResult, TaxReportConfig, TaxReportResult } from '#lib/taxReport/types';
@@ -207,9 +204,9 @@
 						<span class="text-sm">{cat.name}</span>
 						<span class="flex items-center gap-2">
 							<span class="font-mono text-sm tabular-nums">{fmt(cat.total)}</span>
-							<span class="text-xs text-base-content/40 transition-transform group-open:rotate-90"
-								>▶</span
-							>
+							<span class="text-xs text-base-content/40 transition-transform group-open:rotate-90">
+								▶
+							</span>
 						</span>
 					</summary>
 					<div class="mb-2 ml-4 flex flex-col">
@@ -221,8 +218,10 @@
 								<span
 									class="truncate {getAccountColour(acc.account)
 										? `${getAccountColour(acc.account)} opacity-70`
-										: 'text-base-content/85'}">{acc.account}</span
+										: 'text-base-content/85'}"
 								>
+									{acc.account}
+								</span>
 								<span class="font-mono tabular-nums">{fmt(acc.total)}</span>
 							</a>
 						{:else}
@@ -235,7 +234,7 @@
 	{/if}
 {/snippet}
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Tax Summary" />
 
 	<div class="flex flex-wrap items-center gap-3 border-b border-base-300 px-4 py-2">

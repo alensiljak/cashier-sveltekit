@@ -113,7 +113,7 @@
 	});
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Prices" />
 
 	<!-- Filter bar -->

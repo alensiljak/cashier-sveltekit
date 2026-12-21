@@ -83,12 +83,11 @@
 			<div class="flex items-center justify-between gap-2">
 				<span class="font-medium">Configuration</span>
 				<div class="join">
-					<button class="btn btn-xs join-item" class:btn-active={!jsonMode} onclick={showForm}>
+					<button class={['btn btn-xs join-item', { 'btn-active': !jsonMode }]} onclick={showForm}>
 						Form
 					</button>
 					<button
-						class="btn btn-xs join-item"
-						class:btn-active={jsonMode}
+						class={['btn btn-xs join-item', { 'btn-active': jsonMode }]}
 						onclick={() => (jsonMode = true)}
 					>
 						JSON
@@ -116,7 +115,10 @@
 				<button class="btn btn-sm" onclick={() => goto('/importers')}>Cancel</button>
 				<button class="btn btn-ghost btn-sm" onclick={loadDefaults}>Load defaults</button>
 				{#if configured}
-					<button class="btn btn-ghost btn-sm text-error ml-auto" onclick={() => (confirmReset = true)}>
+					<button
+						class="btn btn-ghost btn-sm text-error ml-auto"
+						onclick={() => (confirmReset = true)}
+					>
 						Reset
 					</button>
 				{/if}

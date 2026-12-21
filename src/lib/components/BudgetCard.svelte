@@ -159,10 +159,14 @@
 				{#each rows as row (row.account)}
 					<div class="relative overflow-hidden rounded">
 						<div
-							class="absolute inset-y-0 left-0 opacity-20"
-							class:bg-error={budgetRatio(row) >= 1}
-							class:bg-warning={budgetRatio(row) >= CLOSE_TO_BUDGET_RATIO && budgetRatio(row) < 1}
-							class:bg-success={budgetRatio(row) < CLOSE_TO_BUDGET_RATIO}
+							class={[
+								'absolute inset-y-0 left-0 opacity-20',
+								{
+									'bg-error': budgetRatio(row) >= 1,
+									'bg-warning': budgetRatio(row) >= CLOSE_TO_BUDGET_RATIO && budgetRatio(row) < 1,
+									'bg-success': budgetRatio(row) < CLOSE_TO_BUDGET_RATIO
+								}
+							]}
 							style="width: {barWidthPct(row)}%"
 						></div>
 						<div class="relative flex items-center gap-2 py-1 pl-2 pr-2 text-sm">
@@ -173,9 +177,13 @@
 								)}
 							</span>
 							<span
-								class="w-16 shrink-0 text-right font-semibold tabular-nums"
-								class:text-error={row.diff >= 0}
-								class:text-warning={row.diff < 0 && budgetRatio(row) >= CLOSE_TO_BUDGET_RATIO}
+								class={[
+									'w-16 shrink-0 text-right font-semibold tabular-nums',
+									{
+										'text-error': row.diff >= 0,
+										'text-warning': row.diff < 0 && budgetRatio(row) >= CLOSE_TO_BUDGET_RATIO
+									}
+								]}
 							>
 								{row.diff >= 0 ? '+' : ''}{numeral(row.diff).format(NUMBER_FORMAT)}
 							</span>

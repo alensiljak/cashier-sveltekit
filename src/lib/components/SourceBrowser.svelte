@@ -237,8 +237,11 @@
 				{#each SECTIONS as s (s.key)}
 					<button
 						role="tab"
-						class="tab {tab === s.key ? 'tab-active' : ''}"
-						class:opacity-50={!holdsSection(source, s.key)}
+						class={[
+							'tab',
+							tab === s.key ? 'tab-active' : '',
+							{ 'opacity-50': !holdsSection(source, s.key) }
+						]}
 						onclick={() => select(s.key)}
 					>
 						{s.label}
@@ -247,8 +250,11 @@
 				{#if hasDeviceTab}
 					<button
 						role="tab"
-						class="tab {tab === 'device' ? 'tab-active' : ''}"
-						class:opacity-50={!heldSections(source).some((s) => DEVICE_SECTIONS.includes(s))}
+						class={[
+							'tab',
+							tab === 'device' ? 'tab-active' : '',
+							{ 'opacity-50': !heldSections(source).some((s) => DEVICE_SECTIONS.includes(s)) }
+						]}
 						onclick={() => (tab = 'device')}
 					>
 						This device and credentials

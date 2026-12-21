@@ -381,8 +381,10 @@
 					<tbody>
 						{#each entries as entry}
 							<tr
-								class="cursor-pointer hover"
-								class:bg-secondary={selectedEntry?.path === entry.path}
+								class={[
+									'cursor-pointer hover',
+									{ 'bg-secondary': selectedEntry?.path === entry.path }
+								]}
 								onclick={() => onEntryClick(entry)}
 							>
 								<td class="font-mono text-sm">

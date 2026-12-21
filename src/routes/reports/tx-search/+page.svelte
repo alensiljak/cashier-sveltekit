@@ -19,7 +19,9 @@
 	// Results
 	let columns = $state<string[]>([]);
 	let rows = $state<any[][]>([]);
-	let queryErrors = $state<{ message: string; severity?: string; line?: number; column?: number }[]>([]);
+	let queryErrors = $state<
+		{ message: string; severity?: string; line?: number; column?: number }[]
+	>([]);
 
 	// Filter state
 	let dateFrom = $state('');
@@ -241,12 +243,12 @@
 			amount: 0,
 			currency: '',
 			rledgerId: xact.id,
-			isDevice: false,
+			isDevice: false
 		});
 	}
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Transaction Search">
 		{#snippet actions()}
 			<HelpButton topic="tx-search" />
@@ -264,9 +266,9 @@
 			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 				<!-- Date Range -->
 				<div class="flex flex-col gap-1">
-					<label for="date-from" class="label py-0 text-xs font-semibold text-base-content/60"
-						>Date From</label
-					>
+					<label for="date-from" class="label py-0 text-xs font-semibold text-base-content/60">
+						Date From
+					</label>
 					<input
 						id="date-from"
 						type="date"
@@ -275,9 +277,9 @@
 					/>
 				</div>
 				<div class="flex flex-col gap-1">
-					<label for="date-to" class="label py-0 text-xs font-semibold text-base-content/60"
-						>Date To</label
-					>
+					<label for="date-to" class="label py-0 text-xs font-semibold text-base-content/60">
+						Date To
+					</label>
 					<input
 						id="date-to"
 						type="date"
@@ -290,8 +292,10 @@
 				<div class="flex flex-col gap-1 sm:col-span-2">
 					<label
 						for="payee-narration"
-						class="label py-0 text-xs font-semibold text-base-content/60">Payee / Narration</label
+						class="label py-0 text-xs font-semibold text-base-content/60"
 					>
+						Payee / Narration
+					</label>
 					<input
 						id="payee-narration"
 						type="text"
@@ -303,9 +307,9 @@
 
 				<!-- Account -->
 				<div class="flex flex-col gap-1 sm:col-span-2">
-					<label for="account" class="label py-0 text-xs font-semibold text-base-content/60"
-						>Account</label
-					>
+					<label for="account" class="label py-0 text-xs font-semibold text-base-content/60">
+						Account
+					</label>
 					<input
 						id="account"
 						type="text"
@@ -317,9 +321,9 @@
 
 				<!-- Commodity -->
 				<div class="flex flex-col gap-1 sm:col-span-2">
-					<label for="commodity" class="label py-0 text-xs font-semibold text-base-content/60"
-						>Commodity</label
-					>
+					<label for="commodity" class="label py-0 text-xs font-semibold text-base-content/60">
+						Commodity
+					</label>
 					<input
 						id="commodity"
 						type="text"
@@ -350,9 +354,9 @@
 
 				<!-- Amount -->
 				<div class="flex flex-col gap-1 sm:col-span-2">
-					<label for="amount-value" class="label py-0 text-xs font-semibold text-base-content/60"
-						>Amount</label
-					>
+					<label for="amount-value" class="label py-0 text-xs font-semibold text-base-content/60">
+						Amount
+					</label>
 					<div class="flex gap-2">
 						<select class="select select-bordered select-sm w-20" bind:value={amountOp}>
 							<option value="=">=</option>
@@ -404,14 +408,15 @@
 			<div class="rounded-lg border border-error bg-error/10 p-3 flex flex-col gap-1">
 				{#each queryErrors as err}
 					<div class="text-error text-sm font-mono">
-						{#if err.line}<span class="opacity-60">{err.severity} {err.line}:{err.column} — </span>{/if}{err.message}
+						{#if err.line}<span class="opacity-60">
+								{err.severity}
+								{err.line}:{err.column} —
+							</span>{/if}{err.message}
 					</div>
 				{/each}
 			</div>
 		{:else if !hasSearched}
-			<div class="py-8 text-center text-base-content/50 text-sm">
-				Set filters and click Search.
-			</div>
+			<div class="py-8 text-center text-base-content/50 text-sm">Set filters and click Search.</div>
 		{:else if rows.length === 0}
 			<div class="py-8 text-center text-base-content/50 text-sm">No results.</div>
 		{:else}

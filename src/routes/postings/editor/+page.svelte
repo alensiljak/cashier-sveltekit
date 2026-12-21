@@ -245,10 +245,9 @@
 			<!-- Cost annotation: {amount currency[, date]} -->
 			<div class="form-control">
 				<label class="label flex w-full items-center justify-between">
-					<span class="label-text font-semibold"
-						>Cost <span class="font-mono text-xs opacity-60">&#123;amount CCY[, date]&#125;</span
-						></span
-					>
+					<span class="label-text font-semibold">
+						Cost <span class="font-mono text-xs opacity-60">&#123;amount CCY[, date]&#125;</span>
+					</span>
 					{#if $xact.postings[index]?.costAmount != null}
 						<button type="button" class="label-text-alt btn btn-sm btn-error" onclick={clearCost}>
 							<XIcon class="h-4 w-4" />
@@ -286,9 +285,9 @@
 			<!-- Price annotation: @ or @@ amount currency -->
 			<div class="form-control">
 				<label class="label flex w-full items-center justify-between">
-					<span class="label-text font-semibold"
-						>Price <span class="font-mono text-xs opacity-60">@ / @@ amount CCY</span></span
-					>
+					<span class="label-text font-semibold">
+						Price <span class="font-mono text-xs opacity-60">@ / @@ amount CCY</span>
+					</span>
 					{#if $xact.postings[index]?.priceAmount != null}
 						<button type="button" class="label-text-alt btn btn-sm btn-error" onclick={clearPrice}>
 							<XIcon class="h-4 w-4" />
@@ -300,18 +299,30 @@
 					<div class="join">
 						<button
 							type="button"
-							class="join-item btn btn-sm"
-							class:btn-primary={!$xact.postings[index].totalPrice}
-							class:btn-outline={!!$xact.postings[index].totalPrice}
-							onclick={() => ($xact.postings[index].totalPrice = false)}>@</button
+							class={[
+								'join-item btn btn-sm',
+								{
+									'btn-primary': !$xact.postings[index].totalPrice,
+									'btn-outline': !!$xact.postings[index].totalPrice
+								}
+							]}
+							onclick={() => ($xact.postings[index].totalPrice = false)}
 						>
+							@
+						</button>
 						<button
 							type="button"
-							class="join-item btn btn-sm"
-							class:btn-primary={!!$xact.postings[index].totalPrice}
-							class:btn-outline={!$xact.postings[index].totalPrice}
-							onclick={() => ($xact.postings[index].totalPrice = true)}>@@</button
+							class={[
+								'join-item btn btn-sm',
+								{
+									'btn-primary': !!$xact.postings[index].totalPrice,
+									'btn-outline': !$xact.postings[index].totalPrice
+								}
+							]}
+							onclick={() => ($xact.postings[index].totalPrice = true)}
 						>
+							@@
+						</button>
 					</div>
 				</div>
 				<div class="flex gap-2">
@@ -361,13 +372,17 @@
 			<button
 				type="button"
 				class="btn btn-ghost rounded"
-				onclick={() => (isDeleteConfirmationOpen = false)}>Cancel</button
+				onclick={() => (isDeleteConfirmationOpen = false)}
 			>
+				Cancel
+			</button>
 			<button
 				type="button"
 				class="btn btn-primary text-primary-content rounded"
-				onclick={onDeleteConfirmed}>OK</button
+				onclick={onDeleteConfirmed}
 			>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>
@@ -387,13 +402,17 @@
 			<button
 				type="button"
 				class="btn btn-ghost rounded"
-				onclick={() => (isOverwriteConfirmationOpen = false)}>Cancel</button
+				onclick={() => (isOverwriteConfirmationOpen = false)}
 			>
+				Cancel
+			</button>
 			<button
 				type="button"
 				class="btn btn-primary text-primary-content rounded"
-				onclick={onOverwriteConfirmed}>OK</button
+				onclick={onOverwriteConfirmed}
 			>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>

@@ -625,10 +625,14 @@
 												type="button"
 												role="radio"
 												aria-checked={selected}
-												class="rounded-box flex w-full items-center gap-2 p-3 text-left transition-colors"
-												class:bg-primary={selected}
-												class:text-primary-content={selected}
-												class:bg-base-300={!selected}
+												class={[
+													'rounded-box flex w-full items-center gap-2 p-3 text-left transition-colors',
+													{
+														'bg-primary': selected,
+														'text-primary-content': selected,
+														'bg-base-300': !selected
+													}
+												]}
 												onclick={() => (syncTargetId = peer.trysteroId)}
 											>
 												{#if selected}
@@ -640,9 +644,10 @@
 													<DeviceLabel name={peer.name} fingerprint={peer.fingerprint} />
 												</span>
 												<span
-													class="badge badge-sm"
-													class:badge-success={!selected}
-													class:badge-outline={selected}
+													class={[
+														'badge badge-sm',
+														{ 'badge-success': !selected, 'badge-outline': selected }
+													]}
 												>
 													Trusted
 												</span>
@@ -902,8 +907,7 @@
 			>
 				<input
 					type="text"
-					class="input input-bordered w-full"
-					class:input-error={pasteError}
+					class={['input input-bordered w-full', { 'input-error': pasteError }]}
 					placeholder="Paste invite code or link"
 					aria-label="Invite code"
 					autocomplete="off"

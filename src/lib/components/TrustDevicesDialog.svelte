@@ -55,7 +55,7 @@
 			<ul class="flex-1 space-y-2 overflow-y-auto touch-pan-y">
 				{#each request.devices as d (d.deviceId)}
 					<li class="bg-base-200 rounded-box p-3">
-						<label class="flex items-start gap-2" class:cursor-pointer={!d.readOnly}>
+						<label class={['flex items-start gap-2', { 'cursor-pointer': !d.readOnly }]}>
 							<input
 								type="checkbox"
 								class="checkbox checkbox-sm"

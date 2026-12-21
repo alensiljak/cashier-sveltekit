@@ -439,7 +439,11 @@
 				Icon={voiceMode ? MicIcon : MicOffIcon}
 				onclick={toggleVoiceMode}
 			/>
-			<ToolbarMenuItem text="Speech settings" Icon={SettingsIcon} targetNav="/tools/voice-entry/config" />
+			<ToolbarMenuItem
+				text="Speech settings"
+				Icon={SettingsIcon}
+				targetNav="/tools/voice-entry/config"
+			/>
 			<ToolbarMenuItem text="Show Query" Icon={CodeIcon} onclick={() => queryDialog?.showModal()} />
 		{/snippet}
 	</Toolbar>
@@ -495,8 +499,10 @@
 								<button
 									type="button"
 									class="text-left opacity-70 hover:opacity-100 hover:underline"
-									onclick={() => useExample(phrase)}>"{phrase}"</button
+									onclick={() => useExample(phrase)}
 								>
+									"{phrase}"
+								</button>
 							</li>
 						{/each}
 					</ul>
@@ -514,7 +520,9 @@
 		{:else}
 			<!-- Suggested new transaction -->
 			{#if parseResult && nlpXact}
-				<div class="flex flex-col gap-1 rounded-box border-2 border-primary/60 bg-primary/10 p-2 shadow-sm">
+				<div
+					class="flex flex-col gap-1 rounded-box border-2 border-primary/60 bg-primary/10 p-2 shadow-sm"
+				>
 					<div class="flex items-center justify-between">
 						<span class="text-xs font-semibold uppercase tracking-wide text-primary">
 							Suggested new transaction
@@ -527,7 +535,7 @@
 							<div class="badge badge-success badge-sm">looks good</div>
 						{/if}
 					</div>
-					<div class:pointer-events-none={isSelecting} class:opacity-50={isSelecting}>
+					<div class={{ 'pointer-events-none': isSelecting, 'opacity-50': isSelecting }}>
 						<JournalXactRow xact={nlpXact} onclick={selectNlpXact} />
 					</div>
 					{#each RESOLVABLE_FIELDS as { field, label } (field)}
@@ -568,9 +576,10 @@
 					</div>
 				{/if}
 				<div
-					class="flex flex-col"
-					class:pointer-events-none={isSelecting}
-					class:opacity-50={isSelecting}
+					class={[
+						'flex flex-col',
+						{ 'pointer-events-none': isSelecting, 'opacity-50': isSelecting }
+					]}
 				>
 					{#each visibleTemplates as template, i (template)}
 						<div class="py-2 px-1 {i % 2 === 1 ? 'bg-base-200' : ''}">

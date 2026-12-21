@@ -733,8 +733,7 @@
 			</div>
 			<button
 				type="button"
-				class="btn btn-xs shrink-0 rounded"
-				class:btn-primary={!keySet}
+				class={['btn btn-xs shrink-0 rounded', { 'btn-primary': !keySet }]}
 				onclick={onSecurityKeyClick}
 			>
 				<KeyRound size={14} />

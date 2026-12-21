@@ -46,8 +46,11 @@
 <article class="card bg-base-100 rounded-lg" {onclick} role="list">
 	<div class="card-body p-0">
 		<div
-			class={['flex rounded-t-lg px-3 py-2 text-lg', headerClass]}
-			class:bg-primary={!headerStyle && !headerClass}
+			class={[
+				'flex rounded-t-lg px-3 py-2 text-lg',
+				headerClass,
+				{ 'bg-primary': !headerStyle && !headerClass }
+			]}
 			style={headerStyle}
 		>
 			{#if header}{@render header()}{/if}
@@ -59,7 +62,7 @@
 				{@render menu()}
 			{/if}
 		</div>
-		<section class={['py-2', bodyClass ?? 'px-1']} class:pb-0={!!footer}>
+		<section class={['py-2', bodyClass ?? 'px-1', { 'pb-0': !!footer }]}>
 			{#if description}
 				<p class="text-xs opacity-60">{@render description()}</p>
 			{/if}

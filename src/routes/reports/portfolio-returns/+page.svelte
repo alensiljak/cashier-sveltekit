@@ -284,7 +284,7 @@
 	onMount(() => loadData());
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Portfolio Returns" />
 
 	<div class="flex items-center gap-2 px-4">
@@ -371,9 +371,10 @@
 				<div class="shrink-0 text-right">
 					{#if row.irrPct !== null}
 						<span
-							class="font-mono text-lg tabular-nums"
-							class:text-success={row.irrPct >= 0}
-							class:text-error={row.irrPct < 0}
+							class={[
+								'font-mono text-lg tabular-nums',
+								{ 'text-success': row.irrPct >= 0, 'text-error': row.irrPct < 0 }
+							]}
 						>
 							{row.irrPct.toFixed(1)}%
 						</span>

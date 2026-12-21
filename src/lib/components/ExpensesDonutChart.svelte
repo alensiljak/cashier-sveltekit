@@ -20,8 +20,9 @@
 	let chart: Chart | null = null;
 
 	function makeColors(n: number): string[] {
-		return Array.from({ length: n }, (_, i) =>
-			`hsla(${Math.round((i * 360) / n)}, 65%, 55%, 0.85)`
+		return Array.from(
+			{ length: n },
+			(_, i) => `hsla(${Math.round((i * 360) / n)}, 65%, 55%, 0.85)`
 		);
 	}
 
@@ -87,6 +88,6 @@
 	});
 </script>
 
-	<div class="relative" class:cursor-pointer={!!onclick} style="height: {height}">
+<div class={['relative', { 'cursor-pointer': !!onclick }]} style="height: {height}">
 	<canvas bind:this={canvas}></canvas>
 </div>

@@ -190,9 +190,10 @@
 				{#if change !== null}
 					<div class="mt-1 flex justify-end">
 						<span
-							class="text-xs tabular-nums font-mono"
-							class:text-success={change >= 0}
-							class:text-error={change < 0}
+							class={[
+								'text-xs tabular-nums font-mono',
+								{ 'text-success': change >= 0, 'text-error': change < 0 }
+							]}
 						>
 							{change >= 0 ? '+' : ''}{formatAmount(change, 2)}
 							<span class="text-base-content/40 ml-1">over period</span>

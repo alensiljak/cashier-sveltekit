@@ -224,11 +224,15 @@
 
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<section
-		class="flex-1 overflow-hidden p-4 transition-all duration-200"
-		class:border-2={isDragOver}
-		class:border-dashed={isDragOver}
-		class:border-primary={isDragOver}
-		class:bg-base-200={isDragOver}
+		class={[
+			'flex-1 overflow-hidden p-4 transition-all duration-200',
+			{
+				'border-2': isDragOver,
+				'border-dashed': isDragOver,
+				'border-primary': isDragOver,
+				'bg-base-200': isDragOver
+			}
+		]}
 		ondragover={onDragOver}
 		ondragleave={onDragLeave}
 		ondrop={onDrop}
@@ -257,9 +261,9 @@
 				<h3 class="font-bold text-lg">Confirm Deletion</h3>
 				<p>Are you sure you want to delete "{fileToDelete}"?</p>
 				<div class="modal-action">
-					<button class="btn" onclick={() => (showDeleteConfirm = false)} disabled={isDeleting}
-						>Cancel</button
-					>
+					<button class="btn" onclick={() => (showDeleteConfirm = false)} disabled={isDeleting}>
+						Cancel
+					</button>
 					<button class="btn btn-error" onclick={deleteFile} disabled={isDeleting}>
 						{isDeleting ? 'Deleting...' : 'Delete'}
 					</button>
@@ -306,8 +310,10 @@
 					<button
 						class="btn"
 						onclick={() => (showDeleteAllConfirm = false)}
-						disabled={isDeletingAll}>Cancel</button
+						disabled={isDeletingAll}
 					>
+						Cancel
+					</button>
 					<button class="btn btn-error" onclick={deleteAll} disabled={isDeletingAll}>
 						{isDeletingAll ? 'Deleting...' : 'Delete All'}
 					</button>

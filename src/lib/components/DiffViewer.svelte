@@ -185,12 +185,12 @@
 				class="border-base-300 flex items-center justify-between gap-4 border-b pb-2 text-xs opacity-50"
 			>
 				<div class="flex gap-4">
-					<span class="flex items-center gap-1.5"
-						><span class="bg-success/40 inline-block h-3 w-3 rounded-sm"></span>added</span
-					>
-					<span class="flex items-center gap-1.5"
-						><span class="bg-error/40 inline-block h-3 w-3 rounded-sm"></span>removed</span
-					>
+					<span class="flex items-center gap-1.5">
+						<span class="bg-success/40 inline-block h-3 w-3 rounded-sm"></span>added
+					</span>
+					<span class="flex items-center gap-1.5">
+						<span class="bg-error/40 inline-block h-3 w-3 rounded-sm"></span>removed
+					</span>
 				</div>
 				{#if onApplyMerge}
 					<span>Green + will be added, red − deleted; struck-through lines are ignored.</span>
@@ -227,9 +227,10 @@
 			{#each diffLines as line, i}
 				{const hunkIndex = $derived(lineHunkIndex[i])}
 				{const theirs = $derived(hunkIndex !== null && !rejectedHunks.has(hunkIndex))}
-				{const included =
-					$derived(hunkIndex === null ||
-					(line.type === 'added' ? theirs : line.type === 'removed' ? !theirs : true))}
+				{const included = $derived(
+					hunkIndex === null ||
+						(line.type === 'added' ? theirs : line.type === 'removed' ? !theirs : true)
+				)}
 				{#if onApplyMerge && hunkIndex !== null && hunkRanges[hunkIndex].start === i}
 					<div class="join mt-2 mb-1">
 						<button
@@ -250,7 +251,7 @@
 				{/if}
 				<div
 					id="diff-line-{uid}-{i}"
-					class:opacity-40={onApplyMerge && line.type === 'added' && !included}
+					class={{ 'opacity-40': onApplyMerge && line.type === 'added' && !included }}
 				>
 					{#if line.type === 'removed' && onApplyMerge && !theirs}
 						<!-- "Mine" keeps this local line: the merge leaves it unchanged. -->
@@ -261,8 +262,10 @@
 						</div>
 					{:else if line.type === 'added'}
 						<div
-							class="bg-success/20 text-success-content break-all whitespace-pre-wrap"
-							class:line-through={onApplyMerge && !included}
+							class={[
+								'bg-success/20 text-success-content break-all whitespace-pre-wrap',
+								{ 'line-through': onApplyMerge && !included }
+							]}
 						>
 							+ {line.content}
 						</div>

@@ -1,9 +1,9 @@
 <script lang="ts">
-/*
- * Demonstration of serializing the full ledger state to a binary format
- * and saving it in OPFS, then restoring it back. This is used to
- * avoid expensive parsing and booking.
- */
+	/*
+	 * Demonstration of serializing the full ledger state to a binary format
+	 * and saving it in OPFS, then restoring it back. This is used to
+	 * avoid expensive parsing and booking.
+	 */
 
 	import { onMount } from 'svelte';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
@@ -142,14 +142,15 @@
 	}
 
 	function hashFileMap(fileMap: Record<string, string>): string {
-		const sources = Object.keys(fileMap).sort().map((k) => fileMap[k]);
+		const sources = Object.keys(fileMap)
+			.sort()
+			.map((k) => fileMap[k]);
 		return computeSourceHash(sources);
 	}
 
 	function hashShort(h: string) {
 		return h ? h.slice(0, 12) + '…' : '—';
 	}
-
 </script>
 
 <Toolbar title="Ledger Cache">
@@ -158,7 +159,6 @@
 	{/snippet}
 </Toolbar>
 <main class="mx-auto max-w-xl space-y-6 p-4">
-
 	<!-- Section 1: Ledger Instance -->
 	<section>
 		<h2 class="text-base font-semibold mb-3 opacity-70 uppercase tracking-wide">Ledger Instance</h2>
@@ -166,10 +166,14 @@
 		<!-- Loaded indicator -->
 		<div class="mb-3 flex items-center gap-3 rounded-md border bg-base-200 px-4 py-3">
 			<span
-				class="inline-block h-3 w-3 flex-shrink-0 rounded-full"
-				class:bg-green-500={isLoaded && !loading}
-				class:bg-red-500={!isLoaded && !loading}
-				class:bg-yellow-400={loading}
+				class={[
+					'inline-block h-3 w-3 flex-shrink-0 rounded-full',
+					{
+						'bg-green-500': isLoaded && !loading,
+						'bg-red-500': !isLoaded && !loading,
+						'bg-yellow-400': loading
+					}
+				]}
 				title={loading ? 'Loading…' : isLoaded ? 'Ledger loaded' : 'Ledger not loaded'}
 			></span>
 			<span class="flex-1 text-sm">
@@ -193,7 +197,11 @@
 			<button class="btn btn-primary btn-sm" onclick={handleSerialize} disabled={isWorking}>
 				Serialize → OPFS
 			</button>
-			<button class="btn btn-secondary btn-sm" onclick={handleDeserialize} disabled={isWorking || cacheSize === null}>
+			<button
+				class="btn btn-secondary btn-sm"
+				onclick={handleDeserialize}
+				disabled={isWorking || cacheSize === null}
+			>
 				Deserialize ← OPFS
 			</button>
 			<button class="btn btn-outline btn-sm" onclick={handleReset} disabled={isWorking}>
@@ -237,10 +245,19 @@
 
 		<!-- OPFS actions -->
 		<div class="flex flex-wrap gap-2">
-			<button class="btn btn-outline btn-sm" onclick={handleCalculateHash} disabled={isWorking} title="Hash all .bean source files currently in OPFS">
+			<button
+				class="btn btn-outline btn-sm"
+				onclick={handleCalculateHash}
+				disabled={isWorking}
+				title="Hash all .bean source files currently in OPFS"
+			>
 				Hash source files
 			</button>
-			<button class="btn btn-outline btn-error btn-sm" onclick={handleDeleteCache} disabled={isWorking}>
+			<button
+				class="btn btn-outline btn-error btn-sm"
+				onclick={handleDeleteCache}
+				disabled={isWorking}
+			>
 				Delete cache
 			</button>
 		</div>

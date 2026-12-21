@@ -223,8 +223,7 @@
 							type="password"
 							bind:value={password}
 							onchange={saveSettings}
-							class="input input-bordered md:flex-1"
-							class:input-error={passwordRequired}
+							class={['input input-bordered md:flex-1', { 'input-error': passwordRequired }]}
 							aria-required={passwordRequired}
 						/>
 					</div>

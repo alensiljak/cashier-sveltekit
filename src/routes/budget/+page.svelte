@@ -358,7 +358,7 @@
 	}
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Budget">
 		{#snippet actions()}
 			<HelpButton topic="budget" />
@@ -439,9 +439,9 @@
 			class="flex items-center justify-end gap-2 border-t border-base-300 px-4 py-2 text-sm font-medium"
 		>
 			<span class="text-base-content/60">Total:</span>
-			<span class={totalActual > totalBudgeted ? 'text-error' : ''}
-				>{formatAmount(totalActual)}</span
-			>
+			<span class={totalActual > totalBudgeted ? 'text-error' : ''}>
+				{formatAmount(totalActual)}
+			</span>
 			<span class="text-base-content/40">/</span>
 			<span>{formatAmount(totalBudgeted)}</span>
 			<span class="text-base-content/50">{currency}</span>

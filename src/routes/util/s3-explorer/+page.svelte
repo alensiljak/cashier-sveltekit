@@ -303,8 +303,10 @@
 						<tbody>
 							{#each rows as row (row.name)}
 								<tr
-									class="hover:bg-base-300 has-[.btn-error:hover]:bg-error/20"
-									class:cursor-pointer={row.isDirectory}
+									class={[
+										'hover:bg-base-300 has-[.btn-error:hover]:bg-error/20',
+										{ 'cursor-pointer': row.isDirectory }
+									]}
 									onclick={() => open(row)}
 								>
 									<td class="font-mono text-sm">

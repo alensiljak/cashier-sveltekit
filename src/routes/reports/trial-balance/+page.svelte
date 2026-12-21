@@ -251,22 +251,28 @@
 		{#if node.children.length > 0}
 			<div>
 				<button
-					class="flex w-full cursor-pointer items-center gap-2 rounded py-1.5 pr-2 hover:bg-base-200"
-					class:opacity-50={node.closed}
+					class={[
+						'flex w-full cursor-pointer items-center gap-2 rounded py-1.5 pr-2 hover:bg-base-200',
+						{ 'opacity-50': node.closed }
+					]}
 					style="padding-left: {0.5 + node.depth}rem"
 					onclick={() => (node.expanded = !node.expanded)}
 				>
 					<span
-						class="w-3 shrink-0 text-xs text-base-content/40 transition-transform"
-						class:rotate-90={node.expanded}>▶</span
+						class={[
+							'w-3 shrink-0 text-xs text-base-content/40 transition-transform',
+							{ 'rotate-90': node.expanded }
+						]}
 					>
+						▶
+					</span>
 					<span class="flex-1 text-left text-sm font-medium">{node.name}</span>
-					<span class="w-24 shrink-0 text-right font-mono text-sm tabular-nums"
-						>{debit ? formatAmount(debit) : ''}</span
-					>
-					<span class="w-24 shrink-0 text-right font-mono text-sm tabular-nums"
-						>{credit ? formatAmount(credit) : ''}</span
-					>
+					<span class="w-24 shrink-0 text-right font-mono text-sm tabular-nums">
+						{debit ? formatAmount(debit) : ''}
+					</span>
+					<span class="w-24 shrink-0 text-right font-mono text-sm tabular-nums">
+						{credit ? formatAmount(credit) : ''}
+					</span>
 				</button>
 				{#if node.expanded}
 					<div>
@@ -278,19 +284,21 @@
 			</div>
 		{:else}
 			<button
-				class="flex w-full cursor-pointer items-center gap-2 rounded py-1.5 pr-2 hover:bg-base-200"
-				class:opacity-50={node.closed}
+				class={[
+					'flex w-full cursor-pointer items-center gap-2 rounded py-1.5 pr-2 hover:bg-base-200',
+					{ 'opacity-50': node.closed }
+				]}
 				style="padding-left: {0.5 + node.depth}rem"
 				onclick={() => goto(`/accounts/account-xacts/${encodeURIComponent(node.fullName)}`)}
 			>
 				<span class="w-3 shrink-0"></span>
 				<span class="flex-1 text-left text-sm">{node.name}</span>
-				<span class="w-24 shrink-0 text-right font-mono text-sm tabular-nums"
-					>{debit ? formatAmount(debit) : ''}</span
-				>
-				<span class="w-24 shrink-0 text-right font-mono text-sm tabular-nums"
-					>{credit ? formatAmount(credit) : ''}</span
-				>
+				<span class="w-24 shrink-0 text-right font-mono text-sm tabular-nums">
+					{debit ? formatAmount(debit) : ''}
+				</span>
+				<span class="w-24 shrink-0 text-right font-mono text-sm tabular-nums">
+					{credit ? formatAmount(credit) : ''}
+				</span>
 			</button>
 		{/if}
 	{/if}
@@ -315,18 +323,18 @@
 		>
 			<span class="text-base-content/60">Total {section.title}</span>
 			<span class="flex gap-0">
-				<span class="w-24 shrink-0 text-right font-mono tabular-nums"
-					>{section.debitTotal ? formatAmount(section.debitTotal) : ''}</span
-				>
-				<span class="w-24 shrink-0 text-right font-mono tabular-nums"
-					>{section.creditTotal ? formatAmount(section.creditTotal) : ''}</span
-				>
+				<span class="w-24 shrink-0 text-right font-mono tabular-nums">
+					{section.debitTotal ? formatAmount(section.debitTotal) : ''}
+				</span>
+				<span class="w-24 shrink-0 text-right font-mono tabular-nums">
+					{section.creditTotal ? formatAmount(section.creditTotal) : ''}
+				</span>
 			</span>
 		</div>
 	</div>
 {/snippet}
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Trial Balance">
 		{#snippet menuItems()}
 			<label class="btn btn-primary flex w-full flex-row border-0 cursor-pointer">
@@ -380,12 +388,12 @@
 			>
 				<span>Total ({baseCurrency})</span>
 				<span class="flex gap-0">
-					<span class="w-24 shrink-0 text-right font-mono tabular-nums"
-						>{formatAmount(totalDebit)}</span
-					>
-					<span class="w-24 shrink-0 text-right font-mono tabular-nums"
-						>{formatAmount(totalCredit)}</span
-					>
+					<span class="w-24 shrink-0 text-right font-mono tabular-nums">
+						{formatAmount(totalDebit)}
+					</span>
+					<span class="w-24 shrink-0 text-right font-mono tabular-nums">
+						{formatAmount(totalCredit)}
+					</span>
 				</span>
 			</div>
 			{#if Math.round((totalDebit - totalCredit) * 100) !== 0}

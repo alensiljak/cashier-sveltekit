@@ -89,10 +89,17 @@
 		const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
 		const std = Math.sqrt(vals.reduce((s, v) => s + (v - mean) ** 2, 0) / vals.length);
 		const threshold = 1.5 * std;
-		return items.map((m) => ({ ...m, isOutlier: m.total > 0 && Math.abs(m.total - mean) > threshold }));
+		return items.map((m) => ({
+			...m,
+			isOutlier: m.total > 0 && Math.abs(m.total - mean) > threshold
+		}));
 	}
 
-	function txSearchUrl(accountPattern: string, monthKey: string | undefined = undefined, singleDate: string | undefined = undefined): string {
+	function txSearchUrl(
+		accountPattern: string,
+		monthKey: string | undefined = undefined,
+		singleDate: string | undefined = undefined
+	): string {
 		const params = new URLSearchParams({ account: accountPattern });
 		if (singleDate) {
 			params.set('dateFrom', singleDate);
@@ -152,7 +159,7 @@
 				// Skip held quantities (shares, fund units) — CONVERT multiplies their units
 				// by the current market price, producing wildly inflated amounts. Money is
 				// whatever the book marks `fiat: TRUE` (see #lib/services/fiatCurrencies).
-				const origCurrency = currencyIdx !== -1 ? String(row[currencyIdx] ?? '') : currency ?? '';
+				const origCurrency = currencyIdx !== -1 ? String(row[currencyIdx] ?? '') : (currency ?? '');
 				if (!isMoney(fiat, origCurrency)) continue;
 
 				const dateStr = toDateStr(row[dateIdx]);
@@ -185,7 +192,13 @@
 								amount
 							};
 						});
-					return { key, label, total: days.reduce((s, d) => s + d.amount, 0), days, isOutlier: false };
+					return {
+						key,
+						label,
+						total: days.reduce((s, d) => s + d.amount, 0),
+						days,
+						isOutlier: false
+					};
 				});
 			}
 
@@ -207,7 +220,7 @@
 	onMount(() => loadData());
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Income Statement" />
 
 	<div class="flex items-center gap-3 border-b border-base-300 px-4 py-2">
@@ -270,21 +283,27 @@
 												></div>
 											</div>
 											<span
-												class="w-20 text-right font-mono text-sm tabular-nums"
-												class:text-warning={month.isOutlier}>{month.total.toFixed(2)}</span
+												class={[
+													'w-20 text-right font-mono text-sm tabular-nums',
+													{ 'text-warning': month.isOutlier }
+												]}
 											>
+												{month.total.toFixed(2)}
+											</span>
 											<span
 												class="text-xs text-base-content/40 transition-transform group-open:rotate-90"
-												>▶</span
 											>
+												▶
+											</span>
 										</div>
 									</summary>
 									<div class="mb-2 ml-4 flex flex-col">
 										<a
 											href={txSearchUrl('^Income', month.key)}
 											class="px-2 py-1 text-xs text-primary hover:underline"
-											>All transactions — {month.label}</a
 										>
+											All transactions — {month.label}
+										</a>
 										{#each month.days as day}
 											<a
 												href={txSearchUrl('^Income', undefined, day.date)}
@@ -327,21 +346,27 @@
 												></div>
 											</div>
 											<span
-												class="w-20 text-right font-mono text-sm tabular-nums"
-												class:text-warning={month.isOutlier}>{month.total.toFixed(2)}</span
+												class={[
+													'w-20 text-right font-mono text-sm tabular-nums',
+													{ 'text-warning': month.isOutlier }
+												]}
 											>
+												{month.total.toFixed(2)}
+											</span>
 											<span
 												class="text-xs text-base-content/40 transition-transform group-open:rotate-90"
-												>▶</span
 											>
+												▶
+											</span>
 										</div>
 									</summary>
 									<div class="mb-2 ml-4 flex flex-col">
 										<a
 											href={txSearchUrl('^Expenses', month.key)}
 											class="px-2 py-1 text-xs text-primary hover:underline"
-											>All transactions — {month.label}</a
 										>
+											All transactions — {month.label}
+										</a>
 										{#each month.days as day}
 											<a
 												href={txSearchUrl('^Expenses', undefined, day.date)}

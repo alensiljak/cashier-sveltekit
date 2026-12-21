@@ -108,17 +108,17 @@
 				<input
 					type="password"
 					autocomplete="off"
-					class="input input-bordered w-full"
-					class:input-error={!!error}
-					placeholder={mode === 'set' ? `At least ${MIN_SECURITY_KEY_LENGTH} characters` : 'Security key'}
+					class={['input input-bordered w-full', { 'input-error': !!error }]}
+					placeholder={mode === 'set'
+						? `At least ${MIN_SECURITY_KEY_LENGTH} characters`
+						: 'Security key'}
 					bind:value={key}
 				/>
 				{#if mode === 'set'}
 					<input
 						type="password"
 						autocomplete="off"
-						class="input input-bordered w-full"
-						class:input-error={!!error}
+						class={['input input-bordered w-full', { 'input-error': !!error }]}
 						placeholder="Enter it again"
 						bind:value={confirm}
 					/>

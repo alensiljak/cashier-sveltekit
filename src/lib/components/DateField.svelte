@@ -35,9 +35,9 @@
 
 <div class="flex items-center">
 	<CalendarIcon class="h-5 w-5 mr-2 opacity-70" />
-	<button type="button" class="btn btn-ghost h-11 w-11 p-0" onclick={() => shiftDate(-1)}
-		><ChevronLeftIcon class="h-4 w-4" /></button
-	>
+	<button type="button" class="btn btn-ghost h-11 w-11 p-0" onclick={() => shiftDate(-1)}>
+		<ChevronLeftIcon class="h-4 w-4" />
+	</button>
 	<div class="relative flex-1">
 		<button
 			type="button"
@@ -46,10 +46,10 @@
 		>
 			{formattedDate}
 		</button>
-		<span class="field-label" class:field-label-floated={!!value}>{label}</span>
+		<span class={['field-label', { 'field-label-floated': !!value }]}>{label}</span>
 		<input bind:this={dateInputEl} title={label} type="date" class="sr-only" bind:value />
 	</div>
-	<button type="button" class="btn btn-ghost h-11 w-11 p-0" onclick={() => shiftDate(1)}
-		><ChevronRightIcon class="h-4 w-4" /></button
-	>
+	<button type="button" class="btn btn-ghost h-11 w-11 p-0" onclick={() => shiftDate(1)}>
+		<ChevronRightIcon class="h-4 w-4" />
+	</button>
 </div>

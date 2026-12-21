@@ -97,9 +97,7 @@
 			if (!result?.errors?.length) {
 				const accountIdx = (result?.columns ?? []).indexOf('account');
 				if (accountIdx !== -1) {
-					allAccounts = (result?.rows ?? []).map((row) =>
-						String((row as any[])[accountIdx] ?? '')
-					);
+					allAccounts = (result?.rows ?? []).map((row) => String((row as any[])[accountIdx] ?? ''));
 				}
 			}
 			// If an account is selected but not in the list (maybe it's closed), still try to use it
@@ -142,7 +140,8 @@
 				const cols = result?.columns ?? [];
 				const rows = result?.rows ?? [];
 				const valIdx = cols.indexOf('value');
-				const balance = valIdx !== -1 && rows.length > 0 ? parseValue((rows[0] as any[])[valIdx]) : 0;
+				const balance =
+					valIdx !== -1 && rows.length > 0 ? parseValue((rows[0] as any[])[valIdx]) : 0;
 
 				entries.push({ key, label, endDate, balance });
 			}
@@ -164,7 +163,7 @@
 	});
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Running Balance" />
 
 	<div class="border-b border-base-300 px-4 py-2">
@@ -198,7 +197,10 @@
 		{:else if monthEntries.length > 0}
 			<div class="mb-4 flex items-baseline justify-between">
 				<span class="text-sm font-medium text-base-content/60">Current balance</span>
-				<span class="font-mono text-lg tabular-nums">{formatAmount(latestBalance)} {baseCurrency}</span>
+				<span class="font-mono text-lg tabular-nums">
+					{formatAmount(latestBalance)}
+					{baseCurrency}
+				</span>
 			</div>
 
 			<RunningBalanceChart {months} balances={balanceData} currency={baseCurrency} />
@@ -212,7 +214,9 @@
 				{/each}
 			</div>
 		{:else}
-			<div class="py-12 text-center text-base-content/50 text-sm">No data available for this account.</div>
+			<div class="py-12 text-center text-base-content/50 text-sm">
+				No data available for this account.
+			</div>
 		{/if}
 	</section>
 </main>

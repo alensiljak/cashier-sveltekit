@@ -287,9 +287,10 @@
 			<button
 				type="button"
 				title="Mark as incomplete / needs review"
-				class="join-item btn btn-sm"
-				class:btn-warning={$xact.flag === '!'}
-				class:btn-outline={$xact.flag !== '!'}
+				class={[
+					'join-item btn btn-sm',
+					{ 'btn-warning': $xact.flag === '!', 'btn-outline': $xact.flag !== '!' }
+				]}
 				onclick={() => ($xact.flag = '!')}
 			>
 				<TriangleAlertIcon class="h-4 w-4" />
@@ -298,9 +299,10 @@
 			<button
 				type="button"
 				title="Mark as complete"
-				class="join-item btn btn-sm"
-				class:btn-success={$xact.flag === '*'}
-				class:btn-outline={$xact.flag !== '*'}
+				class={[
+					'join-item btn btn-sm',
+					{ 'btn-success': $xact.flag === '*', 'btn-outline': $xact.flag !== '*' }
+				]}
 				disabled={hasPlaceholder}
 				onclick={() => ($xact.flag = '*')}
 			>
@@ -323,16 +325,15 @@
 		{/if}
 		<button
 			type="button"
-			class="btn btn-sm btn-outline"
-			class:btn-active={metadataExpanded}
+			class={['btn btn-sm btn-outline', { 'btn-active': metadataExpanded }]}
 			onclick={() => (metadataExpanded = !metadataExpanded)}
 		>
 			<TagsIcon class="h-4 w-4" />
-			<span
-				>Meta{$xact?.meta && Object.keys($xact.meta).length > 0
+			<span>
+				Meta{$xact?.meta && Object.keys($xact.meta).length > 0
 					? ` (${Object.keys($xact.meta).length})`
-					: ''}</span
-			>
+					: ''}
+			</span>
 		</button>
 	</div>
 	{#if metadataExpanded}

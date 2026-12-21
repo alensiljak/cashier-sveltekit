@@ -197,15 +197,13 @@
 							{#if FORM_IMPORTERS.includes(importer.id)}
 								<div class="join">
 									<button
-										class="btn btn-xs join-item"
-										class:btn-active={!jsonMode}
+										class={['btn btn-xs join-item', { 'btn-active': !jsonMode }]}
 										onclick={showForm}
 									>
 										Form
 									</button>
 									<button
-										class="btn btn-xs join-item"
-										class:btn-active={jsonMode}
+										class={['btn btn-xs join-item', { 'btn-active': jsonMode }]}
 										onclick={() => (jsonMode = true)}
 									>
 										JSON
@@ -274,9 +272,9 @@
 									{/if}
 									{#if configured}
 										{#if importer.id === 'ibkr'}
-												<IbkrDownload />
-											{/if}
-											{#if importer.usesRules}
+											<IbkrDownload />
+										{/if}
+										{#if importer.usesRules}
 											<a class="btn btn-sm" href="/importers/rules?importer={importer.id}">
 												Rules ({allRules(configs[importer.id] as RuleConfig).length})
 											</a>

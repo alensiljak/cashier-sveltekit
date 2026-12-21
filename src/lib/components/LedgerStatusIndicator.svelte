@@ -39,14 +39,13 @@
 	});
 </script>
 
-<span class="status-slot" class:shown={phase !== 'hidden'} aria-live="polite">
+<span class={['status-slot', { shown: phase !== 'hidden' }]} aria-live="polite">
 	{#if phase === 'loading'}
 		<span class="dot" title="Loading ledger…"></span>
 		<span class="sr-only">Loading ledger</span>
 	{:else if phase === 'ready' || phase === 'fading'}
 		<svg
-			class="check"
-			class:fading={phase === 'fading'}
+			class={['check', { fading: phase === 'fading' }]}
 			viewBox="0 0 24 24"
 			width="28"
 			height="28"

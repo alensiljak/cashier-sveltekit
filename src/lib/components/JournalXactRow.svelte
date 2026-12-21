@@ -39,7 +39,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<article onclick={onRowClicked} class:cursor-pointer={linksEnabled}>
+<article onclick={onRowClicked} class={{ 'cursor-pointer': linksEnabled }}>
 	{#if xact.balanceAssertion}
 		<AssertionLine
 			date={xact.date ?? ''}
@@ -49,57 +49,72 @@
 			extra={badge}
 		/>
 	{:else}
-	<!-- date / payee / narration — inline flow; hanging indent aligns wrapped lines with postings -->
-	<div class="pl-6" style="text-indent: -1.5rem">
-		<time class="opacity-85">{xact.date}</time>
-		{#if xact.flag === '!'} <WarningTriangleIcon class="size-4 inline-block align-text-bottom" />{/if}
-		{xact.payee || xact.note}{#if xact.payee && xact.note}
-		<span class="opacity-50">· {xact.note}</span>{/if}
-		{#if badge} <span class="badge badge-xs ml-3 border-0 bg-base-content/45 h-3.5 px-1.5 text-[0.625rem] leading-none font-bold text-black align-middle whitespace-nowrap" style="text-indent: 0" title={badgeTitle}>{badge}</span>{/if}</div>
+		<!-- date / payee / narration — inline flow; hanging indent aligns wrapped lines with postings -->
+		<div class="pl-6" style="text-indent: -1.5rem">
+			<time class="opacity-85">{xact.date}</time>
+			{#if xact.flag === '!'}
+				<WarningTriangleIcon class="size-4 inline-block align-text-bottom" />{/if}
+			{xact.payee || xact.note}{#if xact.payee && xact.note}
+				<span class="opacity-50">· {xact.note}</span>{/if}
+			{#if badge}
+				<span
+					class="badge badge-xs ml-3 border-0 bg-base-content/45 h-3.5 px-1.5 text-[0.625rem] leading-none font-bold text-black align-middle whitespace-nowrap"
+					style="text-indent: 0"
+					title={badgeTitle}
+				>
+					{badge}
+				</span>{/if}
+		</div>
 
-	<!-- postings -->
-	{#if xact.postings}
-		<div class="pl-6 leading-4">
-			{#each xact.postings as posting (posting)}
-				{const cost = $derived(formatPostingCost(posting))}
-				{const price = $derived(formatPostingPrice(posting))}
-				{const sep = $derived(posting.account.indexOf(':'))}
-				<div class="flex opacity-85">
-					<data class="flex min-w-0 flex-auto overflow-hidden text-sm">
-						{#if sep === -1}
-							<span class="overflow-hidden text-ellipsis whitespace-nowrap">{posting.account}</span>
-						{:else}
-							<span class="shrink-0">{posting.account.slice(0, sep + 1)}</span>
-							<span class="min-w-0 overflow-hidden whitespace-nowrap text-ellipsis [direction:rtl]">{posting.account.slice(sep + 1)}</span>
-						{/if}
-					</data>
-					<div class="flex flex-row items-baseline gap-4 ml-auto shrink-0">
-						{#if cost}
-							<data class="text-xs opacity-45 font-mono">{cost}</data>
-						{/if}
-						{#if price}
-							<data class="text-xs opacity-45 font-mono">{price}</data>
-						{/if}
-						<data class={getAmountColour(posting.amount as number)}>
-							{formatNumbers ? formatAmount(posting.amount as number) : posting.amount}
-							{posting.currency}
+		<!-- postings -->
+		{#if xact.postings}
+			<div class="pl-6 leading-4">
+				{#each xact.postings as posting (posting)}
+					{const cost = $derived(formatPostingCost(posting))}
+					{const price = $derived(formatPostingPrice(posting))}
+					{const sep = $derived(posting.account.indexOf(':'))}
+					<div class="flex opacity-85">
+						<data class="flex min-w-0 flex-auto overflow-hidden text-sm">
+							{#if sep === -1}
+								<span class="overflow-hidden text-ellipsis whitespace-nowrap">
+									{posting.account}
+								</span>
+							{:else}
+								<span class="shrink-0">{posting.account.slice(0, sep + 1)}</span>
+								<span
+									class="min-w-0 overflow-hidden whitespace-nowrap text-ellipsis [direction:rtl]"
+								>
+									{posting.account.slice(sep + 1)}
+								</span>
+							{/if}
 						</data>
+						<div class="flex flex-row items-baseline gap-4 ml-auto shrink-0">
+							{#if cost}
+								<data class="text-xs opacity-45 font-mono">{cost}</data>
+							{/if}
+							{#if price}
+								<data class="text-xs opacity-45 font-mono">{price}</data>
+							{/if}
+							<data class={getAmountColour(posting.amount as number)}>
+								{formatNumbers ? formatAmount(posting.amount as number) : posting.amount}
+								{posting.currency}
+							</data>
+						</div>
 					</div>
-				</div>
-			{/each}
-		</div>
-	{/if}
+				{/each}
+			</div>
+		{/if}
 
-	<!-- metadata -->
-	{#if xact.meta && Object.keys(xact.meta).length > 0}
-		<div class="pl-6 leading-4 opacity-70">
-			{#each Object.entries(xact.meta) as [key, value] (key)}
-				<div class="flex flex-row gap-1 text-xs">
-					<data class="font-mono">{key}:</data>
-					<data class="truncate">{value}</data>
-				</div>
-			{/each}
-		</div>
-	{/if}
+		<!-- metadata -->
+		{#if xact.meta && Object.keys(xact.meta).length > 0}
+			<div class="pl-6 leading-4 opacity-70">
+				{#each Object.entries(xact.meta) as [key, value] (key)}
+					<div class="flex flex-row gap-1 text-xs">
+						<data class="font-mono">{key}:</data>
+						<data class="truncate">{value}</data>
+					</div>
+				{/each}
+			</div>
+		{/if}
 	{/if}
 </article>

@@ -235,18 +235,26 @@
 		{#if node.children.length > 0}
 			<div>
 				<button
-					class="flex w-full cursor-pointer items-center gap-2 rounded py-1.5 pr-2 hover:bg-base-200"
-					class:opacity-50={node.closed}
+					class={[
+						'flex w-full cursor-pointer items-center gap-2 rounded py-1.5 pr-2 hover:bg-base-200',
+						{ 'opacity-50': node.closed }
+					]}
 					style="padding-left: {0.5 + node.depth}rem"
 					onclick={() => (node.expanded = !node.expanded)}
 				>
 					<span
-						class="w-3 shrink-0 text-xs text-base-content/40 transition-transform"
-						class:rotate-90={node.expanded}
-					>▶</span>
+						class={[
+							'w-3 shrink-0 text-xs text-base-content/40 transition-transform',
+							{ 'rotate-90': node.expanded }
+						]}
+					>
+						▶
+					</span>
 					<span class="flex-1 text-left text-sm font-medium">{node.name}</span>
 					{#if showBase}
-						<span class="font-mono text-sm tabular-nums">{formatAmount(node.value)}&nbsp;{baseCurrency}</span>
+						<span class="font-mono text-sm tabular-nums">
+							{formatAmount(node.value)}&nbsp;{baseCurrency}
+						</span>
 					{:else}
 						<MultiCurrencyBalance
 							balances={node.position}
@@ -266,15 +274,19 @@
 			</div>
 		{:else}
 			<button
-				class="flex w-full cursor-pointer items-center gap-2 rounded py-1.5 pr-2 hover:bg-base-200"
-				class:opacity-50={node.closed}
+				class={[
+					'flex w-full cursor-pointer items-center gap-2 rounded py-1.5 pr-2 hover:bg-base-200',
+					{ 'opacity-50': node.closed }
+				]}
 				style="padding-left: {0.5 + node.depth}rem"
 				onclick={() => goto(`/accounts/account-xacts/${encodeURIComponent(node.fullName)}`)}
 			>
 				<span class="w-3 shrink-0"></span>
 				<span class="flex-1 text-left text-sm">{node.name}</span>
 				{#if showBase}
-					<span class="font-mono text-sm tabular-nums">{formatAmount(node.value)}&nbsp;{baseCurrency}</span>
+					<span class="font-mono text-sm tabular-nums">
+						{formatAmount(node.value)}&nbsp;{baseCurrency}
+					</span>
 				{:else}
 					<MultiCurrencyBalance
 						balances={node.position}
@@ -302,23 +314,35 @@
 				{/each}
 			</div>
 		{/if}
-		<div class="flex items-baseline justify-between border-t border-base-300 pt-1 text-sm font-medium">
+		<div
+			class="flex items-baseline justify-between border-t border-base-300 pt-1 text-sm font-medium"
+		>
 			<span class="text-base-content/60">Total {section.title}</span>
 			<span class="font-mono tabular-nums">{formatAmount(section.total)}&nbsp;{baseCurrency}</span>
 		</div>
 	</div>
 {/snippet}
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Balance Sheet">
 		{#snippet menuItems()}
 			<label class="btn btn-primary flex w-full flex-row border-0 cursor-pointer">
 				<span class="grow text-start font-normal">Show empty</span>
-				<input type="checkbox" class="toggle toggle-sm bg-transparent bg-none" bind:checked={showEmpty} onchange={loadData} />
+				<input
+					type="checkbox"
+					class="toggle toggle-sm bg-transparent bg-none"
+					bind:checked={showEmpty}
+					onchange={loadData}
+				/>
 			</label>
 			<label class="btn btn-primary flex w-full flex-row border-0 cursor-pointer">
 				<span class="grow text-start font-normal">Show closed</span>
-				<input type="checkbox" class="toggle toggle-sm bg-transparent bg-none" bind:checked={showClosed} onchange={loadData} />
+				<input
+					type="checkbox"
+					class="toggle toggle-sm bg-transparent bg-none"
+					bind:checked={showClosed}
+					onchange={loadData}
+				/>
 			</label>
 		{/snippet}
 	</Toolbar>
@@ -352,7 +376,9 @@
 
 			<div class="flex items-baseline justify-between px-1 py-1 text-sm">
 				<span class="text-base-content/60">Current Earnings</span>
-				<span class="font-mono tabular-nums">{formatAmount(currentEarnings)}&nbsp;{baseCurrency}</span>
+				<span class="font-mono tabular-nums">
+					{formatAmount(currentEarnings)}&nbsp;{baseCurrency}
+				</span>
 			</div>
 		{/if}
 	</section>

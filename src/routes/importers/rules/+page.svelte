@@ -88,8 +88,7 @@
 		{#snippet row(rule, i)}
 			<button
 				type="button"
-				class="flex min-w-0 grow items-center gap-2 text-left"
-				class:opacity-50={rule.disabled}
+				class={['flex min-w-0 grow items-center gap-2 text-left', { 'opacity-50': rule.disabled }]}
 				onclick={() => edit(i)}
 			>
 				<span class="w-7 shrink-0 text-xs opacity-50">#{i + 1}</span>

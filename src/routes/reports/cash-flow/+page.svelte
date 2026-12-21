@@ -10,11 +10,7 @@
 		type TimeRangeState
 	} from '#lib/components/TimeRangeSelector.svelte';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
-	import {
-		isMoney,
-		loadFiatCurrencies,
-		type FiatCurrencies
-	} from '#lib/services/fiatCurrencies';
+	import { isMoney, loadFiatCurrencies, type FiatCurrencies } from '#lib/services/fiatCurrencies';
 	import { SettingKeys, settings } from '#lib/settings';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import { formatAmount } from '#lib/utils/formatter';
@@ -225,7 +221,7 @@
 	onMount(loadAccounts);
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Cash Flow">
 		{#snippet actions()}
 			<HelpButton topic="report-cash-flow" />
@@ -256,15 +252,17 @@
 	<div class="px-4 pt-3">
 		<div class="join">
 			<button
-				class="btn btn-sm join-item"
-				class:btn-active={metric === 'activity'}
-				onclick={() => setMetric('activity')}>Activity</button
+				class={['btn btn-sm join-item', { 'btn-active': metric === 'activity' }]}
+				onclick={() => setMetric('activity')}
 			>
+				Activity
+			</button>
 			<button
-				class="btn btn-sm join-item"
-				class:btn-active={metric === 'balance'}
-				onclick={() => setMetric('balance')}>Balance</button
+				class={['btn btn-sm join-item', { 'btn-active': metric === 'balance' }]}
+				onclick={() => setMetric('balance')}
 			>
+				Balance
+			</button>
 		</div>
 	</div>
 

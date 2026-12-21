@@ -85,7 +85,11 @@
 						}
 					: undefined,
 				plugins: {
-					legend: { display: true, position: 'bottom', labels: { font: { size: 11 }, boxWidth: 12 } },
+					legend: {
+						display: true,
+						position: 'bottom',
+						labels: { font: { size: 11 }, boxWidth: 12 }
+					},
 					tooltip: {
 						callbacks: {
 							label: (c) => ` ${c.dataset.label}: ${Number(c.raw).toFixed(2)}`
@@ -106,6 +110,6 @@
 	});
 </script>
 
-<div class="relative w-full" style="height: 24rem" class:cursor-pointer={!!onclick}>
+<div class={['relative w-full', { 'cursor-pointer': !!onclick }]} style="height: 24rem">
 	<canvas bind:this={canvas}></canvas>
 </div>

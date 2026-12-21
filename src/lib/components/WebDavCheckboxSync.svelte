@@ -208,7 +208,10 @@
 
 {#snippet modifiedAt(remoteMod: Date | null)}
 	{#if remoteMod}
-		<span class="flex items-center gap-1 text-xs text-base-content/50" title="Changed in the folder">
+		<span
+			class="flex items-center gap-1 text-xs text-base-content/50"
+			title="Changed in the folder"
+		>
 			<CloudIcon size={12} class="text-base-content/40" />
 			{remoteMod.toLocaleString()}
 		</span>
@@ -282,8 +285,10 @@
 			</div>
 			{#if webdavUrl}
 				<div
-					class:hidden={!devicesOpen}
-					class="rounded-box bg-base-100 p-3 shadow-sm border border-base-300"
+					class={[
+						'rounded-box bg-base-100 p-3 shadow-sm border border-base-300',
+						{ hidden: !devicesOpen }
+					]}
 				>
 					<YdocDevices
 						bind:this={ydocDevices}
@@ -308,11 +313,19 @@
 
 	<!-- Primary actions -->
 	<section class="flex gap-3 justify-center">
-		<button class="btn btn-primary" disabled={noneSelected || isUploading || filesBusy} onclick={upload}>
+		<button
+			class="btn btn-primary"
+			disabled={noneSelected || isUploading || filesBusy}
+			onclick={upload}
+		>
 			{#if isUploading}<span class="loading loading-spinner loading-sm"></span>{/if}
 			Upload
 		</button>
-		<button class="btn btn-outline" disabled={noneSelected || isDownloading || filesBusy} onclick={download}>
+		<button
+			class="btn btn-outline"
+			disabled={noneSelected || isDownloading || filesBusy}
+			onclick={download}
+		>
 			{#if isDownloading}<span class="loading loading-spinner loading-sm"></span>{/if}
 			Download
 		</button>

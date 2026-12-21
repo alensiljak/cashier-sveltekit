@@ -288,8 +288,10 @@
 					<div class="flex items-start gap-3 py-2">
 						<input
 							type="checkbox"
-							class="checkbox checkbox-primary checkbox-sm not-checked:bg-transparent mt-1"
-							class:opacity-60={row.matchedWith && !row.selected}
+							class={[
+								'checkbox checkbox-primary checkbox-sm not-checked:bg-transparent mt-1',
+								{ 'opacity-60': row.matchedWith && !row.selected }
+							]}
 							aria-label="Import this transaction"
 							bind:checked={row.selected}
 						/>

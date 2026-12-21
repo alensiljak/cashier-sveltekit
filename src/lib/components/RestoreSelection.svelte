@@ -51,7 +51,7 @@
 		{#each sections as section (section)}
 			{const present = $derived(held.includes(section))}
 			<li>
-				<label class="flex cursor-pointer items-start gap-2" class:opacity-50={!present}>
+				<label class={['flex cursor-pointer items-start gap-2', { 'opacity-50': !present }]}>
 					<input
 						type="checkbox"
 						class="checkbox checkbox-sm mt-1"

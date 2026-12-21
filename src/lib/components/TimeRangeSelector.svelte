@@ -75,11 +75,7 @@
 		unitsBetween
 	} from '#lib/utils/dates';
 	import { untrack } from 'svelte';
-	import {
-		GRANULARITIES,
-		defaultGranularity,
-		type Granularity
-	} from '#lib/utils/periodBuckets';
+	import { GRANULARITIES, defaultGranularity, type Granularity } from '#lib/utils/periodBuckets';
 	import { ISODATEFORMAT } from '#lib/constants';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
@@ -303,9 +299,10 @@
 		{#each visiblePeriods as preset (preset.key)}
 			<button
 				type="button"
-				class="btn btn-xs"
-				class:btn-primary={selectedChip === preset.key}
-				class:btn-ghost={selectedChip !== preset.key}
+				class={[
+					'btn btn-xs',
+					{ 'btn-primary': selectedChip === preset.key, 'btn-ghost': selectedChip !== preset.key }
+				]}
 				onclick={() => selectChip(preset.key)}
 			>
 				{preset.chipLabel}
@@ -319,10 +316,14 @@
 			{#each GRANULARITIES as g}
 				<button
 					type="button"
-					class="btn btn-xs"
-					class:btn-primary={granularity === g.key}
-					class:btn-outline={granularity === g.key && granularityOverride === null}
-					class:btn-ghost={granularity !== g.key}
+					class={[
+						'btn btn-xs',
+						{
+							'btn-primary': granularity === g.key,
+							'btn-outline': granularity === g.key && granularityOverride === null,
+							'btn-ghost': granularity !== g.key
+						}
+					]}
 					aria-pressed={granularity === g.key}
 					onclick={() => pickGranularity(g.key)}
 				>

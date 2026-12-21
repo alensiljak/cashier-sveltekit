@@ -174,7 +174,8 @@
 
 			await tick();
 			if (listContainer) {
-				listContainer.scrollTop = listContainer.scrollHeight - previousScrollHeight + previousScrollTop;
+				listContainer.scrollTop =
+					listContainer.scrollHeight - previousScrollHeight + previousScrollTop;
 			}
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
@@ -203,18 +204,15 @@
 			amount: 0,
 			currency: '',
 			rledgerId: xact.id,
-			isDevice: false,
+			isDevice: false
 		});
 	}
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Full Journal" />
 
-	<section
-		class="grow overflow-y-auto touch-pan-y px-2 py-2"
-		bind:this={listContainer}
-	>
+	<section class="grow overflow-y-auto touch-pan-y px-2 py-2" bind:this={listContainer}>
 		{#if isLoading}
 			<div class="flex justify-center py-8">
 				<span class="loading loading-spinner loading-md"></span>

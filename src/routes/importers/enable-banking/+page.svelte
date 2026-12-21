@@ -436,8 +436,10 @@
 										{const cached = $derived(balances[row.key])}
 										{const balance = $derived(displayBalance(cached?.balances))}
 										<tr
-											class="cursor-pointer hover:bg-base-300"
-											class:bg-base-300={selectedKey === row.key}
+											class={[
+												'cursor-pointer hover:bg-base-300',
+												{ 'bg-base-300': selectedKey === row.key }
+											]}
 											onclick={() => selectAccount(row.key)}
 										>
 											<td>

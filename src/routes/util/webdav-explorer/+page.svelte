@@ -249,8 +249,10 @@
 						<tbody>
 							{#each sorted as entry (entry.name)}
 								<tr
-									class="hover:bg-base-300 has-[.btn-error:hover]:bg-error/20"
-									class:cursor-pointer={entry.isDirectory}
+									class={[
+										'hover:bg-base-300 has-[.btn-error:hover]:bg-error/20',
+										{ 'cursor-pointer': entry.isDirectory }
+									]}
 									onclick={() => open(entry)}
 								>
 									<td class="font-mono text-sm">

@@ -170,38 +170,40 @@
 
 					<div class="form-control md:flex-row md:items-center md:gap-3">
 						<label class="label md:w-40 md:flex-shrink-0" for="s3-key-id">
-							<span class="label-text"
-								>Access key ID{#if keyIdRequired}<span class="text-error">
-										(required)</span
-									>{/if}</span
-							>
+							<span class="label-text">
+								Access key ID{#if keyIdRequired}<span class="text-error"> (required)</span>{/if}
+							</span>
 						</label>
 						<input
 							id="s3-key-id"
 							type="text"
 							autocomplete="off"
 							bind:value={cfg.accessKeyId}
-							class="input input-bordered font-mono text-sm md:flex-1"
-							class:input-error={keyIdRequired}
+							class={[
+								'input input-bordered font-mono text-sm md:flex-1',
+								{ 'input-error': keyIdRequired }
+							]}
 							aria-required={keyIdRequired}
 						/>
 					</div>
 
 					<div class="form-control mt-2 md:mt-0 md:flex-row md:items-center md:gap-3">
 						<label class="label md:w-40 md:flex-shrink-0" for="s3-secret">
-							<span class="label-text"
-								>Secret access key{#if secretRequired}<span class="text-error">
-										(required)</span
-									>{/if}</span
-							>
+							<span class="label-text">
+								Secret access key{#if secretRequired}<span class="text-error">
+										(required)
+									</span>{/if}
+							</span>
 						</label>
 						<input
 							id="s3-secret"
 							type="password"
 							autocomplete="off"
 							bind:value={cfg.secretAccessKey}
-							class="input input-bordered font-mono text-sm md:flex-1"
-							class:input-error={secretRequired}
+							class={[
+								'input input-bordered font-mono text-sm md:flex-1',
+								{ 'input-error': secretRequired }
+							]}
 							aria-required={secretRequired}
 						/>
 					</div>
@@ -240,9 +242,9 @@
 					<h2 class="card-title text-lg">Instructions</h2>
 					<ul class="list-disc list-inside space-y-1 text-sm opacity-80">
 						<li>
-							Cloudflare R2 endpoint: <code class="text-xs"
-								>https://&lt;account-id&gt;.r2.cloudflarestorage.com</code
-							>, region <code class="text-xs">auto</code>.
+							Cloudflare R2 endpoint: <code class="text-xs">
+								https://&lt;account-id&gt;.r2.cloudflarestorage.com
+							</code>, region <code class="text-xs">auto</code>.
 						</li>
 						<li>
 							Create an API token limited to this one bucket. The credentials stay on this device

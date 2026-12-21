@@ -144,7 +144,8 @@
 	}
 
 	function handleSliceClick(slice: Slice) {
-		if (slice.hasChildren) drillTo([...view.path, slice.key]); // includes the "Other" group
+		if (slice.hasChildren)
+			drillTo([...view.path, slice.key]); // includes the "Other" group
 		else handleBarClick(slice.key);
 	}
 
@@ -260,7 +261,7 @@
 	}
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Expense Categories">
 		{#snippet actions()}
 			<!-- Filter toggle: always visible; icon shows what clicking will do -->
@@ -299,9 +300,10 @@
 		/>
 		<div class="ml-auto flex gap-1">
 			<button
-				class="btn btn-sm btn-square"
-				class:btn-primary={chartType === 'bar'}
-				class:btn-ghost={chartType !== 'bar'}
+				class={[
+					'btn btn-sm btn-square',
+					{ 'btn-primary': chartType === 'bar', 'btn-ghost': chartType !== 'bar' }
+				]}
 				aria-pressed={chartType === 'bar'}
 				onclick={() => setChartType('bar')}
 				title="Bar chart"
@@ -309,9 +311,10 @@
 				<ChartBar size={16} />
 			</button>
 			<button
-				class="btn btn-sm btn-square"
-				class:btn-primary={chartType === 'donut'}
-				class:btn-ghost={chartType !== 'donut'}
+				class={[
+					'btn btn-sm btn-square',
+					{ 'btn-primary': chartType === 'donut', 'btn-ghost': chartType !== 'donut' }
+				]}
 				aria-pressed={chartType === 'donut'}
 				onclick={() => setChartType('donut')}
 				title="Donut chart"
@@ -326,27 +329,31 @@
 		<div class="flex flex-wrap items-center gap-2 border-b border-base-300 px-4 py-2">
 			<div class="join" role="group" aria-label="Account depth">
 				<button
-					class="join-item btn btn-xs"
-					class:btn-primary={depth === 2}
-					onclick={() => setDepth(2)}>Level 2</button
+					class={['join-item btn btn-xs', { 'btn-primary': depth === 2 }]}
+					onclick={() => setDepth(2)}
 				>
+					Level 2
+				</button>
 				<button
-					class="join-item btn btn-xs"
-					class:btn-primary={depth === 'all'}
-					onclick={() => setDepth('all')}>All accounts</button
+					class={['join-item btn btn-xs', { 'btn-primary': depth === 'all' }]}
+					onclick={() => setDepth('all')}
 				>
+					All accounts
+				</button>
 			</div>
 			<div class="join ml-auto" role="group" aria-label="Label style">
 				<button
-					class="join-item btn btn-xs"
-					class:btn-primary={labelMode === 'legend'}
-					onclick={() => setLabelMode('legend')}>Legend</button
+					class={['join-item btn btn-xs', { 'btn-primary': labelMode === 'legend' }]}
+					onclick={() => setLabelMode('legend')}
 				>
+					Legend
+				</button>
 				<button
-					class="join-item btn btn-xs"
-					class:btn-primary={labelMode === 'ring'}
-					onclick={() => setLabelMode('ring')}>Labels</button
+					class={['join-item btn btn-xs', { 'btn-primary': labelMode === 'ring' }]}
+					onclick={() => setLabelMode('ring')}
 				>
+					Labels
+				</button>
 			</div>
 			{#if view.path.length > 0}
 				<nav class="flex w-full flex-wrap items-center gap-1 text-sm" aria-label="Drill path">

@@ -52,7 +52,8 @@
 	const money = (n: number) =>
 		n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 	const pct = (n: number) => `${n < 1 ? n.toFixed(1) : Math.round(n)}%`;
-	const clip = (s: string) => (s.length > MAX_LABEL_CHARS ? `${s.slice(0, MAX_LABEL_CHARS - 1)}…` : s);
+	const clip = (s: string) =>
+		s.length > MAX_LABEL_CHARS ? `${s.slice(0, MAX_LABEL_CHARS - 1)}…` : s;
 
 	/** Draws slice names (and %) around the outside of the ring. */
 	function ringLabelPlugin(items: Slice[]): Plugin<'doughnut'> {
@@ -154,7 +155,7 @@
 </script>
 
 <div data-testid="donut" data-label-mode={labels}>
-	<div class="relative" class:cursor-pointer={!!onslice} style="height: {chartHeight}">
+	<div class={['relative', { 'cursor-pointer': !!onslice }]} style="height: {chartHeight}">
 		<canvas bind:this={canvas}></canvas>
 		<!-- Center total; pointer-events-none so taps still reach the ring -->
 		<div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">

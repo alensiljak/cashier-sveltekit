@@ -127,8 +127,7 @@
 </script>
 
 <div
-	class="relative"
-	class:cursor-pointer={!!onclick}
+	class={['relative', { 'cursor-pointer': !!onclick }]}
 	style="height: max(24rem, calc({labels.length} * 2rem + 4rem))"
 >
 	<canvas bind:this={canvas}></canvas>

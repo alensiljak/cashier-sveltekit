@@ -79,7 +79,7 @@
 		<span class="field-label">Account</span>
 	</div>
 
-	<div class="flex flex-row items-end gap-1" class:mb-2={!isAdvanced}>
+	<div class={['flex flex-row items-end gap-1', { 'mb-2': !isAdvanced }]}>
 		<button
 			type="button"
 			class="btn btn-outline btn-primary-content btn-square"

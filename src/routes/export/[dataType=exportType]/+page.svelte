@@ -165,9 +165,10 @@
 
 		<!-- action buttons -->
 		<div
-			class="my-3 grid gap-3 py-3"
-			class:grid-cols-3={canUseWebShare}
-			class:grid-cols-2={!canUseWebShare}
+			class={[
+				'my-3 grid gap-3 py-3',
+				{ 'grid-cols-3': canUseWebShare, 'grid-cols-2': !canUseWebShare }
+			]}
 		>
 			<!-- copy to clipboard -->
 			<button class="btn btn-primary w-full" onclick={onCopyClick}>

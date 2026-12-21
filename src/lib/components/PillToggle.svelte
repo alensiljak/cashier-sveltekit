@@ -19,9 +19,10 @@
 <div class="join {className}">
 	{#each options as opt}
 		<button
-			class="btn btn-sm join-item"
-			class:btn-primary={value === opt.value}
-			class:btn-ghost={value !== opt.value}
+			class={[
+				'btn btn-sm join-item',
+				{ 'btn-primary': value === opt.value, 'btn-ghost': value !== opt.value }
+			]}
 			onclick={() => select(opt.value)}
 		>
 			{opt.label}

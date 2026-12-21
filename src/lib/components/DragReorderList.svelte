@@ -121,8 +121,10 @@
 			<div
 				role="listitem"
 				data-item
-				class="border-base-content/20 flex items-center gap-3 border-b px-3 py-2"
-				class:opacity-20={isDragging && i === dragCurIndex}
+				class={[
+					'border-base-content/20 flex items-center gap-3 border-b px-3 py-2',
+					{ 'opacity-20': isDragging && i === dragCurIndex }
+				]}
 			>
 				<button
 					type="button"

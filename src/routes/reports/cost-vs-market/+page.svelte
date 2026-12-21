@@ -82,7 +82,8 @@
 
 			const rootAccount = await settings.get<string>(SettingKeys.rootInvestmentAccount);
 			if (!rootAccount) {
-				error = 'Root investment account not set. Configure it in Settings → Asset Allocation first.';
+				error =
+					'Root investment account not set. Configure it in Settings → Asset Allocation first.';
 				monthEntries = [];
 				return;
 			}
@@ -132,7 +133,7 @@
 	onMount(() => loadData());
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Cost vs. Market Value" />
 
 	<YearPeriodSelector bind:selectedPeriod onChange={() => loadData()} disabled={isLoading} />
@@ -159,9 +160,10 @@
 			<div class="mb-4 flex items-baseline justify-between">
 				<span class="text-sm font-medium text-base-content/60">Unrealized gain/loss</span>
 				<span
-					class="font-mono text-lg tabular-nums"
-					class:text-success={latestGainLoss >= 0}
-					class:text-error={latestGainLoss < 0}
+					class={[
+						'font-mono text-lg tabular-nums',
+						{ 'text-success': latestGainLoss >= 0, 'text-error': latestGainLoss < 0 }
+					]}
 				>
 					{formatAmount(latestGainLoss)}
 					{baseCurrency} ({latestGainLossPct.toFixed(1)}%)
@@ -171,7 +173,9 @@
 			<CostVsMarketChart {months} costBasis={costBasisData} marketValue={marketValueData} />
 
 			<div class="mt-4 flex flex-col divide-y divide-base-200">
-				<div class="flex items-center justify-between py-2 text-xs font-medium text-base-content/50">
+				<div
+					class="flex items-center justify-between py-2 text-xs font-medium text-base-content/50"
+				>
 					<span>Month</span>
 					<div class="flex gap-6">
 						<span>Cost</span>

@@ -405,8 +405,10 @@
 						<h6 class="h6 flex items-center gap-2">
 							• <a
 								href={`/commodities/detail?symbol=${encodeURIComponent(stock.name)}`}
-								class="link link-primary">{stock.name}</a
+								class="link link-primary"
 							>
+								{stock.name}
+							</a>
 							{#if stock.loading}
 								<Loader class="h-4 w-4 animate-spin" />
 							{/if}
@@ -421,13 +423,13 @@
 						{:else if stock.analysis}
 							<div class="ms-3">
 								Yield <span class="text-base-content/40 text-xs">(all-time)</span>:
-								<span class={Formatter.getColourForYield(stock.analysis.yield)}
-									>{stock.analysis.yield}</span
-								>
+								<span class={Formatter.getColourForYield(stock.analysis.yield)}>
+									{stock.analysis.yield}
+								</span>
 								Gain/Loss <span class="text-base-content/40 text-xs">(all-time)</span>:
-								<span class={Formatter.getColourForGainLoss(stock.analysis.gainloss)}
-									>{stock.analysis.gainloss}</span
-								>
+								<span class={Formatter.getColourForGainLoss(stock.analysis.gainloss)}>
+									{stock.analysis.gainloss}
+								</span>
 								IRR <span class="text-base-content/40 text-xs">(period)</span>:
 								{#if irrBySymbol[stock.name]?.loading}
 									<span class="loading loading-spinner loading-xs"></span>
@@ -435,9 +437,10 @@
 									{const irrData = $derived(irrBySymbol[stock.name])}
 									{const irrPct = $derived(irrData.irrPct as number)}
 									<span
-										class="font-mono tabular-nums"
-										class:text-success={irrPct >= 0}
-										class:text-error={irrPct < 0}
+										class={[
+											'font-mono tabular-nums',
+											{ 'text-success': irrPct >= 0, 'text-error': irrPct < 0 }
+										]}
 									>
 										{irrPct.toFixed(1)}%
 									</span>
@@ -448,9 +451,9 @@
 										</span>
 									{/if}
 								{:else if irrBySymbol[stock.name]?.irrError}
-									<span class="text-base-content/40 text-sm"
-										>{irrBySymbol[stock.name].irrError}</span
-									>
+									<span class="text-base-content/40 text-sm">
+										{irrBySymbol[stock.name].irrError}
+									</span>
 								{/if}
 							</div>
 						{/if}
@@ -563,42 +566,43 @@
 							{const ac = $derived(data.assetClass)}
 							<table class="mt-1 border-collapse">
 								<tbody>
-									<tr class="border-b"
-										><td class="pr-4 py-0.5 opacity-60">fullname</td><td>{ac.fullname}</td></tr
-									>
-									<tr class="border-b"
-										><td class="pr-4 py-0.5 opacity-60">allocation (target %)</td><td
-											>{ac.allocation}</td
-										></tr
-									>
-									<tr class="border-b"
-										><td class="pr-4 py-0.5 opacity-60">allocatedValue</td><td
-											>{ac.allocatedValue?.toString()} {ac.currency}</td
-										></tr
-									>
-									<tr class="border-b"
-										><td class="pr-4 py-0.5 opacity-60">currentValue</td><td
-											>{ac.currentValue?.toString()} {ac.currency}</td
-										></tr
-									>
-									<tr class="border-b"
-										><td class="pr-4 py-0.5 opacity-60">currentAllocation %</td><td
-											>{ac.currentAllocation}</td
-										></tr
-									>
-									<tr class="border-b"
-										><td class="pr-4 py-0.5 opacity-60">diff (pp)</td><td>{ac.diff}</td></tr
-									>
-									<tr class="border-b"
-										><td class="pr-4 py-0.5 opacity-60">diffAmount</td><td>{ac.diffAmount}</td></tr
-									>
-									<tr class="border-b"
-										><td class="pr-4 py-0.5 opacity-60">diffPerc %</td><td>{ac.diffPerc}</td></tr
-									>
-									<tr class="border-b"
-										><td class="pr-4 py-0.5 opacity-60">symbols</td><td>{ac.symbols?.join(', ')}</td
-										></tr
-									>
+									<tr class="border-b">
+										<td class="pr-4 py-0.5 opacity-60">fullname</td><td>{ac.fullname}</td>
+									</tr>
+									<tr class="border-b">
+										<td class="pr-4 py-0.5 opacity-60">allocation (target %)</td><td>
+											{ac.allocation}
+										</td>
+									</tr>
+									<tr class="border-b">
+										<td class="pr-4 py-0.5 opacity-60">allocatedValue</td><td>
+											{ac.allocatedValue?.toString()}
+											{ac.currency}
+										</td>
+									</tr>
+									<tr class="border-b">
+										<td class="pr-4 py-0.5 opacity-60">currentValue</td><td>
+											{ac.currentValue?.toString()}
+											{ac.currency}
+										</td>
+									</tr>
+									<tr class="border-b">
+										<td class="pr-4 py-0.5 opacity-60">currentAllocation %</td><td>
+											{ac.currentAllocation}
+										</td>
+									</tr>
+									<tr class="border-b">
+										<td class="pr-4 py-0.5 opacity-60">diff (pp)</td><td>{ac.diff}</td>
+									</tr>
+									<tr class="border-b">
+										<td class="pr-4 py-0.5 opacity-60">diffAmount</td><td>{ac.diffAmount}</td>
+									</tr>
+									<tr class="border-b">
+										<td class="pr-4 py-0.5 opacity-60">diffPerc %</td><td>{ac.diffPerc}</td>
+									</tr>
+									<tr class="border-b">
+										<td class="pr-4 py-0.5 opacity-60">symbols</td><td>{ac.symbols?.join(', ')}</td>
+									</tr>
 								</tbody>
 							</table>
 						{/if}

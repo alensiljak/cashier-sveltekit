@@ -168,8 +168,10 @@
 				<span class="text-sm">When the payee or reference matches</span>
 				<input
 					type="text"
-					class="input input-bordered w-full font-mono text-sm"
-					class:input-error={form.match !== '' && !isValidPattern(form.match)}
+					class={[
+						'input input-bordered w-full font-mono text-sm',
+						{ 'input-error': form.match !== '' && !isValidPattern(form.match) }
+					]}
 					bind:value={form.match}
 					spellcheck="false"
 				/>
@@ -216,8 +218,10 @@
 				<button
 					class="btn btn-ghost text-error"
 					disabled={saving}
-					onclick={() => (confirmDelete = true)}>Delete</button
+					onclick={() => (confirmDelete = true)}
 				>
+					Delete
+				</button>
 			{/if}
 			<span class="flex-1"></span>
 			<button class="btn" disabled={saving} onclick={() => returnTo(backTo)}>Cancel</button>

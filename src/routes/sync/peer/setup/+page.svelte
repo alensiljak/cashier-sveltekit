@@ -165,8 +165,10 @@
 				</p>
 				<textarea
 					bind:value={iceInput}
-					class="textarea textarea-bordered h-32 w-full font-mono text-xs"
-					class:textarea-error={iceError}
+					class={[
+						'textarea textarea-bordered h-32 w-full font-mono text-xs',
+						{ 'textarea-error': iceError }
+					]}
 					placeholder={'[{"urls": "turn:...", "username": "...", "credential": "..."}]'}
 					spellcheck="false"
 					autocomplete="off"

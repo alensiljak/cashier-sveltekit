@@ -123,15 +123,17 @@
 	<div class="lg:hidden shrink-0 flex items-center justify-center bg-primary py-1.5">
 		<div class="view-toggle">
 			<button
-				class="view-toggle-btn"
-				class:active={viewMode === 'allocation'}
-				onclick={() => (viewMode = 'allocation')}>%</button
+				class={['view-toggle-btn', { active: viewMode === 'allocation' }]}
+				onclick={() => (viewMode = 'allocation')}
 			>
+				%
+			</button>
 			<button
-				class="view-toggle-btn"
-				class:active={viewMode === 'value'}
-				onclick={() => (viewMode = 'value')}>###</button
+				class={['view-toggle-btn', { active: viewMode === 'value' }]}
+				onclick={() => (viewMode = 'value')}
 			>
+				###
+			</button>
 		</div>
 	</div>
 
@@ -143,44 +145,57 @@
 					<th
 						colspan="3"
 						class="text-center border-r{viewMode !== 'allocation' ? ' hidden' : ''} lg:table-cell"
-						>Allocation</th
 					>
-					<th colspan="3" class="text-center{viewMode !== 'value' ? ' hidden' : ''} lg:table-cell"
-						>Value</th
-					>
+						Allocation
+					</th>
+					<th colspan="3" class="text-center{viewMode !== 'value' ? ' hidden' : ''} lg:table-cell">
+						Value
+					</th>
 				</tr>
 				<tr>
 					<th class="table-cell-fit px-2 text-center">Asset Class</th>
 					<th
 						class="table-cell-fit px-2 text-center{viewMode !== 'allocation'
 							? ' hidden'
-							: ''} lg:table-cell">Target</th
+							: ''} lg:table-cell"
 					>
+						Target
+					</th>
 					<th
 						class="table-cell-fit px-2 text-center{viewMode !== 'allocation'
 							? ' hidden'
-							: ''} lg:table-cell">Current</th
+							: ''} lg:table-cell"
 					>
+						Current
+					</th>
 					<th
 						class="table-cell-fit px-2 text-center{viewMode !== 'allocation'
 							? ' hidden'
-							: ''} lg:table-cell">Diff %</th
+							: ''} lg:table-cell"
 					>
+						Diff %
+					</th>
 					<th
 						class="table-cell-fit px-2 text-center{viewMode !== 'value'
 							? ' hidden'
-							: ''} lg:table-cell">Allocated</th
+							: ''} lg:table-cell"
 					>
+						Allocated
+					</th>
 					<th
 						class="table-cell-fit pr-2 pl-5 text-center{viewMode !== 'value'
 							? ' hidden'
-							: ''} lg:table-cell">Current</th
+							: ''} lg:table-cell"
 					>
+						Current
+					</th>
 					<th
 						class="table-cell-fit px-2 text-center{viewMode !== 'value'
 							? ' hidden'
-							: ''} lg:table-cell">Difference</th
+							: ''} lg:table-cell"
 					>
+						Difference
+					</th>
 				</tr>
 			</thead>
 			<tbody>

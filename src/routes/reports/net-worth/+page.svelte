@@ -99,7 +99,8 @@
 				const cols = result?.columns ?? [];
 				const rows = result?.rows ?? [];
 				const valIdx = cols.indexOf('value');
-				const netWorth = valIdx !== -1 && rows.length > 0 ? parseValue((rows[0] as any[])[valIdx]) : 0;
+				const netWorth =
+					valIdx !== -1 && rows.length > 0 ? parseValue((rows[0] as any[])[valIdx]) : 0;
 
 				entries.push({ key, label, netWorth });
 			}
@@ -115,14 +116,10 @@
 	onMount(() => loadData());
 </script>
 
-<main class="flex h-screen flex-col" class:cursor-wait={isLoading}>
+<main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Net Worth" />
 
-	<YearPeriodSelector
-		bind:selectedPeriod
-		onChange={() => loadData()}
-		disabled={isLoading}
-	/>
+	<YearPeriodSelector bind:selectedPeriod onChange={() => loadData()} disabled={isLoading} />
 
 	<section class="grow overflow-y-auto touch-pan-y px-4 py-4">
 		{#if isLoading}
@@ -136,7 +133,10 @@
 		{:else if monthEntries.length > 0}
 			<div class="mb-4 flex items-baseline justify-between">
 				<span class="text-sm font-medium text-base-content/60">Current net worth</span>
-				<span class="font-mono text-lg tabular-nums">{formatAmount(latestNetWorth)} {baseCurrency}</span>
+				<span class="font-mono text-lg tabular-nums">
+					{formatAmount(latestNetWorth)}
+					{baseCurrency}
+				</span>
 			</div>
 
 			<NetWorthChart {months} netWorth={netWorthData} />
