@@ -31,5 +31,5 @@ None. The existing `expenses-report` spec is unaffected; no other specs exist ye
 - `src/routes/postings/editor/+page.svelte` — amount field gets the same overlay; Calculator button and its `selectionMetadata` round-trip removed.
 - `src/routes/calculator/+page.svelte` — refactored to reuse the extracted calculator component; page flow and `selectionMetadata` contract unchanged for other callers.
 - New shared component(s) under `src/lib/components/` for the calculator keypad and its overlay.
-- `src/lib/components/XactEditor.svelte` — the `selectionType: 'amount'` branch of `handleEntitySelection` becomes unused by the posting editors but is retained for other callers.
+- `src/lib/components/XactEditor.svelte` — the `selectionType: 'amount'` branch of `handleEntitySelection` was confirmed dead (the only remaining setter is `bal-adj`, which handles its own return) and removed.
 - No changes to the working-set store, CRDT sync, or data model.

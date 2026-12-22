@@ -220,22 +220,6 @@
 				// todo: validateCurrencies();
 				break;
 			}
-
-			case 'amount':
-				// Handle amount selection from calculator
-				if (
-					$selectionMetadata.selectedId !== undefined &&
-					typeof $selectionMetadata.selectedId === 'number'
-				) {
-					const amount = $selectionMetadata.selectedId as number;
-					const index = $selectionMetadata.postingIndex;
-
-					if (index !== undefined && $xact?.postings[index]) {
-						$xact.postings[index].amount = amount;
-					}
-				}
-
-				break;
 		}
 
 		// reset the selection mode

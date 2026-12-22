@@ -8,7 +8,7 @@
     through the real WASM engine in-thread); the full-ledger worker is mocked
     at the LedgerWorkerClient boundary (tests/helpers/renderRoute.ts).
 */
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
@@ -115,8 +115,14 @@ describe('transaction entry flow (/tx -> /accounts -> save -> /journal)', () => 
 		await pickAccount(0, 'Expenses:Groceries');
 
 		const withAmount = render(TxPage);
-		const amountFields = withAmount.getAllByTitle('Amount', { exact: true });
-		await fireEvent.input(amountFields[0], { target: { value: '45.5' } });
+		// amount entry goes through the keypad overlay: tap the read-only
+		// amount field, enter the digits, confirm with OK
+		await fireEvent.click(withAmount.getAllByTitle('Amount', { exact: true })[0]);
+		const keypad = within(withAmount.getByRole('dialog', { name: 'Amount keypad' }));
+		for (const name of ['4', '5', 'Decimal point', '5']) {
+			await fireEvent.click(keypad.getByRole('button', { name }));
+		}
+		await fireEvent.click(keypad.getByRole('button', { name: 'OK' }));
 		withAmount.unmount();
 
 		await pickAccount(1, 'Assets:Bank:Checking');

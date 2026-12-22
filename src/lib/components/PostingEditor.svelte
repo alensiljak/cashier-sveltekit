@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { xact, postingEditorIndex } from '#lib/data/mainStore';
+	import AmountKeypad from '#lib/components/AmountKeypad.svelte';
 	import DiffIcon from '@lucide/svelte/icons/diff';
 	import PencilLineIcon from '@lucide/svelte/icons/pencil-line';
 	import { onMount } from 'svelte';
@@ -19,10 +20,10 @@
 		onAmountChanged
 	}: Props = $props();
 
-	let amountInput: HTMLInputElement;
 	let amountFieldColor = $derived(
 		($xact?.postings[index].amount as number) < 0 ? 'bg-secondary/20' : 'bg-primary/20'
 	);
+	let isKeypadOpen = $state(false);
 	let currencyInput: HTMLInputElement;
 	let isAdvanced = $derived(
 		$xact?.postings[index]?.costAmount != null || $xact?.postings[index]?.priceAmount != null
@@ -53,11 +54,22 @@
 	}
 
 	/**
-	 * Change amount sign.
+	 * Change amount sign. A blank amount stays blank (auto-balance).
 	 */
 	function changeSign() {
-		let amount = $xact.postings[index].amount || 0;
+		const amount = $xact.postings[index].amount;
+		if (amount == null) return;
 		$xact.postings[index].amount = amount * -1;
+
+		if (onAmountChanged) {
+			onAmountChanged();
+		}
+	}
+
+	/** Commit the keypad entry to the posting amount; null clears it to blank. */
+	function onKeypadConfirm(value: number | null) {
+		$xact.postings[index].amount = value ?? undefined;
+		isKeypadOpen = false;
 
 		if (onAmountChanged) {
 			onAmountChanged();
@@ -92,12 +104,17 @@
 			<input
 				title="Amount"
 				placeholder=" "
-				type="number"
-				class={`field-material peer w-full px-1 pt-4 pb-1 text-right text-lg ${amountFieldColor}`}
+				type="text"
+				readonly
+				class={`field-material peer w-full px-1 pt-4 pb-1 text-right text-lg cursor-pointer ${amountFieldColor}`}
 				bind:value={$xact.postings[index].amount}
-				bind:this={amountInput}
-				onfocus={() => amountInput.select()}
-				oninput={onAmountChanged}
+				onclick={() => (isKeypadOpen = true)}
+				onkeydown={(e) => {
+					if (e.key === 'Enter' || e.key === ' ') {
+						e.preventDefault();
+						isKeypadOpen = true;
+					}
+				}}
 			/>
 			<span class="field-label">Amount</span>
 		</div>
@@ -127,5 +144,13 @@
 
 	{#if isAdvanced}
 		<div class="mb-2 px-1 pt-1 font-mono text-xs opacity-60">{costPriceText}</div>
+	{/if}
+
+	{#if isKeypadOpen}
+		<AmountKeypad
+			initialValue={$xact.postings[index].amount ?? undefined}
+			onConfirm={onKeypadConfirm}
+			onCancel={() => (isKeypadOpen = false)}
+		/>
 	{/if}
 </section>

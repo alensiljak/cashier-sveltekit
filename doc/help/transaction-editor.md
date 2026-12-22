@@ -32,7 +32,7 @@ Each posting row has:
 - **Account** — read-only; tapping it opens [Accounts](/help/accounts) in selection mode.
 - A pencil button that opens an advanced editor for cost and price/lot details.
 - A sign-toggle button (+/-) that flips the amount's sign.
-- **Amount** — tapping it selects the whole value so typing a new number replaces it outright; a calculator button next to it opens a calculator to compute the value instead.
+- **Amount** — read-only; tapping it (or pressing Enter/Space while it is focused) opens an in-app keypad overlay to enter or compute the value. Confirm with OK or Enter to commit; cancel with Escape, the Cancel button, or by tapping outside. Confirming an empty entry clears the amount back to blank (auto-balance).
 - **Currency** — automatically uppercased as you type.
 
 ## Metadata

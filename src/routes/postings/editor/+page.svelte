@@ -1,8 +1,8 @@
 <script lang="ts">
 	import Fab from '#lib/components/FAB.svelte';
 	import Toolbar from '#lib/components/Toolbar.svelte';
+	import AmountKeypad from '#lib/components/AmountKeypad.svelte';
 	import { xact, selectionMetadata, postingEditorIndex } from '#lib/data/mainStore';
-	import CalculatorIcon from '@lucide/svelte/icons/calculator';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import DiffIcon from '@lucide/svelte/icons/diff';
 	import ListIcon from '@lucide/svelte/icons/list';
@@ -18,19 +18,6 @@
 		if (!$xact) {
 			goto('/');
 			return;
-		}
-
-		if (
-			$selectionMetadata?.selectionType === 'amount' &&
-			typeof $selectionMetadata.selectedId === 'number' &&
-			typeof $selectionMetadata.postingIndex === 'number'
-		) {
-			const amount = $selectionMetadata.selectedId;
-			const postingIndex = $selectionMetadata.postingIndex;
-			if ($xact.postings[postingIndex]) {
-				$xact.postings[postingIndex].amount = amount;
-			}
-			selectionMetadata.set(undefined);
 		}
 
 		if (
@@ -60,6 +47,7 @@
 	);
 	let isDeleteConfirmationOpen = $state(false);
 	let isOverwriteConfirmationOpen = $state(false);
+	let isKeypadOpen = $state(false);
 
 	function onFab() {
 		history.back();
@@ -109,26 +97,15 @@
 
 	function changeSign() {
 		if (!posting) return;
-		const amount = $xact.postings[index].amount || 0;
+		const amount = $xact.postings[index].amount;
+		if (amount == null) return; // blank stays blank for auto-balance
 		$xact.postings[index].amount = amount * -1;
 	}
 
-	/**
-	 * Open calculator to enter amount
-	 */
-	async function openCalculator() {
-		const meta = new SelectionModeMetadata();
-		meta.postingIndex = index;
-		meta.selectionType = 'amount';
-
-		const currentAmount = $xact.postings[index].amount;
-		if (currentAmount !== undefined && currentAmount !== null) {
-			meta.initialValue = currentAmount;
-		}
-
-		selectionMetadata.set(meta);
-
-		await goto('/calculator');
+	/** Commit the keypad entry to the posting amount; null clears it to blank. */
+	function onKeypadConfirm(value: number | null) {
+		$xact.postings[index].amount = value ?? undefined;
+		isKeypadOpen = false;
 	}
 
 	function clearCost() {
@@ -215,10 +192,18 @@
 					</button>
 					<input
 						id="amount"
-						type="number"
+						type="text"
+						readonly
 						placeholder="Amount"
-						class={`input flex-1 rounded text-right ${amountFieldColor}`}
+						class={`input flex-1 rounded text-right cursor-pointer ${amountFieldColor}`}
 						bind:value={$xact.postings[index].amount}
+						onclick={() => (isKeypadOpen = true)}
+						onkeydown={(e) => {
+							if (e.key === 'Enter' || e.key === ' ') {
+								e.preventDefault();
+								isKeypadOpen = true;
+							}
+						}}
 					/>
 					<input
 						type="text"
@@ -228,17 +213,6 @@
 						oninput={() =>
 							($xact.postings[index].currency = $xact.postings[index].currency?.toUpperCase())}
 					/>
-				</div>
-				<div class="mt-2">
-					<button
-						type="button"
-						class="btn btn-outline btn-primary-content"
-						onclick={openCalculator}
-						title="Open calculator"
-					>
-						<CalculatorIcon class="h-4 w-4" />
-						Calculator
-					</button>
 				</div>
 			</div>
 
@@ -358,6 +332,14 @@
 		</section>
 	{/if}
 </main>
+
+{#if isKeypadOpen && posting}
+	<AmountKeypad
+		initialValue={$xact.postings[index].amount ?? undefined}
+		onConfirm={onKeypadConfirm}
+		onCancel={() => (isKeypadOpen = false)}
+	/>
+{/if}
 
 <input type="checkbox" class="modal-toggle" bind:checked={isDeleteConfirmationOpen} />
 <dialog class="modal">

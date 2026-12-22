@@ -34,7 +34,10 @@ describe('PostingEditor', () => {
 		const { getByTitle } = render(PostingEditor, { props: { index: 0 } });
 
 		expect((getByTitle('Account') as HTMLInputElement).value).toBe('Assets:Cash');
-		expect((getByTitle('Amount') as HTMLInputElement).value).toBe('20');
+		const amount = getByTitle('Amount') as HTMLInputElement;
+		expect(amount.value).toBe('20');
+		// Read-only is what guarantees the system keyboard never appears.
+		expect(amount.readOnly).toBe(true);
 		expect((getByTitle('Currency') as HTMLInputElement).value).toBe('EUR');
 	});
 
@@ -102,5 +105,88 @@ describe('PostingEditor', () => {
 		expect((positive.getByTitle('Amount') as HTMLInputElement).className).toContain(
 			'bg-primary/20'
 		);
+	});
+
+	it('opens the keypad when the amount field is tapped, without changing the amount', async () => {
+		const utils = render(PostingEditor, { props: { index: 0 } });
+
+		await fireEvent.click(utils.getByTitle('Amount'));
+
+		expect(utils.getByRole('dialog', { name: 'Amount keypad' })).toBeTruthy();
+		expect(get(xact).postings[0].amount).toBe(20);
+	});
+
+	it('commits the keypad entry only on confirm', async () => {
+		const onAmountChanged = vi.fn();
+		const utils = render(PostingEditor, { props: { index: 0, onAmountChanged } });
+
+		await fireEvent.click(utils.getByTitle('Amount'));
+		await fireEvent.click(utils.getByRole('button', { name: '4' }));
+		await fireEvent.click(utils.getByRole('button', { name: '2' }));
+
+		// typing alone must not touch the store
+		expect(get(xact).postings[0].amount).toBe(20);
+		expect(onAmountChanged).not.toHaveBeenCalled();
+
+		await fireEvent.click(utils.getByRole('button', { name: 'OK' }));
+
+		expect(get(xact).postings[0].amount).toBe(42);
+		expect(onAmountChanged).toHaveBeenCalledOnce();
+		expect(utils.queryByRole('dialog')).toBeNull();
+	});
+
+	it('leaves the amount unchanged when the keypad is canceled', async () => {
+		const utils = render(PostingEditor, { props: { index: 0 } });
+
+		await fireEvent.click(utils.getByTitle('Amount'));
+		await fireEvent.click(utils.getByRole('button', { name: '9' }));
+		await fireEvent.click(utils.getByRole('button', { name: 'Cancel' }));
+
+		expect(get(xact).postings[0].amount).toBe(20);
+		expect(utils.queryByRole('dialog')).toBeNull();
+	});
+
+	it('prefills the keypad with the current amount', async () => {
+		const utils = render(PostingEditor, { props: { index: 0 } });
+
+		await fireEvent.click(utils.getByTitle('Amount'));
+
+		await vi.waitFor(() => {
+			const display = utils.container.querySelector('[aria-live="polite"]');
+			expect(display?.textContent).toBe('20');
+		});
+	});
+
+	it('opens the keypad from the keyboard (Enter on the focused amount field)', async () => {
+		const utils = render(PostingEditor, { props: { index: 0 } });
+
+		await fireEvent.keyDown(utils.getByTitle('Amount'), { key: 'Enter' });
+
+		expect(utils.getByRole('dialog', { name: 'Amount keypad' })).toBeTruthy();
+		expect(get(xact).postings[0].amount).toBe(20);
+	});
+
+	it('clears the amount to blank when an empty entry is confirmed', async () => {
+		const onAmountChanged = vi.fn();
+		const utils = render(PostingEditor, { props: { index: 0, onAmountChanged } });
+
+		await fireEvent.click(utils.getByTitle('Amount'));
+		await fireEvent.click(utils.getByRole('button', { name: 'Clear' }));
+		await fireEvent.click(utils.getByRole('button', { name: 'OK' }));
+
+		// Blank (undefined) restores auto-balance semantics; not zero.
+		expect(get(xact).postings[0].amount).toBeUndefined();
+		expect(onAmountChanged).toHaveBeenCalledOnce();
+	});
+
+	it('does not flip the sign of a blank amount', async () => {
+		xact.set(makeXact([{ account: 'Assets:Cash', currency: 'EUR' }]));
+		const onAmountChanged = vi.fn();
+		const utils = render(PostingEditor, { props: { index: 0, onAmountChanged } });
+
+		await fireEvent.click(utils.getByTitle('Flip amount sign'));
+
+		expect(get(xact).postings[0].amount).toBeUndefined();
+		expect(onAmountChanged).not.toHaveBeenCalled();
 	});
 });

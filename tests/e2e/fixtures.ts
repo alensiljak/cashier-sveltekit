@@ -68,7 +68,18 @@ export async function addTransaction(
 	await expect(page).toHaveURL('/accounts');
 	await page.getByText(opts.expenseAccount, { exact: true }).click();
 	await expect(page).toHaveURL('/tx');
-	await amountFields.nth(0).fill(opts.amount);
+
+	// Amount entry goes through the keypad overlay: the amount field is
+	// read-only, so tap it, enter the digits on the keypad, and confirm.
+	await amountFields.nth(0).click();
+	const keypad = page.getByRole('dialog', { name: 'Amount keypad' });
+	await expect(keypad).toBeVisible();
+	for (const ch of opts.amount) {
+		const name = ch === '.' ? 'Decimal point' : ch === '-' ? 'Toggle sign' : ch;
+		await keypad.getByRole('button', { name, exact: true }).click();
+	}
+	await keypad.getByRole('button', { name: 'OK' }).click();
+	await expect(keypad).toBeHidden();
 
 	await accountFields.nth(1).click();
 	await expect(page).toHaveURL('/accounts');
