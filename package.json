@@ -72,7 +72,7 @@
 		"jsdom": "^31.0.0",
 		"marked": "^18.0.5",
 		"numeral": "^2.0.6",
-		"oxfmt": "^0.83.0",
+		"oxfmt": "^0.84.0",
 		"oxlint": "^1.61.0",
 		"oxlint-tsgolint": "^7.1.2000",
 		"prettier": "^3.4.2",
@@ -95,6 +95,6 @@
 		"core-js@3.50.0": true,
 		"esbuild@0.28.2": true,
 		"agent-browser@0.45.1": true,
-		"workerd@1.20261216.1": true
+		"workerd@1.20261217.1": true
 	}
 }
