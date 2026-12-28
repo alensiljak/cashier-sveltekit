@@ -21,8 +21,9 @@ test('creating a transaction shows it in the journal', async ({ demoPage: page }
 
 	const journalEntry = page.locator('article', { hasText: note });
 	await expect(journalEntry).toBeVisible();
-	// The account name is split across two spans (for text-truncation), so the
-	// rendered text has a space around the colon that the source name doesn't.
-	await expect(journalEntry).toContainText(/Expenses:\s*Groceries/);
-	await expect(journalEntry).toContainText(/Assets:\s*Bank:Checking/);
+	// The adaptive journal row shortens account names (strips the type prefix)
+	// and shows the signed flow amount in the header for a simple from-to xact.
+	await expect(journalEntry).toContainText(/Groceries/);
+	await expect(journalEntry).toContainText(/Bank:Checking/);
+	await expect(journalEntry).toContainText(/-45\.50/);
 });
