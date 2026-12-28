@@ -119,12 +119,12 @@
 	<!-- Filter bar -->
 	<div class="px-2 pt-2">
 		<div
-			class="grid grid-cols-1 gap-3 rounded-lg border border-base-300 bg-base-100 p-3 sm:grid-cols-3"
+			class="border-base-300 bg-base-100 grid grid-cols-1 gap-3 rounded-lg border p-3 sm:grid-cols-3"
 		>
 			<div class="flex flex-col gap-1">
 				<label
 					for="price-filter-date"
-					class="label py-0 text-xs font-semibold text-base-content/60"
+					class="label text-base-content/60 py-0 text-xs font-semibold"
 				>
 					Date
 				</label>
@@ -139,7 +139,7 @@
 			<div class="flex flex-col gap-1">
 				<label
 					for="price-filter-security"
-					class="label py-0 text-xs font-semibold text-base-content/60"
+					class="label text-base-content/60 py-0 text-xs font-semibold"
 				>
 					Security
 				</label>
@@ -155,7 +155,7 @@
 			<div class="flex flex-col gap-1">
 				<label
 					for="price-filter-currency"
-					class="label py-0 text-xs font-semibold text-base-content/60"
+					class="label text-base-content/60 py-0 text-xs font-semibold"
 				>
 					Currency
 				</label>
@@ -178,20 +178,20 @@
 		{/if}
 	</div>
 
-	<section class="grow overflow-y-auto touch-pan-y px-2 py-2">
+	<section class="grow touch-pan-y overflow-y-auto px-2 py-2">
 		{#if isLoading}
 			<div class="flex justify-center py-8">
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-error text-sm font-mono">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 font-mono text-sm">
 				{error}
 			</div>
 		{:else if rows.length === 0}
-			<div class="py-8 text-center text-base-content/50 text-sm">No prices found.</div>
+			<div class="text-base-content/50 py-8 text-center text-sm">No prices found.</div>
 		{:else}
 			<div class="mx-auto max-w-2xl overflow-x-auto">
-				<table class="table table-sm">
+				<table class="table-sm table">
 					<thead>
 						<tr>
 							<th class="text-xs font-normal opacity-50">Date</th>
@@ -203,9 +203,9 @@
 					<tbody>
 						{#each rows as row, i (i)}
 							<tr>
-								<td class="whitespace-nowrap text-xs">{row.date}</td>
+								<td class="text-xs whitespace-nowrap">{row.date}</td>
 								<td class="text-xs break-all">{row.security}</td>
-								<td class="whitespace-nowrap text-right text-xs">{formatAmount(row.amount)}</td>
+								<td class="text-right text-xs whitespace-nowrap">{formatAmount(row.amount)}</td>
 								<td class="text-right text-xs">{row.currency}</td>
 							</tr>
 						{/each}

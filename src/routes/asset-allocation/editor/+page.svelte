@@ -114,11 +114,11 @@
 	</Toolbar>
 
 	{#if !data.definition}
-		<div class="flex flex-1 items-center justify-center text-base-content/50">
+		<div class="text-base-content/50 flex flex-1 items-center justify-center">
 			No asset allocation definition file configured. Check Settings.
 		</div>
 	{:else if roots.length === 0}
-		<div class="flex flex-1 items-center justify-center text-base-content/50">Loading…</div>
+		<div class="text-base-content/50 flex flex-1 items-center justify-center">Loading…</div>
 	{:else}
 		<section class="flex-1 overflow-y-auto p-2">
 			<div class="mx-auto max-w-4xl">

@@ -110,7 +110,7 @@
 	<div class="flex flex-col gap-1">
 		<span class="text-sm">
 			Authentication
-			<span class="opacity-50 text-xs">
+			<span class="text-xs opacity-50">
 				a PWA cannot complete Scalable's OAuth login by itself — run the Python script on your
 				computer (localhost) and paste the JSON it prints below; tokens are stored on this device
 				only. They are never synced, and a backup holds them only encrypted
@@ -118,7 +118,7 @@
 		</span>
 		{#if !connected}
 			<div class="flex flex-col gap-2">
-				<div class="flex gap-2 flex-wrap items-center">
+				<div class="flex flex-wrap items-center gap-2">
 					<button class="btn btn-outline btn-sm" onclick={() => (showScript = !showScript)}>
 						{showScript ? 'Hide' : 'Show'} the Python script
 					</button>
@@ -128,10 +128,11 @@
 				</div>
 				{#if showScript}
 					<textarea
-						class="textarea textarea-bordered w-full font-mono text-xs h-48"
+						class="textarea textarea-bordered h-48 w-full font-mono text-xs"
 						readonly
 						bind:this={scriptArea}
-						value={SCALABLE_TOKEN_SCRIPT}></textarea>
+						value={SCALABLE_TOKEN_SCRIPT}
+					></textarea>
 					<p class="text-xs opacity-70">
 						Save it as <code class="font-mono">{SCALABLE_TOKEN_SCRIPT_NAME}</code> and run it on
 						your computer: <code class="font-mono">python3 {SCALABLE_TOKEN_SCRIPT_NAME}</code> (or
@@ -140,11 +141,14 @@
 					</p>
 				{/if}
 				<textarea
-					class="textarea textarea-bordered w-full font-mono text-xs h-28"
-					placeholder={'{\n  "client_id": "…",\n  "access_token": "…",\n  "refresh_token": "…",\n  "expires_in": 3600\n}'}
+					class="textarea textarea-bordered h-28 w-full font-mono text-xs"
+					placeholder={
+						'{\n  "client_id": "…",\n  "access_token": "…",\n  "refresh_token": "…",\n  "expires_in": 3600\n}'
+					}
 					spellcheck="false"
-					bind:value={tokenJson}></textarea>
-				<div class="flex gap-2 flex-wrap">
+					bind:value={tokenJson}
+				></textarea>
+				<div class="flex flex-wrap gap-2">
 					<button
 						class="btn btn-primary btn-sm"
 						disabled={checking || !tokenJson.trim()}
@@ -155,8 +159,8 @@
 				</div>
 			</div>
 		{:else}
-			<div class="flex gap-2 flex-wrap">
-				<button class="btn btn-ghost btn-sm text-error" onclick={disconnect}> Disconnect </button>
+			<div class="flex flex-wrap gap-2">
+				<button class="btn btn-ghost btn-sm text-error" onclick={disconnect}>Disconnect</button>
 				<button class="btn btn-sm" disabled={checking} onclick={verify}>
 					{checking ? 'Checking…' : 'Re-check'}
 				</button>
@@ -167,14 +171,14 @@
 	{#if connected && profile}
 		<div class="alert alert-success py-2 text-sm">
 			<span>
-				Connected as {profile.profile?.displayName ??
+				Connected as
+				{profile.profile?.displayName ??
 					[profile.profile?.firstName, profile.profile?.lastName].filter(Boolean).join(' ') ??
 					'the account holder'}
-				({portfolios.length}
-				{portfolios.length === 1 ? 'portfolio' : 'portfolios'}).
+				({portfolios.length} {portfolios.length === 1 ? 'portfolio' : 'portfolios'}).
 				{#if expiresAt}
-					Access token expires {new Date(expiresAt).toLocaleString('en-GB')} — refreshed automatically
-					while the refresh token is valid.
+					Access token expires {new Date(expiresAt).toLocaleString('en-GB')} — refreshed
+					automatically while the refresh token is valid.
 				{/if}
 			</span>
 		</div>

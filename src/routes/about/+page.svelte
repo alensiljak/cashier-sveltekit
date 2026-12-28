@@ -76,7 +76,7 @@
 <main class="flex h-screen flex-col">
 	<Toolbar title="About"></Toolbar>
 
-	<section class="space-y-4 p-1 mx-auto max-w-2xl w-full">
+	<section class="mx-auto w-full max-w-2xl space-y-4 p-1">
 		<h1 class="text-4xl font-bold">Cashier Svelte</h1>
 		<p>
 			Cashier Svelte is a version of
@@ -106,12 +106,8 @@
 		</p>
 
 		<h3 class="text-3xl font-semibold">Version</h3>
-		<p>
-			Build: <code>{buildTimestamp}</code>
-		</p>
-		<p>
-			RustLedger WASM: <code>{wasmVersion || 'loading…'}</code>
-		</p>
+		<p>Build: <code>{buildTimestamp}</code></p>
+		<p>RustLedger WASM: <code>{wasmVersion || 'loading…'}</code></p>
 		<div class="flex justify-center">
 			<button class="btn btn-outline btn-primary" onclick={checkForUpdates} disabled={checking}>
 				<RefreshCw size={14} class={checking ? 'animate-spin' : ''} />

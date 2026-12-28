@@ -161,7 +161,7 @@
 		<div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
 			<span class="text-xl font-semibold" data-testid="donut-total">{money(total)}</span>
 			{#if currency}
-				<span class="text-xs text-base-content/60" data-testid="donut-currency">{currency}</span>
+				<span class="text-base-content/60 text-xs" data-testid="donut-currency">{currency}</span>
 			{/if}
 		</div>
 	</div>
@@ -172,7 +172,7 @@
 				<li>
 					<button
 						type="button"
-						class="flex w-full items-center gap-3 rounded px-2 py-2 text-left text-sm hover:bg-base-200"
+						class="hover:bg-base-200 flex w-full items-center gap-3 rounded px-2 py-2 text-left text-sm"
 						disabled={!onslice}
 						onclick={() => onslice?.(slice)}
 					>
@@ -182,7 +182,7 @@
 						></span>
 						<span class="grow truncate">{slice.label}</span>
 						<span class="tabular-nums">{money(slice.value)}</span>
-						<span class="w-12 text-right tabular-nums text-base-content/60">
+						<span class="text-base-content/60 w-12 text-right tabular-nums">
 							{pct(slice.percent)}
 						</span>
 					</button>

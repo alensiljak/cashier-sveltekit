@@ -71,7 +71,7 @@
 				{isValid ? 'Valid' : 'Invalid'}
 			</div>
 			{#if totalIssues > 0}
-				<span class="text-sm text-base-content/60">
+				<span class="text-base-content/60 text-sm">
 					{errors.length} error{errors.length !== 1 ? 's' : ''},
 					{warnings.length} warning{warnings.length !== 1 ? 's' : ''}
 				</span>
@@ -82,8 +82,18 @@
 	<!-- Load error -->
 	{#if status === 'error' && loadError}
 		<div class="alert alert-error">
-			<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24">
-				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+			<svg
+				xmlns="http://www.w3.org/2000/svg"
+				class="h-6 w-6 shrink-0 stroke-current"
+				fill="none"
+				viewBox="0 0 24 24"
+			>
+				<path
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					stroke-width="2"
+					d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+				/>
 			</svg>
 			<div>
 				<p class="font-semibold">Failed to load ledger</p>
@@ -112,8 +122,18 @@
 	{#if status === 'done'}
 		{#if totalIssues === 0}
 			<div class="alert alert-success">
-				<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24">
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					class="h-6 w-6 shrink-0 stroke-current"
+					fill="none"
+					viewBox="0 0 24 24"
+				>
+					<path
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="2"
+						d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+					/>
 				</svg>
 				<span><strong>All clear!</strong> No errors or warnings found in the ledger.</span>
 			</div>
@@ -127,7 +147,7 @@
 							<span class="badge badge-error badge-sm">{errors.length}</span>
 						</h2>
 						<div class="overflow-x-auto">
-							<table class="table table-zebra table-sm">
+							<table class="table-zebra table-sm table">
 								<thead>
 									<tr>
 										<th class="w-20">Line</th>
@@ -159,7 +179,7 @@
 							<span class="badge badge-warning badge-sm">{warnings.length}</span>
 						</h2>
 						<div class="overflow-x-auto">
-							<table class="table table-zebra table-sm">
+							<table class="table-zebra table-sm table">
 								<thead>
 									<tr>
 										<th class="w-20">Line</th>

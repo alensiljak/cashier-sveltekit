@@ -176,7 +176,7 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="WebDAV Explorer">
 		{#snippet actions()}
 			<a
@@ -209,12 +209,13 @@
 	<section class="flex-1 overflow-hidden p-4">
 		{#if !url}
 			<p>
-				Make sure that you <a href="/settings/webdav-cfg" class="link link-primary">configure</a> your
-				WebDAV connection first.
+				Make sure that you
+				<a href="/settings/webdav-cfg" class="link link-primary">configure</a> your WebDAV
+				connection first.
 			</p>
 		{:else}
-			<div class="overflow-x-auto overflow-y-auto h-full">
-				<div class="flex items-center justify-between pb-1 mb-1">
+			<div class="h-full overflow-x-auto overflow-y-auto">
+				<div class="mb-1 flex items-center justify-between pb-1">
 					<nav class="flex flex-wrap items-center gap-1 text-sm" aria-label="Path">
 						<button class="btn btn-ghost btn-xs gap-1" onclick={() => goTo(0)}>
 							<CloudIcon size={14} /> root
@@ -231,13 +232,13 @@
 				</div>
 
 				{#if isLoading && entries.length === 0}
-					<div class="flex justify-center items-center p-8">
+					<div class="flex items-center justify-center p-8">
 						<span class="loading loading-spinner loading-lg"></span>
 					</div>
 				{:else if entries.length === 0}
 					<div class="alert alert-info"><span>This folder is empty.</span></div>
 				{:else}
-					<table class="table table-zebra table-sm">
+					<table class="table-zebra table-sm table">
 						<thead>
 							<tr>
 								<th>Name</th>
@@ -258,9 +259,9 @@
 									<td class="font-mono text-sm">
 										<span class="flex items-center gap-1">
 											{#if entry.isDirectory}
-												<FolderIcon class="w-4 h-4 opacity-60 shrink-0" />
+												<FolderIcon class="h-4 w-4 shrink-0 opacity-60" />
 											{:else}
-												<FileIcon class="w-4 h-4 opacity-60 shrink-0" />
+												<FileIcon class="h-4 w-4 shrink-0 opacity-60" />
 											{/if}
 											{entry.name}
 										</span>
@@ -276,7 +277,7 @@
 												disabled={isBusy}
 												onclick={() => download(entry)}
 											>
-												<DownloadIcon class="w-4 h-4" />
+												<DownloadIcon class="h-4 w-4" />
 											</button>
 										{/if}
 										<button
@@ -286,7 +287,7 @@
 											disabled={isBusy}
 											onclick={() => (toDelete = entry)}
 										>
-											<TrashIcon class="w-4 h-4" />
+											<TrashIcon class="h-4 w-4" />
 										</button>
 									</td>
 								</tr>
@@ -301,7 +302,7 @@
 {#if toDelete}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">Confirm Delete</h3>
+			<h3 class="text-lg font-bold">Confirm Delete</h3>
 			<p class="py-4">
 				Delete <strong class="font-mono">{toDelete.name}</strong> from the server?
 				{#if toDelete.isDirectory}
@@ -320,10 +321,10 @@
 {#if showNewFolder}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">New Folder</h3>
+			<h3 class="text-lg font-bold">New Folder</h3>
 			<input
 				type="text"
-				class="input input-bordered w-full mt-4"
+				class="input input-bordered mt-4 w-full"
 				placeholder="Folder name"
 				bind:value={newFolderName}
 				onkeydown={(e) => e.key === 'Enter' && createFolder()}
@@ -333,7 +334,10 @@
 				<button class="btn btn-primary" onclick={createFolder}>Create</button>
 			</div>
 		</div>
-		<button class="modal-backdrop" aria-label="Close" onclick={() => (showNewFolder = false)}
+		<button
+			class="modal-backdrop"
+			aria-label="Close"
+			onclick={() => (showNewFolder = false)}
 		></button>
 	</div>
 {/if}

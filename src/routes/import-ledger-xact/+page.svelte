@@ -76,7 +76,10 @@
 			store" adds every record to the active store.
 		</p>
 
-		<textarea class="textarea w-full grow" bind:value={inputText} bind:this={inputControl}
+		<textarea
+			class="textarea w-full grow"
+			bind:value={inputText}
+			bind:this={inputControl}
 		></textarea>
 
 		<div class="flex flex-wrap justify-center gap-2 py-6">

@@ -60,17 +60,18 @@
 	<div class="flex items-center gap-2 px-3 py-2">
 		{#if isValid}
 			<CircleCheck size={20} class="text-success" />
-			<span class="text-sm text-success">Valid JSON</span>
+			<span class="text-success text-sm">Valid JSON</span>
 		{:else}
 			<CircleAlert size={20} class="text-error" />
-			<span class="text-sm text-error">Invalid JSON</span>
+			<span class="text-error text-sm">Invalid JSON</span>
 		{/if}
 	</div>
 
 	<textarea
-		class="font-mono text-sm w-full resize-none p-3 outline-none bg-base-100 text-base-content flex-1"
+		class="bg-base-100 text-base-content w-full flex-1 resize-none p-3 font-mono text-sm outline-none"
 		spellcheck="false"
-		bind:value={jsonText}></textarea>
+		bind:value={jsonText}
+	></textarea>
 
 	<Fab Icon={Check} onclick={save} />
 </main>

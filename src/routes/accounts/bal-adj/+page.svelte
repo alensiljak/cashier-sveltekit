@@ -105,7 +105,7 @@
 <main class="flex h-screen flex-col">
 	<Toolbar title="Balance Adjustment" />
 
-	<section class="container mx-auto flex-1 overflow-y-auto p-4 space-y-4 lg:max-w-screen-sm">
+	<section class="container mx-auto flex-1 space-y-4 overflow-y-auto p-4 lg:max-w-screen-sm">
 		<Fab Icon={CheckIcon} onclick={onFab} />
 
 		{#if $xact}
@@ -139,7 +139,7 @@
 				<label class="label" for="entered-balance">
 					<span class="label-text font-semibold">Current Balance</span>
 				</label>
-				<div class="flex gap-1 items-center">
+				<div class="flex items-center gap-1">
 					<input
 						id="entered-balance"
 						type="number"

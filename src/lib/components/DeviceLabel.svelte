@@ -7,7 +7,11 @@
 	let { name, fingerprint = '' }: { name: string; fingerprint?: string } = $props();
 </script>
 
-<span class="min-w-0 truncate">{name}</span>{#if fingerprint}<span
-		class="shrink-0 whitespace-nowrap font-mono text-xs opacity-60"
-		title="Fingerprint of the device key">&nbsp;· {fingerprint}</span
-	>{/if}
+<span class="min-w-0 truncate">{name}</span>{#if fingerprint}
+	<span
+		class="shrink-0 font-mono text-xs whitespace-nowrap opacity-60"
+		title="Fingerprint of the device key"
+	>
+		&nbsp;· {fingerprint}
+	</span>
+{/if}

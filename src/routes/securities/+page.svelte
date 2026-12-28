@@ -86,7 +86,7 @@
 	}
 </script>
 
-<main class="flex flex-col h-full">
+<main class="flex h-full flex-col">
 	<Toolbar title="Securities">
 		{#snippet actions()}
 			<button
@@ -100,7 +100,7 @@
 			<HelpButton topic="securities" />
 		{/snippet}
 		{#snippet menuItems()}
-			<label class="btn btn-primary flex w-full flex-row border-0 cursor-pointer">
+			<label class="btn btn-primary flex w-full cursor-pointer flex-row border-0">
 				<span class="grow text-start font-normal">Show Closed</span>
 				<input
 					type="checkbox"
@@ -119,17 +119,17 @@
 
 	<!-- Column header -->
 	<div class="flex items-center gap-2 px-2 py-1 text-xs font-semibold uppercase opacity-50">
-		<div class="flex-1 min-w-0">Symbol</div>
+		<div class="min-w-0 flex-1">Symbol</div>
 		<div class="w-28 text-right">Last</div>
 		<div class="w-28 text-right">Value</div>
 		<div class="w-24 text-right">Gain/Loss</div>
 	</div>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y px-1">
+	<div class="flex-1 touch-pan-y overflow-y-auto px-1">
 		{#if dataLoaded}
 			<!-- Portfolio summary -->
 			<div class="px-3 pt-3">
-				<div class="bg-base-200 flex items-center gap-3 rounded-box p-3">
+				<div class="bg-base-200 rounded-box flex items-center gap-3 p-3">
 					<div class="h-28 w-28 shrink-0">
 						<ExpensesDonutChart
 							labels={summary.labels}
@@ -158,11 +158,11 @@
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 				<div
-					class="border-base-content/15 flex items-center gap-2 border-b py-2 px-1 cursor-pointer transition-colors hover:bg-base-content/5"
+					class="border-base-content/15 hover:bg-base-content/5 flex cursor-pointer items-center gap-2 border-b px-1 py-2 transition-colors"
 					onclick={() => onSelect(row.symbol)}
 					role="listitem"
 				>
-					<div class="flex-1 min-w-0">
+					<div class="min-w-0 flex-1">
 						<div class="flex items-center gap-2">
 							<span class="font-mono font-medium">{row.symbol}</span>
 							{#if row.closed}
@@ -170,7 +170,7 @@
 							{/if}
 						</div>
 						{#if row.name}
-							<div class="text-xs opacity-60 truncate">{row.name}</div>
+							<div class="truncate text-xs opacity-60">{row.name}</div>
 						{/if}
 					</div>
 					<div class="w-28 text-right text-sm">
@@ -211,8 +211,8 @@
 		{/if}
 	</div>
 	<!-- Fixed totals -->
-	<div class="border-base-content/15 flex items-center gap-2 border-t bg-base-100 px-2 py-2">
-		<div class="flex-1 min-w-0 font-semibold">Total</div>
+	<div class="border-base-content/15 bg-base-100 flex items-center gap-2 border-t px-2 py-2">
+		<div class="min-w-0 flex-1 font-semibold">Total</div>
 		<div class="w-28 text-right text-sm opacity-40">—</div>
 		<div class="w-28 text-right text-sm font-medium">
 			{formatAmount(summary.marketValue)}

@@ -176,13 +176,13 @@
 
 <div class="flex flex-col gap-3">
 	<div class="flex items-center justify-between">
-		<h3 class="text-sm font-medium text-base-content/60">Files from all devices</h3>
+		<h3 class="text-base-content/60 text-sm font-medium">Files from all devices</h3>
 		{#if isLoading}
-			<RefreshCwIcon size={14} class="animate-spin text-base-content/40" />
+			<RefreshCwIcon size={14} class="text-base-content/40 animate-spin" />
 		{:else}
 			<div class="flex items-center gap-3">
 				<button
-					class="text-xs text-base-content/40 hover:text-base-content/70 flex items-center gap-1 cursor-pointer"
+					class="text-base-content/40 hover:text-base-content/70 flex cursor-pointer items-center gap-1 text-xs"
 					disabled={!url || isCompacting}
 					title="Fold the uploaded changes into a snapshot and delete those every device has"
 					onclick={compactNow}
@@ -191,7 +191,7 @@
 					{isCompacting ? 'compacting…' : 'compact now'}
 				</button>
 				<button
-					class="text-xs text-base-content/40 hover:text-base-content/70 flex items-center gap-1 cursor-pointer"
+					class="text-base-content/40 hover:text-base-content/70 flex cursor-pointer items-center gap-1 text-xs"
 					disabled={!url}
 					onclick={refresh}
 				>
@@ -203,15 +203,15 @@
 	</div>
 
 	{#if error}
-		<p class="text-xs text-error">{error}</p>
+		<p class="text-error text-xs">{error}</p>
 	{:else if devices.length === 0 && !isLoading}
-		<p class="text-xs text-base-content/50">No device files found on WebDAV.</p>
+		<p class="text-base-content/50 text-xs">No device files found on WebDAV.</p>
 	{/if}
 
 	<ul class="flex flex-col gap-3">
 		{#each devices as d (d.deviceId)}
 			<li class="flex items-center gap-2">
-				<div class="flex-1 min-w-0">
+				<div class="min-w-0 flex-1">
 					<div class="flex items-center gap-2">
 						<span class="flex min-w-0 items-baseline font-medium">
 							<DeviceLabel name={label(d)} fingerprint={d.fingerprint} />
@@ -225,7 +225,7 @@
 							<span class="badge badge-warning badge-sm">not trusted</span>
 						{/if}
 					</div>
-					<div class="text-xs text-base-content/50">
+					<div class="text-base-content/50 text-xs">
 						{#if d.lastModified}Updated {d.lastModified.toLocaleString()}{/if}
 						· {d.objects} file{d.objects === 1 ? '' : 's'}
 						{#if d.status === 'self'}
@@ -255,7 +255,7 @@
 		{/each}
 	</ul>
 
-	<p class="text-xs text-base-content/50">
+	<p class="text-base-content/50 text-xs">
 		Data is merged only from trusted devices. If other devices have uploaded shared settings, trust
 		at least one of them, or yours are not synced.
 	</p>
@@ -265,7 +265,7 @@
 {#if trusting}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">
+			<h3 class="text-lg font-bold">
 				{trusting.replaces ? 'Replace trusted device' : 'Trust device'}
 			</h3>
 			{#if trusting.replaces}
@@ -303,7 +303,7 @@
 {#if deleting}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">Delete device files</h3>
+			<h3 class="text-lg font-bold">Delete device files</h3>
 			<p class="py-4 text-sm">
 				All <strong>{deleting.objects}</strong> file{deleting.objects === 1 ? '' : 's'} of
 				<strong>{label(deleting)}</strong> will be removed from WebDAV.

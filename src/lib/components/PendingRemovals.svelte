@@ -62,9 +62,8 @@
 							</p>
 							{#each p.folders as f (f.id)}
 								<p class="text-xs opacity-70">
-									{CHANNELS[f.channel]}: {f.configured
-										? 'pending'
-										: 'this device no longer has that connection'}
+									{CHANNELS[f.channel]}:
+									{f.configured ? 'pending' : 'this device no longer has that connection'}
 								</p>
 							{/each}
 						</div>
@@ -89,7 +88,8 @@
 		<div class="modal-box">
 			<h3 id="stop-trying-title" class="text-lg font-bold">Stop trying?</h3>
 			<p class="py-3 text-sm">
-				<strong>{nameOf(givingUp)}</strong> stays removed. What is left of its data stays in the storage.
+				<strong>{nameOf(givingUp)}</strong> stays removed. What is left of its data stays in the
+				storage.
 			</p>
 			<div class="modal-action">
 				<button type="button" class="btn btn-ghost" onclick={() => (givingUp = null)}>

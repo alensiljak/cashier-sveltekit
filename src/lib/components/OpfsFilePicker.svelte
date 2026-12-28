@@ -113,7 +113,7 @@
 </script>
 
 {#if isLoading}
-	<div class="flex justify-center items-center p-8">
+	<div class="flex items-center justify-center p-8">
 		<span class="loading loading-spinner loading-lg"></span>
 	</div>
 {:else if entries.length === 0}
@@ -122,7 +122,7 @@
 			xmlns="http://www.w3.org/2000/svg"
 			fill="none"
 			viewBox="0 0 24 24"
-			class="stroke-current shrink-0 w-6 h-6"
+			class="h-6 w-6 shrink-0 stroke-current"
 		>
 			<path
 				stroke-linecap="round"
@@ -134,13 +134,13 @@
 		<span>No files found in OPFS storage.</span>
 	</div>
 {:else}
-	<div class="flex items-center justify-between pb-1 mb-1">
+	<div class="mb-1 flex items-center justify-between pb-1">
 		<button class="btn btn-ghost btn-xs gap-1" onclick={refresh} title="Refresh">
 			<RefreshCcwIcon size={14} />
 			<span class="text-xs opacity-60">Refresh</span>
 		</button>
 	</div>
-	<table class="table table-zebra table-sm">
+	<table class="table-zebra table-sm table">
 		<thead>
 			<tr>
 				{#if showCheckboxes}
@@ -180,17 +180,17 @@
 							<span class="flex items-center gap-1" style="padding-left: {entry.depth * 1.25}rem">
 								{#if entry.kind === 'directory'}
 									{#if entry.expanded}
-										<FolderOpenIcon class="w-4 h-4 opacity-60 shrink-0" />
+										<FolderOpenIcon class="h-4 w-4 shrink-0 opacity-60" />
 									{:else}
-										<FolderIcon class="w-4 h-4 opacity-60 shrink-0" />
+										<FolderIcon class="h-4 w-4 shrink-0 opacity-60" />
 									{/if}
 								{:else}
-									<FileIcon class="w-4 h-4 opacity-60 shrink-0" />
+									<FileIcon class="h-4 w-4 shrink-0 opacity-60" />
 								{/if}
 								{entry.name}
 								{#if isLocallyModified(entry)}
 									<span
-										class="w-2 h-2 rounded-full bg-warning shrink-0"
+										class="bg-warning h-2 w-2 shrink-0 rounded-full"
 										title="Modified locally since last sync"
 									></span>
 								{/if}
@@ -205,11 +205,11 @@
 										class="btn btn-sm btn-error btn-outline"
 										onclick={() => ondeleteclick?.(entry.path)}
 									>
-										<TrashIcon class="w-4 h-4" />
+										<TrashIcon class="h-4 w-4" />
 									</button>
 								{:else}
 									<button class="btn btn-sm invisible" disabled aria-hidden="true">
-										<TrashIcon class="w-4 h-4" />
+										<TrashIcon class="h-4 w-4" />
 									</button>
 								{/if}
 							</td>

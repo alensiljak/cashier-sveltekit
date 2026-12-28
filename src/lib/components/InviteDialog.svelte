@@ -127,7 +127,8 @@
 			<h4 class="mt-4 text-sm font-semibold">Devices asking to join</h4>
 			{#if session.candidates.length === 0}
 				<p class="py-2 text-sm opacity-50">
-					<span class="loading loading-dots loading-xs"></span> Waiting for a device to use the code…
+					<span class="loading loading-dots loading-xs"></span> Waiting for a device to use the
+					code…
 				</p>
 			{:else}
 				<ul class="mt-2 space-y-2">

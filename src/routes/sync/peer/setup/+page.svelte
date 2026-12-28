@@ -99,7 +99,7 @@
 		{/snippet}
 	</Toolbar>
 
-	<section class="flex-1 space-y-3 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y space-y-3 overflow-y-auto p-4">
 		<!-- This device -->
 		<div class="card bg-base-200 shadow-sm">
 			<div class="card-body gap-3 p-4">
@@ -172,7 +172,8 @@
 					placeholder={'[{"urls": "turn:...", "username": "...", "credential": "..."}]'}
 					spellcheck="false"
 					autocomplete="off"
-					aria-label="ICE servers JSON"></textarea>
+					aria-label="ICE servers JSON"
+				></textarea>
 				{#if iceError}<span class="text-error text-xs">{iceError}</span>{/if}
 				<div>
 					<button

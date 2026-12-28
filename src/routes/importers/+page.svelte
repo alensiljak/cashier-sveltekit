@@ -166,7 +166,7 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="Importers">
 		{#snippet actions()}
 			<HelpButton topic="importers" />
@@ -181,7 +181,7 @@
 		onchange={onFileSelected}
 	/>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-4">
+	<div class="flex flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
 		<p class="text-sm opacity-70">
 			Bank statement formats Cashier can import — the format is recognised from the file's content —
 			and live sources that are read through their API.
@@ -190,7 +190,7 @@
 		{#each importers as importer (importer.id)}
 			{const configured = $derived(importer.id in configs)}
 			<div class="card bg-base-200">
-				<div class="card-body p-4 gap-3">
+				<div class="card-body gap-3 p-4">
 					{#if editingId === importer.id}
 						<div class="flex items-center justify-between gap-2">
 							<span class="font-medium">{importer.name}</span>
@@ -227,12 +227,13 @@
 							{/key}
 						{:else}
 							<textarea
-								class="textarea textarea-bordered w-full font-mono text-xs h-72"
+								class="textarea textarea-bordered h-72 w-full font-mono text-xs"
 								bind:value={editorText}
-								spellcheck="false"></textarea>
+								spellcheck="false"
+							></textarea>
 						{/if}
 						{#if error}<p class="text-error text-sm">{error}</p>{/if}
-						<div class="flex gap-2 flex-wrap">
+						<div class="flex flex-wrap gap-2">
 							<button class="btn btn-primary btn-sm" onclick={() => save(importer.id)}>Save</button>
 							<button class="btn btn-sm" onclick={() => (editingId = null)}>Cancel</button>
 							<button
@@ -303,6 +304,6 @@
 	bind:open={confirmReset}
 	title="Confirm Reset"
 	message="Do you want to reset {importers.find((i) => i.id === resetId)?.name ??
-		'this importer'}? Its saved configuration, including its rules, will be deleted."
+	'this importer'}? Its saved configuration, including its rules, will be deleted."
 	onconfirm={reset}
 />

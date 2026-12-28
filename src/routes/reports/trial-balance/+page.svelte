@@ -306,11 +306,11 @@
 
 {#snippet renderSection(section: Section)}
 	<div class="mb-6">
-		<div class="flex items-baseline justify-between border-b border-base-300 pb-1">
-			<span class="text-sm font-semibold text-base-content/70">{section.title}</span>
+		<div class="border-base-300 flex items-baseline justify-between border-b pb-1">
+			<span class="text-base-content/70 text-sm font-semibold">{section.title}</span>
 		</div>
 		{#if section.roots.length === 0}
-			<div class="py-3 text-center text-sm text-base-content/50">No accounts.</div>
+			<div class="text-base-content/50 py-3 text-center text-sm">No accounts.</div>
 		{:else}
 			<div class="flex flex-col">
 				{#each section.roots as root}
@@ -319,7 +319,7 @@
 			</div>
 		{/if}
 		<div
-			class="flex items-baseline justify-between border-t border-base-300 pt-1 text-sm font-medium"
+			class="border-base-300 flex items-baseline justify-between border-t pt-1 text-sm font-medium"
 		>
 			<span class="text-base-content/60">Total {section.title}</span>
 			<span class="flex gap-0">
@@ -337,7 +337,7 @@
 <main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Trial Balance">
 		{#snippet menuItems()}
-			<label class="btn btn-primary flex w-full flex-row border-0 cursor-pointer">
+			<label class="btn btn-primary flex w-full cursor-pointer flex-row border-0">
 				<span class="grow text-start font-normal">Show empty</span>
 				<input
 					type="checkbox"
@@ -346,7 +346,7 @@
 					onchange={loadData}
 				/>
 			</label>
-			<label class="btn btn-primary flex w-full flex-row border-0 cursor-pointer">
+			<label class="btn btn-primary flex w-full cursor-pointer flex-row border-0">
 				<span class="grow text-start font-normal">Show closed</span>
 				<input
 					type="checkbox"
@@ -361,7 +361,7 @@
 	<DateNavigator bind:value={asOfDate} onChange={loadData} disabled={isLoading} />
 
 	<div
-		class="flex items-center justify-end gap-0 border-b border-base-300 px-4 py-1 text-xs font-medium text-base-content/60"
+		class="border-base-300 text-base-content/60 flex items-center justify-end gap-0 border-b px-4 py-1 text-xs font-medium"
 	>
 		<span class="w-24 shrink-0 text-right">Debit</span>
 		<span class="w-24 shrink-0 text-right">Credit</span>
@@ -373,7 +373,7 @@
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-sm font-mono text-error">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 font-mono text-sm">
 				{error}
 			</div>
 		{:else}
@@ -384,7 +384,7 @@
 			{@render renderSection(expensesSection)}
 
 			<div
-				class="flex items-baseline justify-between border-t-2 border-base-content/30 px-1 py-2 text-sm font-semibold"
+				class="border-base-content/30 flex items-baseline justify-between border-t-2 px-1 py-2 text-sm font-semibold"
 			>
 				<span>Total ({baseCurrency})</span>
 				<span class="flex gap-0">
@@ -397,9 +397,9 @@
 				</span>
 			</div>
 			{#if Math.round((totalDebit - totalCredit) * 100) !== 0}
-				<div class="mt-1 text-right text-xs text-base-content/50">
-					Difference of {formatAmount(totalDebit - totalCredit)}
-					{baseCurrency} — potential unrealized FX/market-price drift.
+				<div class="text-base-content/50 mt-1 text-right text-xs">
+					Difference of {formatAmount(totalDebit - totalCredit)} {baseCurrency} — potential
+					unrealized FX/market-price drift.
 				</div>
 			{/if}
 		{/if}

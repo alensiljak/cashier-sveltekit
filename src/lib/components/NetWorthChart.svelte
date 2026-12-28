@@ -3,14 +3,7 @@
   Months on the X-axis, net worth on the Y-axis. Green bars for positive, red for negative.
 -->
 <script lang="ts">
-	import {
-		BarController,
-		BarElement,
-		CategoryScale,
-		LinearScale,
-		Chart,
-		Tooltip
-	} from 'chart.js';
+	import { BarController, BarElement, CategoryScale, LinearScale, Chart, Tooltip } from 'chart.js';
 
 	interface Props {
 		months: string[];

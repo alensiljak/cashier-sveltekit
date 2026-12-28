@@ -11,7 +11,15 @@
 		class?: string;
 		onclick?: () => void;
 	};
-	let { targetNav, text, Icon, iconClass, disabled = false, class: extraClass = '', onclick }: Props = $props();
+	let {
+		targetNav,
+		text,
+		Icon,
+		iconClass,
+		disabled = false,
+		class: extraClass = '',
+		onclick
+	}: Props = $props();
 
 	async function onMenuClicked(event: Event) {
 		event.preventDefault();

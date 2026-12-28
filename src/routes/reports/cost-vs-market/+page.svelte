@@ -138,13 +138,13 @@
 
 	<YearPeriodSelector bind:selectedPeriod onChange={() => loadData()} disabled={isLoading} />
 
-	<section class="grow overflow-y-auto touch-pan-y px-4 py-4">
+	<section class="grow touch-pan-y overflow-y-auto px-4 py-4">
 		{#if isLoading}
 			<div class="flex justify-center py-12">
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-error text-sm">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 text-sm">
 				{error}
 				{#if error.includes('Root investment account')}
 					<button
@@ -158,7 +158,7 @@
 			</div>
 		{:else if monthEntries.length > 0}
 			<div class="mb-4 flex items-baseline justify-between">
-				<span class="text-sm font-medium text-base-content/60">Unrealized gain/loss</span>
+				<span class="text-base-content/60 text-sm font-medium">Unrealized gain/loss</span>
 				<span
 					class={[
 						'font-mono text-lg tabular-nums',
@@ -172,9 +172,9 @@
 
 			<CostVsMarketChart {months} costBasis={costBasisData} marketValue={marketValueData} />
 
-			<div class="mt-4 flex flex-col divide-y divide-base-200">
+			<div class="divide-base-200 mt-4 flex flex-col divide-y">
 				<div
-					class="flex items-center justify-between py-2 text-xs font-medium text-base-content/50"
+					class="text-base-content/50 flex items-center justify-between py-2 text-xs font-medium"
 				>
 					<span>Month</span>
 					<div class="flex gap-6">
@@ -193,7 +193,7 @@
 				{/each}
 			</div>
 		{:else}
-			<div class="py-12 text-center text-base-content/50 text-sm">No data available.</div>
+			<div class="text-base-content/50 py-12 text-center text-sm">No data available.</div>
 		{/if}
 	</section>
 </main>

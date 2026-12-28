@@ -120,7 +120,7 @@
 	</Toolbar>
 
 	<!-- View mode toggle — small screens only -->
-	<div class="lg:hidden shrink-0 flex items-center justify-center bg-primary py-1.5">
+	<div class="bg-primary flex shrink-0 items-center justify-center py-1.5 lg:hidden">
 		<div class="view-toggle">
 			<button
 				class={['view-toggle-btn', { active: viewMode === 'allocation' }]}
@@ -137,7 +137,7 @@
 		</div>
 	</div>
 
-	<section class="p-3 overflow-x-auto">
+	<section class="overflow-x-auto p-3">
 		<table class="mx-auto max-w-4xl">
 			<thead>
 				<tr>
@@ -213,7 +213,7 @@
 					{/each}
 				{:else}
 					<tr>
-						<td colspan="7" class="py-4 text-center"> No asset allocation data available </td>
+						<td colspan="7" class="py-4 text-center">No asset allocation data available</td>
 					</tr>
 				{/if}
 			</tbody>
@@ -221,7 +221,7 @@
 	</section>
 
 	<footer
-		class="flex shrink-0 items-center justify-end gap-2 border-t border-base-300 px-3 py-1 text-xs text-base-content/50"
+		class="border-base-300 text-base-content/50 flex shrink-0 items-center justify-end gap-2 border-t px-3 py-1 text-xs"
 	>
 		{#if $AssetAllocationLoadedAtStore}
 			<span>Loaded at {$AssetAllocationLoadedAtStore.toLocaleTimeString()}</span>

@@ -17,7 +17,7 @@
 		role="button"
 		tabindex="0"
 		aria-pressed={expanded}
-		class="card-body p-4 cursor-pointer"
+		class="card-body cursor-pointer p-4"
 		onclick={onToggle}
 		onkeydown={(e) => {
 			if (e.key === 'Enter' || e.key === ' ') {

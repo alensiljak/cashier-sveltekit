@@ -154,14 +154,15 @@
 		{/snippet}
 	</Toolbar>
 
-	<main class="flex flex-col p-1 grow">
+	<main class="flex grow flex-col p-1">
 		<p>Note: Journal is exported in ledger format.</p>
 
 		<textarea
-			class="textarea mt-3 overflow-auto p-2 whitespace-nowrap w-full"
+			class="textarea mt-3 w-full overflow-auto p-2 whitespace-nowrap"
 			rows="20"
 			placeholder="Enter some long form content."
-			bind:value={output}></textarea>
+			bind:value={output}
+		></textarea>
 
 		<!-- action buttons -->
 		<div

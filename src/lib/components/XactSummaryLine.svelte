@@ -30,8 +30,8 @@
 		{#if flag === '!'}
 			<WarningTriangleIcon class="inline-block size-4 align-text-bottom" />
 		{/if}
-		{payee}{#if payee && note}<span class="opacity-50"> · {note}</span>{:else if note}{note}{/if}
-		{#if extra}<span class="opacity-50"> · {extra}</span>{/if}
+		{payee}{#if payee && note}<span class="opacity-50">· {note}</span>{:else if note}{note}{/if}
+		{#if extra}<span class="opacity-50">· {extra}</span>{/if}
 	</div>
 	<div class="shrink-0 text-right whitespace-nowrap tabular-nums {amountClass}">
 		{amount}

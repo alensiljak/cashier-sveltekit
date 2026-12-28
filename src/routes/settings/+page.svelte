@@ -288,7 +288,8 @@
 		savedCurrency = (await appService.getDefaultCurrency()) ?? undefined;
 		savedBookFilename = (await appService.readBookFilename()) ?? null;
 		savedRootInvestmentAccount = (await settings.get<string>(SettingKeys.rootInvestmentAccount)) as
-			string | undefined;
+			| string
+			| undefined;
 		ledgerCacheEnabled =
 			(await deviceSettings.get<boolean>(DeviceSettingKeys.ledgerCacheEnabled)) ?? true;
 		savedAssetAllocationDefinition =
@@ -516,8 +517,8 @@
 	<!-- ── Ledger ──────────────────────────────────────────── -->
 	<CashierCardTemplate heading="Ledger" Icon={BookOpenIcon} bodyClass="space-y-3 px-3">
 		{#snippet description()}
-			<a href="/opfs/import-ledger" class="link">Import Ledger files</a> first, then choose the book file
-			below.
+			<a href="/opfs/import-ledger" class="link">Import Ledger files</a> first, then choose the book
+			file below.
 		{/snippet}
 
 		<div class="flex items-center gap-3">
@@ -557,8 +558,8 @@
 			<div class="min-w-0 flex-1">
 				<p class="text-sm font-medium">Price Providers</p>
 				<p class="text-xs opacity-60">
-					Enable providers and map the <code>price</code> tags in your book — use the gear icons on the
-					Price Download page.
+					Enable providers and map the <code>price</code> tags in your book — use the gear icons on
+					the Price Download page.
 				</p>
 			</div>
 			<button
@@ -596,7 +597,8 @@
 					class="btn btn-primary btn-xs rounded"
 					type="button"
 					onclick={() =>
-						goto(`/opfs/file-picker?returnSetting=${SettingKeys.assetAllocationDefinition}`)}
+						goto(`/opfs/file-picker?returnSetting=${SettingKeys.assetAllocationDefinition}`)
+					}
 				>
 					Select
 				</button>
@@ -871,9 +873,8 @@
 	<div id="sync-options" class="scroll-mt-16"></div>
 	<CashierCardTemplate heading="Sync" Icon={CloudUploadIcon} bodyClass="space-y-3 px-3">
 		{#snippet description()}
-			Enable only the options you use. Enabled options appear on the <a class="link" href="/sync">
-				Sync page
-			</a>. Stored on this device.
+			Enable only the options you use. Enabled options appear on the
+			<a class="link" href="/sync">Sync page</a>. Stored on this device.
 		{/snippet}
 
 		{#each syncOptionRows as row (row.option)}
@@ -903,8 +904,8 @@
 	<CashierCardTemplate heading="Demo Data" Icon={FlaskConicalIcon} bodyClass="space-y-3 px-3">
 		{#snippet description()}
 			A sample book (transactions, accounts, asset allocation target) to explore Cashier without
-			your own data. Demo files live under <code>{DEMO_DIR}/</code> and are read-only — your own entries
-			always go to the device transaction store.
+			your own data. Demo files live under <code>{DEMO_DIR}/</code> and are read-only — your own
+			entries always go to the device transaction store.
 		{/snippet}
 
 		<div class="flex items-center gap-3">
@@ -950,9 +951,8 @@
 					<p class="text-sm font-medium">{row.label}</p>
 					<p class="text-xs opacity-60">
 						{#if storeStats[row.target]}
-							{storeStats[row.target]!.records} records · {formatBytes(
-								storeStats[row.target]!.bytes
-							)}
+							{storeStats[row.target]!.records} records ·
+							{formatBytes(storeStats[row.target]!.bytes)}
 						{:else}
 							Not set up on this device
 						{/if}
@@ -1026,7 +1026,7 @@
 	{#if resetTarget}
 		<div class="modal modal-open">
 			<div class="modal-box">
-				<h3 class="font-bold text-lg">Reset the {RESET_LABELS[resetTarget]} store?</h3>
+				<h3 class="text-lg font-bold">Reset the {RESET_LABELS[resetTarget]} store?</h3>
 				<p>
 					The store is empty. Resetting it discards its history on this device and, when the other
 					devices sync, on theirs too. Make sure all your devices have synced first: what another
@@ -1050,7 +1050,7 @@
 	{#if showDemoLoadConfirm}
 		<div class="modal modal-open">
 			<div class="modal-box">
-				<h3 class="font-bold text-lg">Replace book with demo data?</h3>
+				<h3 class="text-lg font-bold">Replace book with demo data?</h3>
 				<p>
 					This links your book file to the bundled demo book (<code>{DEMO_BOOK_FILE}</code>),
 					instead of <code>{savedBookFilename}</code>. Your existing files are not deleted and can
@@ -1072,7 +1072,7 @@
 	{#if showDemoRemoveConfirm}
 		<div class="modal modal-open">
 			<div class="modal-box">
-				<h3 class="font-bold text-lg">Remove demo data?</h3>
+				<h3 class="text-lg font-bold">Remove demo data?</h3>
 				<p>Deletes <code>{DEMO_DIR}/</code> and unlinks it from your book settings.</p>
 				<div class="modal-action">
 					<button class="btn" onclick={() => (showDemoRemoveConfirm = false)} disabled={demoBusy}>

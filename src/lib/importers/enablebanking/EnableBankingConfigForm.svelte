@@ -241,7 +241,7 @@
 	<div class="flex flex-col gap-2">
 		<span class="text-sm">
 			Application credentials
-			<span class="opacity-50 text-xs">
+			<span class="text-xs opacity-50">
 				from Enable Banking Control Panel → API applications (sandbox or production — the app ID
 				decides). The private key signs every API request in this browser and is stored on this
 				device. It is never synced, and a backup holds it only encrypted. Enable Banking advises
@@ -257,13 +257,14 @@
 				bind:value={appId}
 			/>
 			<textarea
-				class="textarea textarea-bordered w-full font-mono text-xs h-28"
+				class="textarea textarea-bordered h-28 w-full font-mono text-xs"
 				placeholder="-----BEGIN PRIVATE KEY-----
 …
 -----END PRIVATE KEY-----"
 				spellcheck="false"
-				bind:value={privateKeyPem}></textarea>
-			<div class="flex gap-2 flex-wrap">
+				bind:value={privateKeyPem}
+			></textarea>
+			<div class="flex flex-wrap gap-2">
 				<button
 					class="btn btn-primary btn-sm"
 					disabled={checking || !appId.trim() || !privateKeyPem.trim()}
@@ -273,7 +274,7 @@
 				</button>
 			</div>
 		{:else}
-			<div class="flex gap-2 flex-wrap items-center">
+			<div class="flex flex-wrap items-center gap-2">
 				<span class="font-mono text-xs opacity-70">{credentials.appId}</span>
 				<button class="btn btn-sm" disabled={checking} onclick={verify}>
 					{checking ? 'Checking…' : 'Re-check'}
@@ -306,8 +307,8 @@
 
 	<div class="flex flex-col gap-1">
 		<span class="text-sm">Redirect URL</span>
-		<div class="flex gap-2 items-center">
-			<code class="font-mono text-xs opacity-80 break-all">{callbackUrl}</code>
+		<div class="flex items-center gap-2">
+			<code class="font-mono text-xs break-all opacity-80">{callbackUrl}</code>
 			<button class="btn btn-outline btn-xs shrink-0" onclick={copyCallbackUrl}>Copy</button>
 		</div>
 		<span class="text-xs opacity-50">
@@ -319,7 +320,7 @@
 	{#if credentials}
 		<div class="flex flex-col gap-2">
 			<span class="text-sm">Connect a bank</span>
-			<div class="flex gap-2 flex-wrap items-end">
+			<div class="flex flex-wrap items-end gap-2">
 				<label class="form-control">
 					<span class="text-xs opacity-70">User type</span>
 					<select
@@ -355,7 +356,8 @@
 				<label class="form-control">
 					<span class="text-xs opacity-70">
 						Consent days{#if maxValidityDays !== null}
-							(max {maxValidityDays}){/if}
+							(max {maxValidityDays})
+						{/if}
 					</span>
 					<input
 						type="number"
@@ -376,7 +378,7 @@
 					Load bank list
 				</button>
 			{/if}
-			<div class="flex gap-2 flex-wrap">
+			<div class="flex flex-wrap gap-2">
 				<button
 					class="btn btn-primary btn-sm"
 					disabled={connecting || !selectedAspsp}
@@ -395,10 +397,10 @@
 			<div class="flex flex-col gap-2">
 				<span class="text-sm">Connected banks ({sessions.length})</span>
 				{#each sessions as session (session.sessionId)}
-					<div class="card bg-base-100 border border-base-300">
-						<div class="card-body p-3 gap-1">
-							<div class="flex items-center gap-2 flex-wrap">
-								<span class="font-medium text-sm">
+					<div class="card bg-base-100 border-base-300 border">
+						<div class="card-body gap-1 p-3">
+							<div class="flex flex-wrap items-center gap-2">
+								<span class="text-sm font-medium">
 									{session.aspsp.name} ({session.aspsp.country})
 								</span>
 								<span class="badge badge-sm badge-outline">

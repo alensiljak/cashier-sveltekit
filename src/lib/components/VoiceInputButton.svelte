@@ -185,11 +185,13 @@
 	onclick={toggle}
 	disabled={!supported || isTranscribing}
 	aria-label={isListening ? 'Stop listening' : 'Start voice input'}
-	title={isListening
-		? engine === 'mistral'
-			? 'Recording… tap to stop and transcribe'
-			: 'Listening… tap to stop'
-		: 'Speak a transaction'}
+	title={
+		isListening
+			? engine === 'mistral'
+				? 'Recording… tap to stop and transcribe'
+				: 'Listening… tap to stop'
+			: 'Speak a transaction'
+	}
 >
 	{#if isTranscribing}
 		<span class="loading loading-spinner loading-sm"></span>

@@ -65,7 +65,7 @@
 <div class="flex flex-col gap-3">
 	<div class="flex flex-col gap-1">
 		<span class="text-sm">Sections to import</span>
-		<label class="flex items-center gap-2 text-sm cursor-pointer">
+		<label class="flex cursor-pointer items-center gap-2 text-sm">
 			<input
 				type="checkbox"
 				class="toggle toggle-primary toggle-sm bg-transparent bg-none"
@@ -74,7 +74,8 @@
 					onchange({
 						...value,
 						sections: { ...value.sections, assertions: e.currentTarget.checked }
-					})}
+					})
+				}
 			/>
 			Balance assertions
 		</label>
@@ -82,7 +83,7 @@
 
 	{#each FIELDS as [label, key, hint] (key)}
 		<label class="form-control w-full">
-			<span class="text-sm">{label} <span class="opacity-50 text-xs">{hint}</span></span>
+			<span class="text-sm">{label} <span class="text-xs opacity-50">{hint}</span></span>
 			<input
 				class="input input-bordered input-sm w-full font-mono"
 				spellcheck="false"
@@ -95,7 +96,9 @@
 	<div class="flex flex-col gap-2">
 		<span class="text-sm">
 			Transfer accounts
-			<span class="opacity-50 text-xs">where deposits come from / withdrawals go to, per currency</span>
+			<span class="text-xs opacity-50">
+				where deposits come from / withdrawals go to, per currency
+			</span>
 		</span>
 		{#each transfers as row, i (i)}
 			<div class="flex gap-2">
@@ -111,7 +114,7 @@
 					}}
 				/>
 				<input
-					class="input input-bordered input-sm flex-1 min-w-0 font-mono"
+					class="input input-bordered input-sm min-w-0 flex-1 font-mono"
 					placeholder="Assets:Bank:EUR"
 					spellcheck="false"
 					bind:value={row.a}
@@ -123,8 +126,10 @@
 					onclick={() => {
 						transfers.splice(i, 1);
 						emitRows();
-					}}>✕</button
+					}}
 				>
+					✕
+				</button>
 			</div>
 		{/each}
 		<button class="btn btn-sm self-start" onclick={() => transfers.push({ c: '', a: '' })}>
@@ -135,9 +140,10 @@
 	<div class="flex flex-col gap-2">
 		<span class="text-sm">
 			Symbols
-			<span class="opacity-50 text-xs"
-				>overrides to the book's <code>isin</code> metadata: IBKR ticker, book symbol (if different), ISIN</span
-			>
+			<span class="text-xs opacity-50">
+				overrides to the book's <code>isin</code> metadata: IBKR ticker, book symbol (if different),
+				ISIN
+			</span>
 		</span>
 		{#each symbols as row, i (i)}
 			<div class="flex gap-2">
@@ -156,7 +162,7 @@
 					oninput={emitRows}
 				/>
 				<input
-					class="input input-bordered input-sm flex-1 min-w-0 font-mono"
+					class="input input-bordered input-sm min-w-0 flex-1 font-mono"
 					placeholder="ISIN"
 					spellcheck="false"
 					value={row.isin}
@@ -172,8 +178,10 @@
 					onclick={() => {
 						symbols.splice(i, 1);
 						emitRows();
-					}}>✕</button
+					}}
 				>
+					✕
+				</button>
 			</div>
 		{/each}
 		<button

@@ -53,17 +53,20 @@
 		<div class="pl-6" style="text-indent: -1.5rem">
 			<time class="opacity-85">{xact.date}</time>
 			{#if xact.flag === '!'}
-				<WarningTriangleIcon class="size-4 inline-block align-text-bottom" />{/if}
+				<WarningTriangleIcon class="inline-block size-4 align-text-bottom" />
+			{/if}
 			{xact.payee || xact.note}{#if xact.payee && xact.note}
-				<span class="opacity-50">· {xact.note}</span>{/if}
+				<span class="opacity-50">· {xact.note}</span>
+			{/if}
 			{#if badge}
 				<span
-					class="badge badge-xs ml-3 border-0 bg-base-content/45 h-3.5 px-1.5 text-[0.625rem] leading-none font-bold text-black align-middle whitespace-nowrap"
+					class="badge badge-xs bg-base-content/45 ml-3 h-3.5 border-0 px-1.5 align-middle text-[0.625rem] leading-none font-bold whitespace-nowrap text-black"
 					style="text-indent: 0"
 					title={badgeTitle}
 				>
 					{badge}
-				</span>{/if}
+				</span>
+			{/if}
 		</div>
 
 		<!-- postings -->
@@ -82,18 +85,18 @@
 							{:else}
 								<span class="shrink-0">{posting.account.slice(0, sep + 1)}</span>
 								<span
-									class="min-w-0 overflow-hidden whitespace-nowrap text-ellipsis [direction:rtl]"
+									class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap [direction:rtl]"
 								>
 									{posting.account.slice(sep + 1)}
 								</span>
 							{/if}
 						</data>
-						<div class="flex flex-row items-baseline gap-4 ml-auto shrink-0">
+						<div class="ml-auto flex shrink-0 flex-row items-baseline gap-4">
 							{#if cost}
-								<data class="text-xs opacity-45 font-mono">{cost}</data>
+								<data class="font-mono text-xs opacity-45">{cost}</data>
 							{/if}
 							{#if price}
-								<data class="text-xs opacity-45 font-mono">{price}</data>
+								<data class="font-mono text-xs opacity-45">{price}</data>
 							{/if}
 							<data class={getAmountColour(posting.amount as number)}>
 								{formatNumbers ? formatAmount(posting.amount as number) : posting.amount}

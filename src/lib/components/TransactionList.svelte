@@ -32,7 +32,10 @@
 	function findScrollParent(node: HTMLElement): HTMLElement | null {
 		let el = node.parentElement;
 		while (el) {
-			if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) {
+			if (
+				/(auto|scroll)/.test(getComputedStyle(el).overflowY) &&
+				el.scrollHeight > el.clientHeight
+			) {
 				return el;
 			}
 			el = el.parentElement;
@@ -95,11 +98,11 @@
 			<!-- Divider on the newest balance assertion per currency: in this newest-first
 			     list, everything above the line is not yet reconciled. -->
 			<div
-				class="flex items-center gap-2 px-2 pt-1.5 pb-0.5 text-[0.65rem] font-medium uppercase tracking-wider text-base-content/50"
+				class="text-base-content/50 flex items-center gap-2 px-2 pt-1.5 pb-0.5 text-[0.65rem] font-medium tracking-wider uppercase"
 			>
-				<hr class="grow border-base-content/25" />
+				<hr class="border-base-content/25 grow" />
 				<span>last reconciled</span>
-				<hr class="grow border-base-content/25" />
+				<hr class="border-base-content/25 grow" />
 			</div>
 		{/if}
 		<div
@@ -120,9 +123,9 @@
 					account={row.account ?? 'Balance'}
 					amount={Formatter.formatAmount(row.amount)}
 					currency={row.currency}
-					actual={row.actualBalance === undefined
-						? undefined
-						: Formatter.formatAmount(row.actualBalance)}
+					actual={
+						row.actualBalance === undefined ? undefined : Formatter.formatAmount(row.actualBalance)
+					}
 				/>
 			{:else}
 				<XactSummaryLine
@@ -139,7 +142,7 @@
 		</div>
 	{/each}
 	{#if rows.length === 0}
-		<div class="py-8 text-center text-base-content/50 text-sm">No transactions.</div>
+		<div class="text-base-content/50 py-8 text-center text-sm">No transactions.</div>
 	{/if}
 	<div bind:this={sentinel}></div>
 </div>

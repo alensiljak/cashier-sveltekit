@@ -52,13 +52,13 @@
 	}
 </script>
 
-<div class="border-b border-base-300 px-4 py-2">
+<div class="border-base-300 border-b px-4 py-2">
 	<div class="flex items-center gap-3">
-		<span class="text-sm font-medium text-base-content/60">Period:</span>
+		<span class="text-base-content/60 text-sm font-medium">Period:</span>
 		<div class="join">
 			<button
 				type="button"
-				class="join-item btn btn-ghost btn-sm border border-base-content/20 px-2"
+				class="join-item btn btn-ghost btn-sm border-base-content/20 border px-2"
 				disabled={!canGoOlder || disabled}
 				aria-label="Previous year"
 				onclick={goOlder}
@@ -81,7 +81,7 @@
 			</select>
 			<button
 				type="button"
-				class="join-item btn btn-ghost btn-sm border border-base-content/20 px-2"
+				class="join-item btn btn-ghost btn-sm border-base-content/20 border px-2"
 				disabled={!canGoNewer || disabled}
 				aria-label="Next year"
 				onclick={goNewer}

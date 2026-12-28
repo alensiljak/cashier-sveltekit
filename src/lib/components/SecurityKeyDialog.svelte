@@ -109,9 +109,9 @@
 					type="password"
 					autocomplete="off"
 					class={['input input-bordered w-full', { 'input-error': !!error }]}
-					placeholder={mode === 'set'
-						? `At least ${MIN_SECURITY_KEY_LENGTH} characters`
-						: 'Security key'}
+					placeholder={
+						mode === 'set' ? `At least ${MIN_SECURITY_KEY_LENGTH} characters` : 'Security key'
+					}
 					bind:value={key}
 				/>
 				{#if mode === 'set'}
@@ -123,7 +123,7 @@
 						bind:value={confirm}
 					/>
 				{/if}
-				{#if error}<p class="text-sm text-error">{error}</p>{/if}
+				{#if error}<p class="text-error text-sm">{error}</p>{/if}
 
 				<div class="modal-action">
 					<button type="button" class="btn" onclick={() => onclose(undefined)} disabled={busy}>

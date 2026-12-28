@@ -77,14 +77,14 @@
 	}
 </script>
 
-<main class="flex flex-col flex-1">
+<main class="flex flex-1 flex-col">
 	<Toolbar title="Currency Converter">
 		{#snippet actions()}
 			<HelpButton topic="currency-converter" />
 		{/snippet}
 	</Toolbar>
 
-	<div class="flex flex-col gap-4 p-4 mx-auto max-w-2xl w-full">
+	<div class="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
 		{#if isLoadingCurrencies}
 			<div class="flex justify-center py-8">
 				<span class="loading loading-spinner loading-md"></span>
@@ -102,7 +102,7 @@
 					/>
 					{#if inputAmount}
 						<button
-							class="absolute right-2 top-1/2 -translate-y-1/2 btn btn-ghost btn-xs btn-circle"
+							class="btn btn-ghost btn-xs btn-circle absolute top-1/2 right-2 -translate-y-1/2"
 							onclick={() => {
 								inputAmount = '';
 								result = null;
@@ -138,14 +138,14 @@
 			{#if result}
 				<div class="card bg-base-200 relative">
 					<button
-						class="btn btn-ghost btn-sm btn-circle absolute right-2 top-2"
+						class="btn btn-ghost btn-sm btn-circle absolute top-2 right-2"
 						onclick={copyResult}
 						title="Copy result"
 					>
 						<CopyIcon size={16} />
 					</button>
 					<div class="card-body items-center py-6">
-						<p class="text-sm text-base-content/60">
+						<p class="text-base-content/60 text-sm">
 							{inputAmount}
 							{fromCurrency} =
 						</p>
@@ -158,7 +158,7 @@
 			{/if}
 
 			{#if result && result.currency !== toCurrency}
-				<p class="text-sm text-warning">
+				<p class="text-warning text-sm">
 					No rate path from {fromCurrency} to {toCurrency} in your book — the amount is unchanged.
 				</p>
 			{/if}

@@ -25,6 +25,6 @@
 	<DragReorderList
 		bind:items={favourites}
 		getLabel={(f) => f}
-		class="grow overflow-y-auto pb-24 p-1"
+		class="grow overflow-y-auto p-1 pb-24"
 	/>
 </main>

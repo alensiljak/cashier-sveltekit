@@ -223,7 +223,7 @@
 			</button>
 		{/if}
 	{:else}
-		<div class="rounded bg-base-200 p-2 font-mono text-xs leading-5">
+		<div class="bg-base-200 rounded p-2 font-mono text-xs leading-5">
 			{#each diffLines as line, i}
 				{const hunkIndex = $derived(lineHunkIndex[i])}
 				{const theirs = $derived(hunkIndex !== null && !rejectedHunks.has(hunkIndex))}
@@ -270,9 +270,7 @@
 							+ {line.content}
 						</div>
 					{:else}
-						<div class="break-all whitespace-pre-wrap opacity-50">
-							&nbsp; {line.content}
-						</div>
+						<div class="break-all whitespace-pre-wrap opacity-50">&nbsp; {line.content}</div>
 					{/if}
 				</div>
 			{/each}

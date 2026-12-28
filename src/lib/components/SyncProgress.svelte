@@ -3,8 +3,8 @@
 </script>
 
 {#if $syncProgress.length > 0}
-	<div class="border border-base-200 rounded-lg p-4">
-		<h4 class="font-medium mb-4">Sync Progress</h4>
+	<div class="border-base-200 rounded-lg border p-4">
+		<h4 class="mb-4 font-medium">Sync Progress</h4>
 		<ul class="space-y-2">
 			{#each $syncProgress as step}
 				<li class="flex items-center space-x-2">

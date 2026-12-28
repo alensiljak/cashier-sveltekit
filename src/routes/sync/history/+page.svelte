@@ -184,7 +184,7 @@
 			<HelpButton topic="history" />
 		{/snippet}
 	</Toolbar>
-	<section class="flex-1 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y overflow-y-auto p-4">
 		<div class="mx-auto max-w-2xl space-y-3">
 			<button type="button" class="btn btn-primary w-full" disabled={saving} onclick={saveNow}>
 				<SaveIcon size={16} />

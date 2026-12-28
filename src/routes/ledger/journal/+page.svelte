@@ -212,21 +212,21 @@
 <main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Full Journal" />
 
-	<section class="grow overflow-y-auto touch-pan-y px-2 py-2" bind:this={listContainer}>
+	<section class="grow touch-pan-y overflow-y-auto px-2 py-2" bind:this={listContainer}>
 		{#if isLoading}
 			<div class="flex justify-center py-8">
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-error text-sm font-mono">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 font-mono text-sm">
 				{error}
 			</div>
 		{:else if xacts.length === 0}
-			<div class="py-8 text-center text-base-content/50 text-sm">No transactions found.</div>
+			<div class="text-base-content/50 py-8 text-center text-sm">No transactions found.</div>
 		{:else}
-			<div class="flex flex-col divide-y divide-base-200 mx-auto max-w-2xl">
+			<div class="divide-base-200 mx-auto flex max-w-2xl flex-col divide-y">
 				{#if hasMore}
-					<div bind:this={topSentinel} class="py-4 text-center text-base-content/40 text-xs">
+					<div bind:this={topSentinel} class="text-base-content/40 py-4 text-center text-xs">
 						{#if isLoadingMore}
 							<span class="loading loading-spinner loading-sm"></span>
 						{/if}

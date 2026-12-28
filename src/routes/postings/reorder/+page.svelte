@@ -30,6 +30,6 @@
 	<DragReorderList
 		bind:items={postings}
 		getLabel={(p) => p.account}
-		class="grow overflow-y-auto pb-24 p-1"
+		class="grow overflow-y-auto p-1 pb-24"
 	/>
 </main>

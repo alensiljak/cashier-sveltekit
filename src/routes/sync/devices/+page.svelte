@@ -182,7 +182,7 @@
 		{/snippet}
 	</Toolbar>
 
-	<section class="flex-1 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y overflow-y-auto p-4">
 		<div class="mx-auto max-w-2xl space-y-3">
 			<PendingRemovals {pending} onchange={load} />
 
@@ -258,9 +258,11 @@
 								<p class="text-xs opacity-60">Calls itself "{tp.announcedName}"</p>
 							{/if}
 							{#if tp?.addedBy}
-								{const introducer = $derived(presence.trustedPeers.find(
-									(p) => p.id === tp.addedBy || p.legacyIds?.includes(tp.addedBy!)
-								))}
+								{const introducer = $derived(
+									presence.trustedPeers.find(
+										(p) => p.id === tp.addedBy || p.legacyIds?.includes(tp.addedBy!)
+									)
+								)}
 								<p class="text-xs opacity-60">
 									Trusted on the introduction of {introducer?.name ?? 'a device since removed'}
 								</p>

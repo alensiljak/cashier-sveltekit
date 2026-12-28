@@ -181,14 +181,14 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="Export Ledger from OPFS">
 		{#snippet actions()}
 			<HelpButton topic="ledger-export" />
 		{/snippet}
 	</Toolbar>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-4">
+	<div class="flex flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
 		{#if handleChecked}
 			<FolderApiNotice
 				supported={hasDirectoryPicker}
@@ -199,27 +199,26 @@
 		{#if hasDirectoryPicker}
 			<!-- Destination picker -->
 			<section class="flex flex-col gap-2">
-				<label for="directoryPicker" class="label font-semibold"
-					>Destination Directory{#if handleMissing}<span class="text-error">
-							(required)</span
-						>{/if}</label
-				>
+				<label for="directoryPicker" class="label font-semibold">
+					Destination Directory{#if handleMissing}<span class="text-error">(required)</span>{/if}
+				</label>
 				<div class="flex items-center gap-2">
 					<span
 						class="font-mono text-sm bg-base-200 rounded px-3 py-2 flex-1 truncate {dirName
 							? ''
 							: 'text-base-content/40'} {handleMissing ? 'outline outline-error' : ''}"
-						>{dirName ? dirName + '/' : 'Not selected'}</span
 					>
+						{dirName ? dirName + '/' : 'Not selected'}
+					</span>
 					{#if storedHandle && !dirHandle}
 						<button class="btn btn-warning" onclick={reconnect}>Reconnect</button>
 					{/if}
 					<button id="directoryPicker" class="btn btn-primary gap-2" onclick={pickDirectory}>
-						<FolderOutputIcon class="w-5 h-5" />
+						<FolderOutputIcon class="h-5 w-5" />
 						{dirName ? 'Change' : 'Select Destination'}
 					</button>
 				</div>
-				<p class="text-xs text-base-content/50">
+				<p class="text-base-content/50 text-xs">
 					Files are written into this folder, overwriting matches by path. Nothing already there is
 					deleted — this is a one-way copy, not a mirror.
 				</p>
@@ -228,8 +227,8 @@
 
 		<!-- Scan results -->
 		<section class="flex flex-col gap-3">
-			<div class="flex items-center gap-2 flex-wrap">
-				<span class="text-sm font-semibold text-base-content/70">Ledger contents:</span>
+			<div class="flex flex-wrap items-center gap-2">
+				<span class="text-base-content/70 text-sm font-semibold">Ledger contents:</span>
 				{#if phase === 'scanning'}
 					<span class="loading loading-spinner loading-sm"></span>
 				{:else}
@@ -240,24 +239,24 @@
 						disabled={phase === 'exporting'}
 						onclick={() => scan()}
 					>
-						<RefreshCcwIcon class="w-3 h-3" />
+						<RefreshCcwIcon class="h-3 w-3" />
 						Rescan
 					</button>
 				{/if}
 			</div>
-			<p class="text-xs text-base-content/50">
+			<p class="text-base-content/50 text-xs">
 				Everything in OPFS is exported except <code>.cashier/</code> (Cashier's internal cache).
 			</p>
 
 			<!-- File preview list -->
 			{#if entries.length > 0}
 				<div
-					class="overflow-y-auto border border-base-300 rounded font-mono text-xs"
+					class="border-base-300 overflow-y-auto rounded border font-mono text-xs"
 					style="max-height: 8rem;"
 				>
 					{#each entries as file}
-						<div class="flex items-center gap-2 px-2 py-0.5 hover:bg-base-200">
-							<span class="truncate flex-1">{file.path}</span>
+						<div class="hover:bg-base-200 flex items-center gap-2 px-2 py-0.5">
+							<span class="flex-1 truncate">{file.path}</span>
 							<span class="text-base-content/40 shrink-0">{formatBytes(file.size)}</span>
 						</div>
 					{/each}
@@ -265,23 +264,25 @@
 			{/if}
 		</section>
 
-		<hr class="my-6 mx-4" />
+		<hr class="mx-4 my-6" />
 
 		<!-- Export button -->
 		<center class="py-4">
 			<button
 				class="btn btn-accent text-secondary gap-2"
-				disabled={phase === 'exporting' ||
+				disabled={
+					phase === 'exporting' ||
 					phase === 'scanning' ||
 					entries.length === 0 ||
-					(hasDirectoryPicker && !dirHandle)}
+					(hasDirectoryPicker && !dirHandle)
+				}
 				onclick={exportNow}
 			>
 				{#if hasDirectoryPicker}
-					<FolderOutputIcon class="w-4 h-4" />
+					<FolderOutputIcon class="h-4 w-4" />
 					Export to Folder
 				{:else}
-					<DownloadIcon class="w-4 h-4" />
+					<DownloadIcon class="h-4 w-4" />
 					Export as ZIP
 				{/if}
 				{#if entries.length > 0}
@@ -297,7 +298,10 @@
 
 		<!-- Progress -->
 		{#if phase === 'exporting' && progress.total > 0}
-			<progress class="progress progress-primary w-full" value={progress.done} max={progress.total}
+			<progress
+				class="progress progress-primary w-full"
+				value={progress.done}
+				max={progress.total}
 			></progress>
 		{/if}
 
@@ -305,7 +309,7 @@
 		{#if logLines.length > 0}
 			<div
 				bind:this={consoleEl}
-				class="bg-neutral text-neutral-content font-mono text-xs rounded p-2 overflow-y-auto"
+				class="bg-neutral text-neutral-content overflow-y-auto rounded p-2 font-mono text-xs"
 				style="height: 7.5rem; min-height: 7.5rem;"
 			>
 				{#each logLines as line}

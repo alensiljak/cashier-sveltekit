@@ -144,8 +144,7 @@
 	}
 
 	function handleSliceClick(slice: Slice) {
-		if (slice.hasChildren)
-			drillTo([...view.path, slice.key]); // includes the "Other" group
+		if (slice.hasChildren) drillTo([...view.path, slice.key]); // includes the "Other" group
 		else handleBarClick(slice.key);
 	}
 
@@ -289,7 +288,7 @@
 	</Toolbar>
 
 	<!-- Time range selector + chart type toggle -->
-	<div class="flex items-start gap-3 border-b border-base-300 px-4 py-3">
+	<div class="border-base-300 flex items-start gap-3 border-b px-4 py-3">
 		<TimeRangeSelector
 			onselect={loadExpenses}
 			presets={PRESETS}
@@ -326,7 +325,7 @@
 
 	{#if chartType === 'donut' && !isLoading && !error && chartLabels.length > 0}
 		<!-- Donut controls: depth, label mode, and the drill breadcrumb -->
-		<div class="flex flex-wrap items-center gap-2 border-b border-base-300 px-4 py-2">
+		<div class="border-base-300 flex flex-wrap items-center gap-2 border-b px-4 py-2">
 			<div class="join" role="group" aria-label="Account depth">
 				<button
 					class={['join-item btn btn-xs', { 'btn-primary': depth === 2 }]}
@@ -373,17 +372,17 @@
 	{/if}
 
 	<!-- Chart area -->
-	<section class="grow overflow-y-auto touch-pan-y px-4 py-2">
+	<section class="grow touch-pan-y overflow-y-auto px-4 py-2">
 		{#if isLoading}
 			<div class="flex justify-center py-12">
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-error text-sm font-mono">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 font-mono text-sm">
 				{error}
 			</div>
 		{:else if chartLabels.length === 0}
-			<div class="py-12 text-center text-base-content/50 text-sm">
+			<div class="text-base-content/50 py-12 text-center text-sm">
 				No expense data for this period.
 			</div>
 		{:else if chartType === 'bar'}
@@ -397,9 +396,7 @@
 				onslice={handleSliceClick}
 			/>
 			<div class="flex justify-center py-3">
-				<button class="btn btn-outline btn-sm" onclick={showLevelTransactions}>
-					Transactions
-				</button>
+				<button class="btn btn-outline btn-sm" onclick={showLevelTransactions}>Transactions</button>
 			</div>
 		{/if}
 	</section>
@@ -407,10 +404,10 @@
 	<!-- Total (the donut shows its own in the center) -->
 	{#if chartType === 'bar' && chartValues.length > 0}
 		<div
-			class="flex items-center justify-end gap-2 px-4 py-2 border-t border-base-300 text-sm font-medium"
+			class="border-base-300 flex items-center justify-end gap-2 border-t px-4 py-2 text-sm font-medium"
 		>
 			{#if filterEnabled && hiddenAccounts.length > 0}
-				<span class="text-xs text-primary opacity-70">filtered</span>
+				<span class="text-primary text-xs opacity-70">filtered</span>
 			{/if}
 			<span class="text-base-content/60">Total:</span>
 			<span>{expenseTotal.toFixed(2)}</span>

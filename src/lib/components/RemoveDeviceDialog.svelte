@@ -76,7 +76,7 @@
 </script>
 
 <div class="modal modal-open" role="dialog" aria-labelledby="remove-device-title">
-	<div class="modal-box flex max-h-[90vh] flex-col gap-3 overflow-y-auto touch-pan-y">
+	<div class="modal-box flex max-h-[90vh] touch-pan-y flex-col gap-3 overflow-y-auto">
 		<h3 id="remove-device-title" class="text-lg font-bold">Remove this device?</h3>
 		<p class="flex items-baseline font-medium">
 			<DeviceLabel {name} {fingerprint} />

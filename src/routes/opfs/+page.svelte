@@ -199,7 +199,7 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="OPFS Files">
 		{#snippet actions()}
 			<HelpButton topic="opfs-file-storage" />
@@ -238,11 +238,11 @@
 		ondrop={onDrop}
 	>
 		{#if isDragOver}
-			<div class="flex justify-center items-center p-8 text-primary font-semibold">
+			<div class="text-primary flex items-center justify-center p-8 font-semibold">
 				Drop file here to save to OPFS
 			</div>
 		{:else}
-			<div class="overflow-x-auto overflow-y-auto h-full">
+			<div class="h-full overflow-x-auto overflow-y-auto">
 				<OpfsFilePicker
 					bind:this={filePicker}
 					bind:selectedFile
@@ -258,7 +258,7 @@
 	{#if showDeleteConfirm}
 		<div class="modal modal-open">
 			<div class="modal-box">
-				<h3 class="font-bold text-lg">Confirm Deletion</h3>
+				<h3 class="text-lg font-bold">Confirm Deletion</h3>
 				<p>Are you sure you want to delete "{fileToDelete}"?</p>
 				<div class="modal-action">
 					<button class="btn" onclick={() => (showDeleteConfirm = false)} disabled={isDeleting}>
@@ -276,7 +276,7 @@
 	{#if showNewFileDialog}
 		<div class="modal modal-open">
 			<div class="modal-box">
-				<h3 class="font-bold text-lg">Create New Text File</h3>
+				<h3 class="text-lg font-bold">Create New Text File</h3>
 				<div class="form-control">
 					<label for="newFileNameInput" class="label">
 						<span class="label-text">Filename</span>
@@ -304,7 +304,7 @@
 	{#if showDeleteAllConfirm}
 		<div class="modal modal-open">
 			<div class="modal-box">
-				<h3 class="font-bold text-lg">Delete All Files</h3>
+				<h3 class="text-lg font-bold">Delete All Files</h3>
 				<p>This will permanently delete all files and folders from OPFS. This cannot be undone.</p>
 				<div class="modal-action">
 					<button
@@ -326,7 +326,7 @@
 	{#if showDropConflict}
 		<div class="modal modal-open">
 			<div class="modal-box">
-				<h3 class="font-bold text-lg">File Already Exists</h3>
+				<h3 class="text-lg font-bold">File Already Exists</h3>
 				<p>
 					A file named "{dropConflictFileName}" already exists in OPFS. What would you like to do?
 				</p>

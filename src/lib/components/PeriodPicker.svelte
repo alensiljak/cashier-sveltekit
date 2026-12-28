@@ -40,7 +40,7 @@
 
 <div class="flex items-center gap-2">
 	{#if label}
-		<span class="text-sm text-base-content/60">{label}</span>
+		<span class="text-base-content/60 text-sm">{label}</span>
 	{/if}
 	<div class="join">
 		<input

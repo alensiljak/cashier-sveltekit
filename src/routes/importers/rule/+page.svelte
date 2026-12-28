@@ -143,7 +143,7 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title={editing ? `Edit rule #${ruleIndex + 1}` : 'New rule'}>
 		{#snippet actions()}
 			<HelpButton topic="importers" />
@@ -151,7 +151,7 @@
 	</Toolbar>
 
 	{#if ready}
-		<div class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-4">
+		<div class="flex flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
 			{#if row}
 				<div class="rounded-box bg-base-200 p-3">
 					<JournalXactRow xact={row.xact} linksEnabled={false} />
@@ -177,8 +177,9 @@
 				/>
 				<span class="text-xs opacity-70">
 					Case-insensitive regex. Shorten it to cover more, e.g. <code>hofer</code>.
-					{#if imported.length > 0}Matches {affectedRows} of {imported.length} rows in the file being
-						imported.{/if}
+					{#if imported.length > 0}
+						Matches {affectedRows} of {imported.length} rows in the file being imported.
+					{/if}
 				</span>
 			</label>
 
@@ -189,7 +190,7 @@
 
 			<div class="flex flex-col gap-1">
 				<span class="text-sm">Set the account to</span>
-				<div class="flex gap-2 items-center">
+				<div class="flex items-center gap-2">
 					<SearchableSelect options={accounts} bind:value={form.account} placeholder="No change" />
 					{#if form.account}
 						<button class="btn btn-ghost btn-sm" onclick={() => (form.account = '')}>Clear</button>
@@ -198,7 +199,7 @@
 			</div>
 
 			{#if editing}
-				<label class="flex items-center gap-2 text-sm cursor-pointer">
+				<label class="flex cursor-pointer items-center gap-2 text-sm">
 					<input
 						type="checkbox"
 						class="toggle toggle-primary toggle-sm bg-transparent bg-none"
@@ -213,7 +214,7 @@
 			{/if}
 		</div>
 
-		<div class="flex gap-2 p-4 border-t border-base-300">
+		<div class="border-base-300 flex gap-2 border-t p-4">
 			{#if editing}
 				<button
 					class="btn btn-ghost text-error"

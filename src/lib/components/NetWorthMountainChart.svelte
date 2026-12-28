@@ -23,7 +23,15 @@
 
 	let { months, netWorth, currency = '' }: Props = $props();
 
-	Chart.register(LineController, LineElement, PointElement, CategoryScale, LinearScale, Filler, Tooltip);
+	Chart.register(
+		LineController,
+		LineElement,
+		PointElement,
+		CategoryScale,
+		LinearScale,
+		Filler,
+		Tooltip
+	);
 
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let chart: Chart | null = null;
@@ -73,7 +81,8 @@
 					legend: { display: false },
 					tooltip: {
 						callbacks: {
-							label: (c) => ` ${Number(c.raw).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ' ' + currency : ''}`
+							label: (c) =>
+								` ${Number(c.raw).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ' ' + currency : ''}`
 						}
 					}
 				},

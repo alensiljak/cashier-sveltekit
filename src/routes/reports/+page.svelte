@@ -25,7 +25,7 @@
 		{/snippet}
 	</Toolbar>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y px-1">
+	<div class="flex-1 touch-pan-y overflow-y-auto px-1">
 		<SquareButtonGroup>
 			<SquareButton
 				Icon={TerminalIcon}
@@ -43,13 +43,13 @@
 			</SquareButton>
 			<SquareButton
 				Icon={WavesIcon}
-					classes="bg-secondary text-accent"
-					onclick={() => goto('/reports/cash-flow')}
-				>
-					Cash Flow
-				</SquareButton>
-				<SquareButton
-					Icon={ReceiptIcon}
+				classes="bg-secondary text-accent"
+				onclick={() => goto('/reports/cash-flow')}
+			>
+				Cash Flow
+			</SquareButton>
+			<SquareButton
+				Icon={ReceiptIcon}
 				classes="bg-secondary text-accent"
 				onclick={() => goto('/reports/expenses')}
 			>

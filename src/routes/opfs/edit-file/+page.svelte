@@ -78,16 +78,16 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title={filePath || 'Edit File'} />
 
-	<div class="flex items-center gap-2 px-4 py-2 border-b border-base-300">
+	<div class="border-base-300 flex items-center gap-2 border-b px-4 py-2">
 		<button
 			class="btn btn-primary btn-sm gap-2"
 			onclick={saveFile}
 			disabled={isSaving || !hasUnsavedChanges}
 		>
-			<SaveIcon class="w-4 h-4" />
+			<SaveIcon class="h-4 w-4" />
 			{isSaving ? 'Saving...' : 'Save'}
 		</button>
 		{#if hasUnsavedChanges}
@@ -95,24 +95,24 @@
 		{/if}
 		<div class="flex-1"></div>
 		<button class="btn btn-ghost btn-sm" onclick={scrollToBottom} title="Go to end">
-			<ArrowDownToLineIcon class="w-4 h-4" />
+			<ArrowDownToLineIcon class="h-4 w-4" />
 			<span class="hidden sm:inline">End</span>
 		</button>
 		<button class="btn btn-ghost btn-sm gap-2" onclick={close}>
-			<XIcon class="w-4 h-4" />
+			<XIcon class="h-4 w-4" />
 			Close
 		</button>
 	</div>
 
 	{#if isLoading}
-		<div class="flex-1 flex justify-center items-center">
+		<div class="flex flex-1 items-center justify-center">
 			<span class="loading loading-spinner loading-md"></span>
 		</div>
 	{:else}
 		<textarea
 			bind:this={textareaEl}
-			class="flex-1 textarea font-mono text-sm resize-none rounded-none border-0 focus:outline-none w-full"
-			oninput={onContentChange}>{fileContent}</textarea
-		>
+			class="textarea w-full flex-1 resize-none rounded-none border-0 font-mono text-sm focus:outline-none"
+			oninput={onContentChange}
+			>{fileContent}</textarea>
 	{/if}
 </main>

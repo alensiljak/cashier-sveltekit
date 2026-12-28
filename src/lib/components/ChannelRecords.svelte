@@ -109,18 +109,20 @@
 			</button>
 		{/snippet}
 	</Toolbar>
-	<section class="flex-1 space-y-3 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y space-y-3 overflow-y-auto p-4">
 		<div class="mx-auto max-w-2xl space-y-3">
 			<div role="tablist" class="tabs tabs-box">
 				{#each items as i (i.key)}
 					<button
 						role="tab"
 						class="tab {item === i.key ? 'tab-active' : ''}"
-						onclick={() => select(i.key)}>{i.label}</button
+						onclick={() => select(i.key)}
 					>
+						{i.label}
+					</button>
 				{/each}
 			</div>
-			<p class="text-xs text-base-content/60">
+			<p class="text-base-content/60 text-xs">
 				A preview only: nothing is downloaded, uploaded or merged here. "Old → new" is the record as
 				it is now, and as it would be afterwards.
 				{#if item === 'settings'}
@@ -130,7 +132,7 @@
 			</p>
 
 			{#if loadError}
-				<p class="text-sm text-error">{loadError}</p>
+				<p class="text-error text-sm">{loadError}</p>
 			{:else if loading}
 				<span class="loading loading-spinner"></span>
 			{:else if preview}
@@ -150,11 +152,11 @@
 										{#each d.changes as c (c.id)}{@render change(c)}{/each}
 									</ul>
 								{:else}
-									<p class="text-xs text-base-content/60">Nothing new.</p>
+									<p class="text-base-content/60 text-xs">Nothing new.</p>
 								{/if}
 							{/if}
 						{:else}
-							<p class="text-xs text-base-content/60">No other device has uploaded yet.</p>
+							<p class="text-base-content/60 text-xs">No other device has uploaded yet.</p>
 						{/each}
 					</div>
 				</div>
@@ -169,7 +171,7 @@
 								{#each preview.upload as c (c.id)}{@render change(c)}{/each}
 							</ul>
 						{:else}
-							<p class="text-xs text-base-content/60">Nothing new.</p>
+							<p class="text-base-content/60 text-xs">Nothing new.</p>
 						{/if}
 					</div>
 				</div>
@@ -177,26 +179,29 @@
 					<div class="card bg-base-200 shadow-sm">
 						<div class="card-body gap-2 p-4">
 							<h2 class="card-title text-sm">Why the sync arrows show</h2>
-							<p class="text-xs text-base-content/60">
+							<p class="text-base-content/60 text-xs">
 								The arrows show record changes. This is the lower level, the Yjs clocks per client,
-								for troubleshooting. This device: {diagnostics.localClients} clients, reset id {diagnostics.localResetId ||
-									'none'}.
+								for troubleshooting. This device: {diagnostics.localClients} clients, reset id
+								{diagnostics.localResetId || 'none'}.
 							</p>
 							{#each diagnostics.files as f (f.key)}
 								<div class="text-xs">
 									<div class="font-semibold break-all">
 										{f.own ? 'This device' : (f.name ?? f.key)}
-										{#if f.ignored}<span class="badge badge-neutral badge-sm">{f.ignored}</span
-											>{/if}
-										{#if f.retiredOps}<span class="badge badge-warning badge-sm"
-												>pre-reset operations: skipped by merge</span
-											>{/if}
+										{#if f.ignored}
+											<span class="badge badge-neutral badge-sm">{f.ignored}</span>
+										{/if}
+										{#if f.retiredOps}
+											<span class="badge badge-warning badge-sm">
+												pre-reset operations: skipped by merge
+											</span>
+										{/if}
 									</div>
 									<div class="text-base-content/60">
 										reset id {f.resetId || 'none'} · {f.structCount} structs
 									</div>
 									{#if f.retiredHits.length}
-										<ul class="font-mono text-warning">
+										<ul class="text-warning font-mono">
 											{#each f.retiredHits as h (h.client + ':' + h.clock)}
 												<li>
 													retired: client {h.client} clock {h.clock} &lt; {h.limit} ({h.kind})

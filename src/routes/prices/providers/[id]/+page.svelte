@@ -121,8 +121,8 @@
 
 <Toolbar title={provider?.name ?? 'Price Provider'} />
 
-<main class="flex flex-col flex-1">
-	<div class="flex flex-col gap-4 p-4 mx-auto max-w-2xl w-full">
+<main class="flex flex-1 flex-col">
+	<div class="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
 		{#if !provider}
 			<div class="alert alert-error text-sm"><span>Unknown provider “{providerId}”.</span></div>
 		{:else}
@@ -162,19 +162,21 @@
 					{#if mine.length > 0}
 						<ul class="flex flex-wrap gap-1">
 							{#each mine as nick (nick)}
-								<li class="badge badge-outline gap-1 h-auto py-1">
+								<li class="badge badge-outline h-auto gap-1 py-1">
 									<code>{nick}</code>
 									<button
 										type="button"
 										class="opacity-60 hover:opacity-100"
 										aria-label="Remove nickname {nick}"
-										onclick={() => void mapSource(nick, false)}>✕</button
+										onclick={() => void mapSource(nick, false)}
 									>
+										✕
+									</button>
 								</li>
 							{/each}
 						</ul>
 					{:else}
-						<p class="text-sm text-warning">
+						<p class="text-warning text-sm">
 							No nickname — this provider takes no part in the book-driven download.
 						</p>
 					{/if}
@@ -191,13 +193,17 @@
 							class="btn btn-primary btn-sm rounded"
 							type="button"
 							disabled={newInvalid}
-							onclick={() => void addNickname()}>Add</button
+							onclick={() => void addNickname()}
 						>
+							Add
+						</button>
 					</div>
-					<p class="text-xs opacity-60">No spaces, <code>/</code>, <code>:</code> or <code>,</code>.</p>
+					<p class="text-xs opacity-60">
+						No spaces, <code>/</code>, <code>:</code> or <code>,</code>.
+					</p>
 					{#if missingDefaults.length > 0}
 						<button
-							class="btn btn-ghost btn-xs rounded self-start"
+							class="btn btn-ghost btn-xs self-start rounded"
 							type="button"
 							onclick={() => void restoreDefaults()}
 						>
@@ -229,16 +235,18 @@
 										<span class="min-w-0 flex-1">
 											<code class="text-sm font-medium break-all">{row.source}</code>
 											<span class="block text-xs opacity-60">
-												{row.commodities.length} commodit{row.commodities.length === 1 ? 'y' : 'ies'}:
+												{row.commodities.length} commodit{row.commodities.length === 1
+													? 'y'
+													: 'ies'}:
 												{row.commodities.join(', ')}
 											</span>
 											{#if row.mappedTo && row.mappedTo !== providerId}
-												<span class="block text-xs text-warning">
-													Currently mapped to {names.get(row.mappedTo) ?? row.mappedTo}; ticking moves it
-													here.
+												<span class="text-warning block text-xs">
+													Currently mapped to {names.get(row.mappedTo) ?? row.mappedTo}; ticking
+													moves it here.
 												</span>
 											{:else if !row.mappedTo}
-												<span class="block text-xs text-warning">Unmapped</span>
+												<span class="text-warning block text-xs">Unmapped</span>
 											{/if}
 										</span>
 									</label>

@@ -82,7 +82,7 @@
 	<div class="flex items-start justify-between gap-2">
 		<div class="min-w-0 flex-1">
 			{#if namespace}
-				<small class="block truncate leading-tight text-base-content/50">{namespace}</small>
+				<small class="text-base-content/50 block truncate leading-tight">{namespace}</small>
 			{/if}
 			<span class="truncate">{leafName}</span>
 		</div>
@@ -93,9 +93,11 @@
 					class="btn btn-xs px-1.5 {rolloverEnabled
 						? 'btn-primary'
 						: 'btn-ghost border border-base-content/25 text-base-content/50'}"
-					title={rolloverEnabled
-						? 'Rollover on: unspent budget carries into next month'
-						: 'Turn on rollover'}
+					title={
+						rolloverEnabled
+							? 'Rollover on: unspent budget carries into next month'
+							: 'Turn on rollover'
+					}
 					aria-pressed={rolloverEnabled}
 					aria-label="Toggle rollover"
 					onclick={onRolloverClick}
@@ -110,7 +112,7 @@
 			>
 				{formatAmount(actual)}
 			</span>
-			<span class="text-sm text-base-content/40">/</span>
+			<span class="text-base-content/40 text-sm">/</span>
 			<input
 				type="number"
 				inputmode="decimal"
@@ -121,18 +123,18 @@
 				onkeydown={stopClick}
 				onchange={onInput}
 			/>
-			<span class="text-sm text-base-content/50">{currency}</span>
+			<span class="text-base-content/50 text-sm">{currency}</span>
 		</div>
 	</div>
 	{#if rolloverEnabled && rolloverAmount > 0}
-		<div class="-mt-1 text-right text-xs text-primary/70">
+		<div class="text-primary/70 -mt-1 text-right text-xs">
 			+{formatAmount(rolloverAmount)} carried
 		</div>
 	{/if}
 	<div class="flex items-center gap-2">
 		<progress class="progress {progressColour} h-2 w-full" value={percent} max="100"></progress>
 		{#if percentExact !== null}
-			<span class="w-10 shrink-0 text-right text-xs text-base-content/50">{percentExact}%</span>
+			<span class="text-base-content/50 w-10 shrink-0 text-right text-xs">{percentExact}%</span>
 		{/if}
 	</div>
 </div>

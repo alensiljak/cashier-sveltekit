@@ -209,7 +209,7 @@
 {#snippet modifiedAt(remoteMod: Date | null)}
 	{#if remoteMod}
 		<span
-			class="flex items-center gap-1 text-xs text-base-content/50"
+			class="text-base-content/50 flex items-center gap-1 text-xs"
 			title="Changed in the folder"
 		>
 			<CloudIcon size={12} class="text-base-content/40" />
@@ -220,23 +220,24 @@
 
 <Toolbar title="WebDAV Sync" {menuItems} {actions} />
 
-<main class="p-4 flex flex-col gap-6 mx-auto max-w-2xl w-full">
+<main class="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4">
 	{#if !webdavUrl}
 		<section>
 			<p>
-				Make sure that you <a href="/settings/webdav-cfg" class="link link-primary">configure</a> your
-				WebDAV connection before you sync.
+				Make sure that you
+				<a href="/settings/webdav-cfg" class="link link-primary">configure</a> your WebDAV
+				connection before you sync.
 			</p>
 		</section>
 	{/if}
 	<section class="my-4">
-		<div class="flex items-center justify-between mb-3">
+		<div class="mb-3 flex items-center justify-between">
 			<h2 class="text-lg font-semibold">Files</h2>
 			{#if isCheckingRemote}
-				<RefreshCwIcon size={14} class="animate-spin text-base-content/40" />
+				<RefreshCwIcon size={14} class="text-base-content/40 animate-spin" />
 			{:else if webdavUrl}
 				<button
-					class="text-xs text-base-content/40 hover:text-base-content/70 flex items-center gap-1 cursor-pointer"
+					class="text-base-content/40 hover:text-base-content/70 flex cursor-pointer items-center gap-1 text-xs"
 					onclick={refreshAll}
 				>
 					<RefreshCwIcon size={12} />
@@ -245,7 +246,7 @@
 			{/if}
 		</div>
 		<div class="flex flex-col gap-3">
-			<label class="flex items-center gap-3 cursor-pointer">
+			<label class="flex cursor-pointer items-center gap-3">
 				<input
 					type="checkbox"
 					class="checkbox checkbox-primary"
@@ -253,21 +254,21 @@
 					bind:indeterminate
 					onclick={toggleSelectAll}
 				/>
-				<span class="flex-1 text-sm text-base-content/60">Select all</span>
+				<span class="text-base-content/60 flex-1 text-sm">Select all</span>
 			</label>
 			<div class="divider my-0"></div>
-			<label class="flex items-center gap-3 cursor-pointer">
+			<label class="flex cursor-pointer items-center gap-3">
 				<input type="checkbox" class="checkbox checkbox-primary" bind:checked={includeSettings} />
 				<span class="flex-1">Shared settings</span>
 				{@render modifiedAt(settingsLastModified)}
 			</label>
-			<label class="flex items-center gap-3 cursor-pointer">
+			<label class="flex cursor-pointer items-center gap-3">
 				<input type="checkbox" class="checkbox checkbox-primary" bind:checked={includeScheduled} />
 				<span class="flex-1">Scheduled transactions</span>
 				{@render modifiedAt(scheduledLastModified)}
 			</label>
 			<div class="flex items-center gap-3">
-				<label class="flex flex-1 items-center gap-3 cursor-pointer">
+				<label class="flex flex-1 cursor-pointer items-center gap-3">
 					<input type="checkbox" class="checkbox checkbox-primary" bind:checked={includeXacts} />
 					<span class="flex-1">Working set</span>
 					{@render modifiedAt(xactsLastModified)}
@@ -300,7 +301,7 @@
 				</div>
 			{/if}
 			<div class="flex items-center gap-3">
-				<label class="flex flex-1 items-center gap-3 cursor-pointer">
+				<label class="flex flex-1 cursor-pointer items-center gap-3">
 					<input type="checkbox" class="checkbox checkbox-primary" bind:checked={includeFiles} />
 					<span class="flex-1">Beancount files</span>
 				</label>
@@ -312,7 +313,7 @@
 	</section>
 
 	<!-- Primary actions -->
-	<section class="flex gap-3 justify-center">
+	<section class="flex justify-center gap-3">
 		<button
 			class="btn btn-primary"
 			disabled={noneSelected || isUploading || filesBusy}

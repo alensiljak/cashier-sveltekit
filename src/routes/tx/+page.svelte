@@ -223,7 +223,7 @@
 		{/snippet}
 	</Toolbar>
 
-	<section class="container mx-auto flex-1 overflow-y-auto touch-pan-y lg:max-w-screen-sm">
+	<section class="container mx-auto flex-1 touch-pan-y overflow-y-auto lg:max-w-screen-sm">
 		<Fab Icon={Check} onclick={onFab} disabled={isSaving} />
 
 		<!-- tx editor -->
@@ -237,7 +237,7 @@
 		<!-- validation results dialog -->
 		<dialog bind:this={validationDialog} class="modal">
 			<div class="modal-box">
-				<h3 class="font-bold text-lg mb-4">Validation Results</h3>
+				<h3 class="mb-4 text-lg font-bold">Validation Results</h3>
 				{#if validationIssues.length === 0}
 					<div class="alert alert-success">
 						<span>Transaction is valid — no issues found</span>

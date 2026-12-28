@@ -47,7 +47,7 @@
 </script>
 
 <div class="modal modal-open" role="dialog" aria-labelledby="check-device-title">
-	<div class="modal-box flex max-h-[90vh] flex-col gap-3 overflow-y-auto touch-pan-y">
+	<div class="modal-box flex max-h-[90vh] touch-pan-y flex-col gap-3 overflow-y-auto">
 		<h3 id="check-device-title" class="text-lg font-bold">Not merged here</h3>
 		<p class="flex items-baseline font-medium">
 			<DeviceLabel {name} {fingerprint} />
@@ -92,9 +92,8 @@
 
 		<p class="text-xs opacity-70">
 			Only changes still in its own files are counted. None does not mean that everything it ever
-			had is here. {trusted
-				? 'To take them all, sync.'
-				: 'To take them all, trust the device and sync.'}
+			had is here.
+			{trusted ? 'To take them all, sync.' : 'To take them all, trust the device and sync.'}
 		</p>
 
 		<div class="modal-action mt-0">

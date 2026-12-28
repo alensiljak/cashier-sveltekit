@@ -83,7 +83,7 @@
 		<span class="text-sm opacity-70">Custom:</span>
 		<input
 			type="color"
-			class="h-8 w-8 cursor-pointer rounded border border-base-content/20 bg-transparent p-0.5"
+			class="border-base-content/20 h-8 w-8 cursor-pointer rounded border bg-transparent p-0.5"
 			value={value || '#ffffff'}
 			oninput={onColorPickerInput}
 		/>
@@ -96,7 +96,10 @@
 			maxlength={7}
 		/>
 		{#if value}
-			<div class="h-6 w-6 rounded border border-base-content/20" style="background-color: {value};"></div>
+			<div
+				class="border-base-content/20 h-6 w-6 rounded border"
+				style="background-color: {value};"
+			></div>
 		{/if}
 	</div>
 </div>

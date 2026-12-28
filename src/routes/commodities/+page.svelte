@@ -57,7 +57,7 @@
 	}
 </script>
 
-<main class="flex flex-col h-full">
+<main class="flex h-full flex-col">
 	<Toolbar title="Commodities">
 		{#snippet actions()}
 			<HelpButton topic="commodities" />
@@ -66,19 +66,21 @@
 	<!-- search toolbar -->
 	<SearchToolbar focus {onSearch} />
 	<!-- Commodity list -->
-	<div class="flex-1 overflow-y-auto touch-pan-y px-1">
+	<div class="flex-1 touch-pan-y overflow-y-auto px-1">
 		{#if dataLoaded}
 			{#each filteredCommodities as row (row.currency)}
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 				<div
-					class="border-base-content/15 flex items-center justify-between border-b py-2 px-1 cursor-pointer transition-colors hover:bg-base-content/5"
+					class="border-base-content/15 hover:bg-base-content/5 flex cursor-pointer items-center justify-between border-b px-1 py-2 transition-colors"
 					onclick={() => onCommoditySelected(row.currency)}
 					role="listitem"
 				>
 					<div class="flex-1 pl-1 font-mono font-medium">{row.currency}</div>
 					{#if row.meta?.name && typeof row.meta.name === 'string'}
-						<span class="text-sm opacity-60 pr-1 truncate max-w-[55%] text-right">{row.meta.name}</span>
+						<span class="max-w-[55%] truncate pr-1 text-right text-sm opacity-60">
+							{row.meta.name}
+						</span>
 					{/if}
 				</div>
 			{/each}

@@ -96,7 +96,7 @@
 	<SearchToolbar focus={false} {onSearch} />
 
 	<!-- Hint -->
-	<div class="px-4 py-2 text-xs text-base-content/50 border-b border-base-200">
+	<div class="text-base-content/50 border-base-200 border-b px-4 py-2 text-xs">
 		{#if hiddenCount > 0}
 			{hiddenCount} account{hiddenCount === 1 ? '' : 's'} hidden from the {reportName} report.
 		{:else}
@@ -105,26 +105,26 @@
 	</div>
 
 	<!-- Account list -->
-	<div class="flex-1 overflow-y-auto touch-pan-y pb-20">
+	<div class="flex-1 touch-pan-y overflow-y-auto pb-20">
 		{#if isLoading}
 			<div class="flex justify-center py-12">
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if filteredAccounts.length === 0}
-			<div class="py-12 text-center text-base-content/50 text-sm">No expense accounts found.</div>
+			<div class="text-base-content/50 py-12 text-center text-sm">No expense accounts found.</div>
 		{:else}
 			{#each filteredAccounts as account, i (account)}
 				{#if i === pinnedCount && pinnedCount > 0}
 					<!-- Separator between the hidden-on-open accounts and the rest -->
 					<div
-						class="px-4 py-1 text-xs uppercase tracking-wide text-base-content/40 bg-base-200/60 border-b border-base-content/10"
+						class="text-base-content/40 bg-base-200/60 border-base-content/10 border-b px-4 py-1 text-xs tracking-wide uppercase"
 						role="separator"
 					>
 						Not hidden
 					</div>
 				{/if}
 				<label
-					class="flex items-center gap-3 px-4 py-2.5 border-b border-base-content/10 cursor-pointer hover:bg-base-200 active:bg-base-300"
+					class="border-base-content/10 hover:bg-base-200 active:bg-base-300 flex cursor-pointer items-center gap-3 border-b px-4 py-2.5"
 				>
 					<input
 						type="checkbox"
@@ -132,7 +132,7 @@
 						checked={hiddenAccounts.has(account)}
 						onchange={() => toggleAccount(account)}
 					/>
-					<span class="text-sm flex-1">{account}</span>
+					<span class="flex-1 text-sm">{account}</span>
 				</label>
 			{/each}
 		{/if}

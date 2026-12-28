@@ -26,11 +26,11 @@
      account names remain tappable (matching the app-wide `link link-primary`
      convention) so this replaces the separate "Payee:"/"Accounts:" list
      that used to duplicate this same information below the buttons. -->
-<article class="bg-base-100 rounded-lg p-4 space-y-3">
+<article class="bg-base-100 space-y-3 rounded-lg p-4">
 	<div>
-		<time class="font-mono text-sm tracking-wide opacity-60"
-			>{getReadableDate(xact.date ?? '', $DateFormatStore)}</time
-		>
+		<time class="font-mono text-sm tracking-wide opacity-60">
+			{getReadableDate(xact.date ?? '', $DateFormatStore)}
+		</time>
 		{#if xact.flag === '!'}
 			<WarningTriangleIcon class="ml-1 inline-block size-4 align-text-bottom" />
 		{/if}
@@ -40,7 +40,7 @@
 		{#if xact.payee}
 			<button
 				type="button"
-				class="text-left align-baseline text-2xl leading-snug font-bold underline decoration-1 decoration-current/50 underline-offset-4"
+				class="text-left align-baseline text-2xl leading-snug font-bold underline decoration-current/50 decoration-1 underline-offset-4"
 				disabled={!onPayeeClick}
 				onclick={onPayeeClick}
 			>
@@ -55,7 +55,7 @@
 	<div class="border-base-content/20 border-t"></div>
 
 	{#if xact.postings}
-		<div class="font-mono text-sm space-y-2.5">
+		<div class="space-y-2.5 font-mono text-sm">
 			{#each xact.postings as posting (posting)}
 				{const cost = $derived(formatPostingCost(posting))}
 				{const price = $derived(formatPostingPrice(posting))}
@@ -68,20 +68,23 @@
 						onclick={() => onAccountClick?.(posting)}
 					>
 						{#if sep === -1}
-							<span class="underline decoration-current/50 {getAccountColour(posting.account)}"
-								>{posting.account}</span
-							>
+							<span class="underline decoration-current/50 {getAccountColour(posting.account)}">
+								{posting.account}
+							</span>
 						{:else}
 							<span
 								class="min-w-0 shrink overflow-hidden text-ellipsis whitespace-nowrap opacity-85 {getAccountColour(
 									posting.account
-								)}">{posting.account.slice(0, sep + 1)}</span
-							><span
+								)}"
+							>
+								{posting.account.slice(0, sep + 1)}
+							</span><span
 								class="shrink-0 whitespace-nowrap underline decoration-current/50 {getAccountColour(
 									posting.account
 								)}"
-								>{posting.account.slice(sep + 1)}</span
 							>
+								{posting.account.slice(sep + 1)}
+							</span>
 						{/if}
 					</button>
 					<div class="flex flex-row items-baseline justify-end gap-3">

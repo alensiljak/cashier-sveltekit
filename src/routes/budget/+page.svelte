@@ -402,17 +402,17 @@
 		{/if}
 	</div>
 
-	<section class="grow overflow-y-auto touch-pan-y px-2 py-1">
+	<section class="grow touch-pan-y overflow-y-auto px-2 py-1">
 		{#if !dataLoaded}
 			<div class="flex justify-center py-12">
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-error text-sm font-mono">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 font-mono text-sm">
 				{error}
 			</div>
 		{:else if categories.length === 0}
-			<div class="py-12 text-center text-base-content/50 text-sm">
+			<div class="text-base-content/50 py-12 text-center text-sm">
 				No budget categories yet. Use the menu to add one.
 			</div>
 		{:else}
@@ -426,9 +426,11 @@
 					onclick={onCategoryClick}
 					rolloverAmount={viewMode === 'month' ? (rollovers.get(category.account) ?? 0) : 0}
 					rolloverEnabled={!!category.rollover}
-					onRolloverToggle={viewMode === 'month'
-						? (enabled) => onRolloverToggle(category.account, enabled)
-						: undefined}
+					onRolloverToggle={
+						viewMode === 'month'
+							? (enabled) => onRolloverToggle(category.account, enabled)
+							: undefined
+					}
 				/>
 			{/each}
 		{/if}
@@ -436,7 +438,7 @@
 
 	{#if categories.length > 0}
 		<div
-			class="flex items-center justify-end gap-2 border-t border-base-300 px-4 py-2 text-sm font-medium"
+			class="border-base-300 flex items-center justify-end gap-2 border-t px-4 py-2 text-sm font-medium"
 		>
 			<span class="text-base-content/60">Total:</span>
 			<span class={totalActual > totalBudgeted ? 'text-error' : ''}>

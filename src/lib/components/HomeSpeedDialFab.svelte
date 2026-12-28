@@ -66,7 +66,7 @@
 			class="fixed right-24 {BOTTOM_OFFSETS[i] ?? 'bottom-7'} z-50 flex h-14 items-center"
 			transition:fly={{ x: 20, duration: 150, delay: i * 30 }}
 		>
-			<span class="badge badge-neutral shadow-md whitespace-nowrap">{action.label}</span>
+			<span class="badge badge-neutral whitespace-nowrap shadow-md">{action.label}</span>
 		</div>
 		<Fab
 			Icon={action.icon}

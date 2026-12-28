@@ -85,15 +85,16 @@
 				Progress
 				{#if busy}<span class="loading loading-spinner loading-xs"></span>{/if}
 			</h2>
-			<p class="text-sm text-base-content/70">
-				{busy ? 'Working… ' : ''}{changed.length} transferred, {conflicts.length} conflicts, {problems.length}
+			<p class="text-base-content/70 text-sm">
+				{busy ? 'Working… ' : ''}{changed.length} transferred, {conflicts.length} conflicts,
+				{problems.length}
 				errors.
 			</p>
 
 			{#if pendingDeletes.length}
-				<div class="card border border-error/40 bg-base-200 p-3">
+				<div class="card border-error/40 bg-base-200 border p-3">
 					<h3 class="font-semibold">Deletions to confirm</h3>
-					<p class="text-xs text-base-content/70">
+					<p class="text-base-content/70 text-xs">
 						Nothing has been deleted yet. Deleting a file removes it from the {where} or from this
 						device, and the other devices follow on their next sync.
 					</p>
@@ -101,7 +102,7 @@
 						{#each pendingDeletes as line (line.path)}
 							<li>
 								<span class="font-mono text-xs break-all">{line.path}</span>
-								<span class="text-xs text-error">
+								<span class="text-error text-xs">
 									{line.deletes === 'storage'
 										? `will be deleted from the ${where}`
 										: 'will be deleted from this device'}
@@ -124,7 +125,8 @@
 							onclick={() =>
 								(lines = lines.map((l) =>
 									l.outcome === 'pending-delete' ? { ...l, outcome: 'skipped' } : l
-								))}
+								))
+							}
 						>
 							Keep them
 						</button>
@@ -135,7 +137,7 @@
 			{#each conflicts as line (line.path)}
 				<div class="card bg-base-200 p-3">
 					<div class="font-mono text-sm break-all">{line.path}</div>
-					<div class="text-xs text-warning">{line.message}</div>
+					<div class="text-warning text-xs">{line.message}</div>
 					<div class="mt-2 flex gap-2">
 						<button
 							class="btn btn-sm btn-outline"
@@ -156,7 +158,14 @@
 			{/each}
 
 			<ul class="space-y-1 text-sm">
-				{#each lines.filter((l) => l.outcome !== 'conflict' && l.outcome !== 'unchanged' && l.outcome !== 'pending-delete') as line (line.path)}
+				{#each
+					lines.filter(
+						(l) =>
+							l.outcome !== 'conflict' &&
+							l.outcome !== 'unchanged' &&
+							l.outcome !== 'pending-delete'
+					) as line (line.path)
+				}
 					<li class={line.outcome === 'error' ? 'text-error' : ''}>
 						<span class="font-mono text-xs break-all">{line.path}</span>:
 						{line.outcome}{line.message ? ` (${line.message})` : ''}
@@ -178,8 +187,8 @@
 			<p class="py-2 text-sm">
 				{many ? 'These files were' : 'This file was'} changed on this device and in the {where}.
 				{#if toStorage}
-					Continuing replaces the {where}'s {many ? 'versions' : 'version'} with this device's. Other
-					devices will take {many ? 'them' : 'it'} on their next sync.
+					Continuing replaces the {where}'s {many ? 'versions' : 'version'} with this device's.
+					Other devices will take {many ? 'them' : 'it'} on their next sync.
 				{:else}
 					Continuing replaces this device's {many ? 'versions' : 'version'} with the {where}'s. The
 					local changes are lost.

@@ -71,14 +71,14 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="Interactive Brokers">
 		{#snippet actions()}
 			<HelpButton topic="importers" />
 		{/snippet}
 	</Toolbar>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-4">
+	<div class="flex flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
 		{#if loaded}
 			<div class="flex items-center justify-between gap-2">
 				<span class="font-medium">Configuration</span>
@@ -97,9 +97,10 @@
 
 			{#if jsonMode}
 				<textarea
-					class="textarea textarea-bordered w-full font-mono text-xs h-96"
+					class="textarea textarea-bordered h-96 w-full font-mono text-xs"
 					bind:value={editorText}
-					spellcheck="false"></textarea>
+					spellcheck="false"
+				></textarea>
 			{:else}
 				{#key formKey}
 					<IbkrConfigForm
@@ -110,7 +111,7 @@
 			{/if}
 
 			{#if error}<p class="text-error text-sm">{error}</p>{/if}
-			<div class="flex gap-2 flex-wrap">
+			<div class="flex flex-wrap gap-2">
 				<button class="btn btn-primary btn-sm" onclick={save}>Save</button>
 				<button class="btn btn-sm" onclick={() => goto('/importers')}>Cancel</button>
 				<button class="btn btn-ghost btn-sm" onclick={loadDefaults}>Load defaults</button>

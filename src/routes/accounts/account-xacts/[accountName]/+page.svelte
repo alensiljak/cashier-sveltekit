@@ -71,30 +71,34 @@
 				Icon={ScaleIcon}
 				text="Balance Adjustment"
 				onclick={() =>
-					goto(`/accounts/bal-adj?account=${encodeURIComponent(page.data.account.name)}`)}
+					goto(`/accounts/bal-adj?account=${encodeURIComponent(page.data.account.name)}`)
+				}
 			/>
 			<ToolbarMenuItem
 				Icon={CircleCheckBigIcon}
 				text="Balance Assertion"
 				onclick={() =>
-					goto(`/accounts/assert-balance?account=${encodeURIComponent(page.data.account.name)}`)}
+					goto(`/accounts/assert-balance?account=${encodeURIComponent(page.data.account.name)}`)
+				}
 			/>
 			<ToolbarMenuItem
 				Icon={ListChecksIcon}
 				text="Reconcile"
 				onclick={() =>
-					goto(`/accounts/reconcile?account=${encodeURIComponent(page.data.account.name)}`)}
+					goto(`/accounts/reconcile?account=${encodeURIComponent(page.data.account.name)}`)
+				}
 			/>
 			<ToolbarMenuItem
 				Icon={ActivityIcon}
 				text="Running Balance"
 				onclick={() =>
-					goto(`/reports/running-balance?account=${encodeURIComponent(page.data.account.name)}`)}
+					goto(`/reports/running-balance?account=${encodeURIComponent(page.data.account.name)}`)
+				}
 			/>
 		{/snippet}
 	</Toolbar>
 
-	<section class="min-h-0 flex-1 overflow-y-auto space-y-2 p-1">
+	<section class="min-h-0 flex-1 space-y-2 overflow-y-auto p-1">
 		<header>
 			<p>{page.data.account.getParentName()}</p>
 			<div class="flex flex-row text-2xl font-bold">
@@ -125,7 +129,7 @@
 			{#if Object.keys(page.data.accountMeta as AccountMeta).length > 0}
 				<dl class="mt-2 space-y-0.5 text-sm">
 					{#each Object.entries(page.data.accountMeta as AccountMeta) as [key, value]}
-						<div class="flex gap-2 items-center">
+						<div class="flex items-center gap-2">
 							<dt class="text-base-content/50 shrink-0">{key}:</dt>
 							<dd>{formatMetaValue(value)}</dd>
 							<button

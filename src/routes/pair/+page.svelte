@@ -103,7 +103,7 @@
 <main class="flex h-full flex-col">
 	<Toolbar title="Join a device" />
 
-	<section class="flex-1 space-y-3 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y space-y-3 overflow-y-auto p-4">
 		{#if !ready}
 			<p class="text-sm opacity-60"><span class="loading loading-spinner loading-sm"></span></p>
 		{:else if !invite}
@@ -182,15 +182,18 @@
 				<div class="card-body gap-2 p-4">
 					{#if session.status === 'connecting'}
 						<p class="text-sm">
-							<span class="loading loading-spinner loading-sm"></span> Looking for "{session.inviterName}"…
+							<span class="loading loading-spinner loading-sm"></span> Looking for "{
+								session.inviterName
+							}"…
 						</p>
 						<p class="text-xs opacity-60">
 							Keep this page open, and the invite open on the other device.
 						</p>
 					{:else if session.status === 'waiting'}
 						<p class="text-sm">
-							<span class="loading loading-dots loading-sm"></span> Waiting for "{session.inviterName}"
-							to approve this device.
+							<span class="loading loading-dots loading-sm"></span> Waiting for "{
+								session.inviterName
+							}" to approve this device.
 						</p>
 						<p class="flex items-baseline text-xs opacity-70">
 							<span>They will see&nbsp;</span>
@@ -204,15 +207,17 @@
 						{#if session.receipt}
 							{#if session.receipt.received.length > 0}
 								<p class="text-sm">
-									Received: {session.receipt.received
+									Received:
+									{session.receipt.received
 										.map((label) => CREDENTIAL_NAMES[label] ?? label)
 										.join(', ')}.
 								</p>
 							{/if}
 							{#if session.receipt.securityKeyKept}
 								<p class="text-warning text-sm">
-									This device has another security key, which was kept. To use the one of "{session.inviterName}",
-									change it in Settings.
+									This device has another security key, which was kept. To use the one of "{
+										session.inviterName
+									}", change it in Settings.
 								</p>
 							{/if}
 						{/if}

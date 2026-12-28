@@ -130,7 +130,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<main class="flex flex-col flex-1">
+<main class="flex flex-1 flex-col">
 	<Toolbar title="Quick Query (CLI)">
 		{#snippet actions()}
 			<HelpButton topic="quick-query" />
@@ -141,9 +141,9 @@
 		<!-- Command line input -->
 		<label class="form-control w-full">
 			<div class="label py-1">
-				<span class="label-text text-xs text-base-content/60">
-					qqrl-style command (e.g. <code>balance Assets not Bank -b 2025-01 -e 2025-12 -c EUR</code
-					>)
+				<span class="label-text text-base-content/60 text-xs">
+					qqrl-style command (e.g.
+					<code>balance Assets not Bank -b 2025-01 -e 2025-12 -c EUR</code>)
 				</span>
 			</div>
 			<input
@@ -164,37 +164,37 @@
 		>
 			<div class="flex flex-col gap-4 text-xs">
 				<div>
-					<h3 class="font-semibold text-sm mb-1">Commands</h3>
-					<table class="table table-xs w-full">
+					<h3 class="mb-1 text-sm font-semibold">Commands</h3>
+					<table class="table-xs table w-full">
 						<tbody>
 							<tr>
-								<td class="font-mono whitespace-nowrap"
-									>balance <span class="opacity-50">(b, bal)</span></td
-								>
+								<td class="font-mono whitespace-nowrap">
+									balance <span class="opacity-50">(b, bal)</span>
+								</td>
 								<td>Account balances</td>
 							</tr>
 							<tr>
-								<td class="font-mono whitespace-nowrap"
-									>register <span class="opacity-50">(r, reg)</span></td
-								>
+								<td class="font-mono whitespace-nowrap">
+									register <span class="opacity-50">(r, reg)</span>
+								</td>
 								<td>Transaction register</td>
 							</tr>
 							<tr>
-								<td class="font-mono whitespace-nowrap"
-									>lots <span class="opacity-50">(l, lot)</span></td
-								>
+								<td class="font-mono whitespace-nowrap">
+									lots <span class="opacity-50">(l, lot)</span>
+								</td>
 								<td>Investment lots and cost basis</td>
 							</tr>
 							<tr>
-								<td class="font-mono whitespace-nowrap"
-									>assert <span class="opacity-50">(a)</span></td
-								>
+								<td class="font-mono whitespace-nowrap">
+									assert <span class="opacity-50">(a)</span>
+								</td>
 								<td>Balance assertions</td>
 							</tr>
 							<tr>
-								<td class="font-mono whitespace-nowrap"
-									>price <span class="opacity-50">(p)</span></td
-								>
+								<td class="font-mono whitespace-nowrap">
+									price <span class="opacity-50">(p)</span>
+								</td>
 								<td>Price history (commodity pattern instead of account)</td>
 							</tr>
 						</tbody>
@@ -202,14 +202,15 @@
 				</div>
 
 				<div>
-					<h3 class="font-semibold text-sm mb-1">Account / commodity pattern</h3>
-					<table class="table table-xs w-full">
+					<h3 class="mb-1 text-sm font-semibold">Account / commodity pattern</h3>
+					<table class="table-xs table w-full">
 						<tbody>
 							<tr>
 								<td class="font-mono whitespace-nowrap">PATTERN...</td>
 								<td>
 									One or more space-separated patterns, e.g. <code>Assets not Bank @Payee</code>.
-									<code>not</code> excludes matching accounts, <code>@text</code> filters by payee/narration.
+									<code>not</code> excludes matching accounts, <code>@text</code> filters by
+									payee/narration.
 								</td>
 							</tr>
 						</tbody>
@@ -217,19 +218,17 @@
 				</div>
 
 				<div>
-					<h3 class="font-semibold text-sm mb-1">
-						Common options <span class="font-normal opacity-60"
-							>(balance, register, assert, price)</span
-						>
+					<h3 class="mb-1 text-sm font-semibold">
+						Common options
+						<span class="font-normal opacity-60">(balance, register, assert, price)</span>
 					</h3>
-					<table class="table table-xs w-full">
+					<table class="table-xs table w-full">
 						<tbody>
 							<tr>
 								<td class="font-mono whitespace-nowrap">-b, --begin DATE</td>
-								<td
-									>Start date — <code>YYYY</code>, <code>YYYY-MM</code>, or
-									<code>YYYY-MM-DD</code></td
-								>
+								<td>
+									Start date — <code>YYYY</code>, <code>YYYY-MM</code>, or <code>YYYY-MM-DD</code>
+								</td>
 							</tr>
 							<tr>
 								<td class="font-mono whitespace-nowrap">-e, --end DATE</td>
@@ -252,10 +251,9 @@
 							</tr>
 							<tr>
 								<td class="font-mono whitespace-nowrap">-S, --sort FIELD</td>
-								<td
-									>Sort field(s); prefix with <code>-</code> for descending, e.g.
-									<code>-date</code></td
-								>
+								<td>
+									Sort field(s); prefix with <code>-</code> for descending, e.g. <code>-date</code>
+								</td>
 							</tr>
 							<tr>
 								<td class="font-mono whitespace-nowrap">-l, --limit N</td>
@@ -285,12 +283,13 @@
 				</div>
 
 				<div>
-					<h3 class="font-semibold text-sm mb-1">
-						Lots-only options <span class="font-normal opacity-60"
-							>(in addition to begin/end/date-range/currency/exchange/sort/limit)</span
-						>
+					<h3 class="mb-1 text-sm font-semibold">
+						Lots-only options
+						<span class="font-normal opacity-60">
+							(in addition to begin/end/date-range/currency/exchange/sort/limit)
+						</span>
 					</h3>
-					<table class="table table-xs w-full">
+					<table class="table-xs table w-full">
 						<tbody>
 							<tr>
 								<td class="font-mono whitespace-nowrap">-s, --sort-by date|price|symbol</td>
@@ -333,7 +332,7 @@
 		<!-- BQL preview -->
 		<div class="form-control w-full">
 			<div class="flex items-center justify-between py-1">
-				<span class="label-text text-xs text-base-content/60">Generated BQL</span>
+				<span class="label-text text-base-content/60 text-xs">Generated BQL</span>
 				<button
 					class="btn btn-ghost btn-xs gap-1"
 					onclick={copyBql}
@@ -345,18 +344,19 @@
 				</button>
 			</div>
 			<textarea
-				class="textarea textarea-bordered w-full font-mono text-xs h-20 resize-none"
+				class="textarea textarea-bordered h-20 w-full resize-none font-mono text-xs"
 				readonly
-				value={bql}></textarea>
+				value={bql}
+			></textarea>
 			{#if limitAutoApplied}
-				<span class="text-xs text-base-content/40 mt-1">
+				<span class="text-base-content/40 mt-1 text-xs">
 					Auto-limited to {DEFAULT_AUTO_LIMIT} rows — add <code>-l N</code> to change.
 				</span>
 			{/if}
 		</div>
 
 		{#if isRunning}
-			<div class="text-xs text-base-content/40 flex items-center gap-2">
+			<div class="text-base-content/40 flex items-center gap-2 text-xs">
 				<span class="loading loading-spinner loading-xs"></span> Running…
 			</div>
 		{/if}

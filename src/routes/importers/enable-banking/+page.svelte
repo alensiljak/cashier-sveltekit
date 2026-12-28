@@ -338,7 +338,7 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="Enable Banking">
 		{#snippet actions()}
 			{#if credentials}
@@ -356,13 +356,13 @@
 		{/snippet}
 	</Toolbar>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-4">
+	<div class="flex flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
 		{#if !ready}
 			<span class="loading loading-spinner loading-sm"></span>
 		{:else if !credentials}
 			{#if error}<div class="alert alert-error text-sm">{error}</div>{/if}
 			<div class="card bg-base-200">
-				<div class="card-body p-4 gap-3">
+				<div class="card-body gap-3 p-4">
 					<p class="text-sm">
 						Not connected to Enable Banking on this device yet. Open the importer's card on the
 						Importers page, paste the application ID and private key from the Enable Banking Control
@@ -381,7 +381,7 @@
 				<div class="flex flex-col gap-2">
 					{#each sessions as session (session.sessionId)}
 						{const status = $derived(sessionStatus(session))}
-						<div class="flex items-center gap-2 flex-wrap text-sm">
+						<div class="flex flex-wrap items-center gap-2 text-sm">
 							<span class="font-medium">{session.aspsp.name} ({session.aspsp.country})</span>
 							{#if status}
 								<span
@@ -400,14 +400,14 @@
 								{/if}
 							</span>
 							{#if statusErrors[session.sessionId]}
-								<span class="text-xs text-warning w-full">{statusErrors[session.sessionId]}</span>
+								<span class="text-warning w-full text-xs">{statusErrors[session.sessionId]}</span>
 							{/if}
 						</div>
 					{/each}
 				</div>
 			{:else}
 				<div class="card bg-base-200">
-					<div class="card-body p-4 gap-3">
+					<div class="card-body gap-3 p-4">
 						<p class="text-sm">
 							No bank connected on this device yet — connect one from the Importers page.
 						</p>
@@ -418,10 +418,10 @@
 
 			{#if accounts.length}
 				<div class="card bg-base-200">
-					<div class="card-body p-4 gap-2">
+					<div class="card-body gap-2 p-4">
 						<span class="font-medium">Accounts ({accounts.length})</span>
 						<div class="overflow-x-auto">
-							<table class="table table-sm">
+							<table class="table-sm table">
 								<thead>
 									<tr>
 										<th></th>
@@ -468,7 +468,7 @@
 													<div class="text-xs opacity-40">updated {fmtTime(cached.fetchedAt)}</div>
 												{/if}
 												{#if balanceErrors[row.key]}
-													<div class="text-xs text-warning" title={balanceErrors[row.key]}>
+													<div class="text-warning text-xs" title={balanceErrors[row.key]}>
 														balance not updated
 													</div>
 												{/if}
@@ -484,7 +484,7 @@
 
 			{#if selectedKey}
 				<div class="card bg-base-200">
-					<div class="card-body p-4 gap-2">
+					<div class="card-body gap-2 p-4">
 						<div class="flex flex-wrap items-center gap-2">
 							<span class="font-medium">Transactions</span>
 							<span class="text-xs opacity-60">{filteredTxs.length} of {txRows.length} loaded</span>
@@ -532,14 +532,14 @@
 								{const amount = $derived(txAmount(tx))}
 								<div>
 									<button
-										class="flex w-full items-center gap-2 py-2 text-left hover:bg-base-300 rounded px-1"
+										class="hover:bg-base-300 flex w-full items-center gap-2 rounded px-1 py-2 text-left"
 										onclick={() => (openTxKey = openTxKey === key ? null : key)}
 									>
-										<span class="text-xs opacity-60 w-24 shrink-0">{txDate(tx)}</span>
-										<span class="flex-1 min-w-0 truncate text-sm">
+										<span class="w-24 shrink-0 text-xs opacity-60">{txDate(tx)}</span>
+										<span class="min-w-0 flex-1 truncate text-sm">
 											{txPayee(tx)}
 											{#if txNarration(tx)}
-												<span class="opacity-50 text-xs"> · {txNarration(tx)}</span>
+												<span class="text-xs opacity-50">· {txNarration(tx)}</span>
 											{/if}
 										</span>
 										{#if tx.status && !isBooked(tx)}
@@ -557,21 +557,18 @@
 									</button>
 									{#if openTxKey === key}
 										<pre
-											class="text-xs overflow-x-auto bg-base-300 rounded p-2 max-h-72 overflow-y-auto">{JSON.stringify(
-												tx,
-												null,
-												2
-											)}</pre>
+											class="bg-base-300 max-h-72 overflow-x-auto overflow-y-auto rounded p-2 text-xs"
+											>{JSON.stringify(tx, null, 2)}</pre>
 									{/if}
 								</div>
 							{/each}
 							{#if txsLoading}
-								<div class="flex items-center gap-2 text-sm opacity-70 py-2">
+								<div class="flex items-center gap-2 py-2 text-sm opacity-70">
 									<span class="loading loading-spinner loading-sm"></span>
 									<span>Loading transactions…</span>
 								</div>
 							{:else if !filteredTxs.length && !txError}
-								<p class="text-sm opacity-60 py-2">
+								<p class="py-2 text-sm opacity-60">
 									{continuationKey
 										? 'Nothing to show yet — load more.'
 										: 'No transactions in this range.'}

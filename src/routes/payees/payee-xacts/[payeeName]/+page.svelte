@@ -22,7 +22,7 @@
 		{/snippet}
 	</Toolbar>
 
-	<section class="min-h-0 flex-1 overflow-y-auto space-y-2 p-1">
+	<section class="min-h-0 flex-1 space-y-2 overflow-y-auto p-1">
 		<header>
 			<div class="text-2xl font-bold">
 				{page.data.payeeName || '(no payee)'}

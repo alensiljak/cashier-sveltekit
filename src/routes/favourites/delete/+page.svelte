@@ -90,9 +90,13 @@
 		</article>
 		<footer class="flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={closeModal}>Cancel</button>
-			<button type="button" class="btn btn-primary text-primary-content" onclick={onDeleteConfirmed}
-				>OK</button
+			<button
+				type="button"
+				class="btn btn-primary text-primary-content"
+				onclick={onDeleteConfirmed}
 			>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>

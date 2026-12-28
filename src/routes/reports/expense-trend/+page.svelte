@@ -244,7 +244,8 @@
 				onclick={() =>
 					currentRange &&
 					currentRangeState &&
-					goto(expenseCategoriesUrlForState(currentRangeState, currentRange))}
+					goto(expenseCategoriesUrlForState(currentRangeState, currentRange))
+				}
 				title="View all categories for this period"
 			>
 				<ReceiptIcon size={18} />
@@ -265,7 +266,7 @@
 		{/snippet}
 	</Toolbar>
 
-	<div class="border-b border-base-300 px-4 py-3">
+	<div class="border-base-300 border-b px-4 py-3">
 		<TimeRangeSelector
 			onselect={loadData}
 			initial={initialChip}
@@ -275,17 +276,17 @@
 		/>
 	</div>
 
-	<section class="grow overflow-y-auto touch-pan-y px-4 py-4">
+	<section class="grow touch-pan-y overflow-y-auto px-4 py-4">
 		{#if isLoading}
 			<div class="flex justify-center py-12">
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-error text-sm font-mono">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 font-mono text-sm">
 				{error}
 			</div>
 		{:else if months.length === 0 || categories.length === 0}
-			<div class="py-12 text-center text-base-content/50 text-sm">No expense data available.</div>
+			<div class="text-base-content/50 py-12 text-center text-sm">No expense data available.</div>
 		{:else}
 			<StackedExpenseChart {months} {categories} {series} onclick={handleSegmentClick} />
 		{/if}

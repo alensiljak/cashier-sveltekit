@@ -28,11 +28,11 @@
 	<DragReorderList
 		bind:items={categories}
 		getLabel={(c) => c.account}
-		class="grow overflow-y-auto pb-24 p-1"
+		class="grow overflow-y-auto p-1 pb-24"
 	>
 		{#snippet row(category: BudgetCategory)}
 			<span class="grow truncate">{category.account}</span>
-			<span class="shrink-0 text-sm text-base-content/60 tabular-nums">
+			<span class="text-base-content/60 shrink-0 text-sm tabular-nums">
 				{formatAmount(category.amount)}
 				{currency}
 			</span>

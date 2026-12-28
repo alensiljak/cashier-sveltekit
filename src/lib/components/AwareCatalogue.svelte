@@ -41,12 +41,14 @@
 				{keySaved ? 'Saved' : 'Save'}
 			</button>
 		</div>
-		<p class="text-xs opacity-60">Stored on this device only. Copy it from the Aware site's requests.</p>
+		<p class="text-xs opacity-60">
+			Stored on this device only. Copy it from the Aware site's requests.
+		</p>
 	</div>
 
 	<CataloguePicker providerId="aware" />
 	<p class="text-xs opacity-60">
-		The id on the right goes in a commodity's <code>price</code> meta, e.g. <code>AUD:aware/42000100</code>.
-		Only selected options are priced.
+		The id on the right goes in a commodity's <code>price</code> meta, e.g.
+		<code>AUD:aware/42000100</code>. Only selected options are priced.
 	</p>
 </div>

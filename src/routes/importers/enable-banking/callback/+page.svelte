@@ -64,14 +64,14 @@
 	});
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="Enable Banking — connecting bank">
 		{#snippet actions()}
 			<HelpButton topic="importers" />
 		{/snippet}
 	</Toolbar>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-4">
+	<div class="flex flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
 		{#if status === 'working'}
 			<div class="flex items-center gap-2 text-sm opacity-70">
 				<span class="loading loading-spinner loading-sm"></span>

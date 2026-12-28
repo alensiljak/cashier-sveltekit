@@ -16,10 +16,7 @@
 	 * products routine downloads cover. Nothing here runs unless the user
 	 * presses the button; the selection is what planning and downloads use.
 	 */
-	let {
-		providerId,
-		onchange
-	}: { providerId: string; onchange?: () => void } = $props();
+	let { providerId, onchange }: { providerId: string; onchange?: () => void } = $props();
 
 	let catalogue = $state<StoredCatalogue | null>(null);
 	let selection = $state<CatalogueProduct[]>([]);
@@ -92,9 +89,8 @@
 			<p class="text-sm font-medium">Product catalogue</p>
 			<p class="text-xs opacity-60">
 				{#if catalogue}
-					{catalogue.products.length} products, downloaded {new Date(
-						catalogue.fetchedAt
-					).toLocaleString()}.
+					{catalogue.products.length} products, downloaded
+					{new Date(catalogue.fetchedAt).toLocaleString()}.
 				{:else}
 					Not downloaded yet. Download it once, then pick the products you want prices for.
 				{/if}
@@ -102,13 +98,15 @@
 		</div>
 		<button
 			type="button"
-			class="btn btn-primary btn-xs rounded shrink-0"
+			class="btn btn-primary btn-xs shrink-0 rounded"
 			disabled={loading}
 			onclick={() => void download()}
 		>
-			{#if loading}<span class="loading loading-spinner loading-xs"></span>{:else}<DownloadIcon
-					size={14}
-				/>{/if}
+			{#if loading}
+				<span class="loading loading-spinner loading-xs"></span>
+			{:else}
+				<DownloadIcon size={14} />
+			{/if}
 			{catalogue ? 'Refresh' : 'Download'}
 		</button>
 	</div>
@@ -126,10 +124,10 @@
 				aria-label="Filter catalogue"
 				bind:value={filter}
 			/>
-			<span class="text-xs opacity-60 shrink-0">{selection.length} selected</span>
+			<span class="shrink-0 text-xs opacity-60">{selection.length} selected</span>
 		</div>
 
-		<ul class="max-h-72 overflow-y-auto flex flex-col gap-1">
+		<ul class="flex max-h-72 flex-col gap-1 overflow-y-auto">
 			{#each visible as product (product.portId)}
 				<li>
 					<label class="flex cursor-pointer items-center gap-2 text-sm">
@@ -139,8 +137,10 @@
 							checked={selectedKeys.has(product.portId)}
 							onchange={(e) => void toggle(product, e.currentTarget.checked)}
 						/>
-						<span class="flex-1 min-w-0 truncate">{product.label}</span>
-						<span class="text-xs opacity-60 shrink-0">{product.ticker ?? product.apir ?? product.portId}</span>
+						<span class="min-w-0 flex-1 truncate">{product.label}</span>
+						<span class="shrink-0 text-xs opacity-60">
+							{product.ticker ?? product.apir ?? product.portId}
+						</span>
 					</label>
 				</li>
 			{:else}

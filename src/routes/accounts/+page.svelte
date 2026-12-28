@@ -15,7 +15,6 @@
 	let allAccounts: Account[] = $state([]);
 	let dataLoaded = $state(false);
 
-
 	onMount(async () => {
 		await loadData();
 	});
@@ -59,7 +58,7 @@
 	}
 </script>
 
-<main class="flex flex-col h-full">
+<main class="flex h-full flex-col">
 	<Toolbar title={$selectionMetadata?.accountFilterPrefix ? 'Select Category' : 'Accounts'}>
 		{#snippet actions()}
 			<HelpButton topic="accounts" />
@@ -68,30 +67,30 @@
 	<!-- search toolbar -->
 	<SearchToolbar focus {onSearch} />
 	<!-- Account list -->
-	<div class="flex-1 overflow-y-auto touch-pan-y px-1 mx-auto max-w-2xl w-full">
-	{#if dataLoaded}
-		{#each filteredAccounts as row, i (row.name ?? `undefined-${i}`)}
-			<!-- svelte-ignore a11y_click_events_have_key_events -->
-			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-			<div
-				class="border-base-content/15 flex items-center justify-between border-b py-2 px-1 {getAccountColour(
-					row.name
-				)}"
-				onclick={() => onAccountSelected(row.name)}
-				role="listitem"
-			>
-				<div class="flex-1 pl-1">{row.name}</div>
-				{#if row.currencies?.length}
-					<span class="text-sm opacity-60 pr-1">
-						{row.currencies.join(', ')}
-					</span>
-				{/if}
+	<div class="mx-auto w-full max-w-2xl flex-1 touch-pan-y overflow-y-auto px-1">
+		{#if dataLoaded}
+			{#each filteredAccounts as row, i (row.name ?? `undefined-${i}`)}
+				<!-- svelte-ignore a11y_click_events_have_key_events -->
+				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+				<div
+					class="border-base-content/15 flex items-center justify-between border-b py-2 px-1 {getAccountColour(
+						row.name
+					)}"
+					onclick={() => onAccountSelected(row.name)}
+					role="listitem"
+				>
+					<div class="flex-1 pl-1">{row.name}</div>
+					{#if row.currencies?.length}
+						<span class="pr-1 text-sm opacity-60">
+							{row.currencies.join(', ')}
+						</span>
+					{/if}
+				</div>
+			{/each}
+		{:else}
+			<div class="flex h-full items-center justify-center">
+				<span class="loading loading-spinner loading-lg"></span>
 			</div>
-		{/each}
-	{:else}
-		<div class="flex h-full items-center justify-center">
-			<span class="loading loading-spinner loading-lg"></span>
-		</div>
-	{/if}
+		{/if}
 	</div>
 </main>

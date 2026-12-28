@@ -100,15 +100,15 @@ Pages no longer use `+page.ts` `load()` for ledger data. Instead they query `Led
 
 ```svelte
 <script>
-  import ledgerService from '$lib/services/ledgerService';
+	import ledgerService from '$lib/services/ledgerService';
 
-  // Re-runs whenever the ledger is invalidated (version bumps).
-  const accounts = $derived.by(() => {
-    ledgerService.version;  // reactive dependency
-    return ledgerService.query(
-      'SELECT account, sum(position) AS balance GROUP BY account ORDER BY account'
-    );
-  });
+	// Re-runs whenever the ledger is invalidated (version bumps).
+	const accounts = $derived.by(() => {
+		ledgerService.version; // reactive dependency
+		return ledgerService.query(
+			'SELECT account, sum(position) AS balance GROUP BY account ORDER BY account'
+		);
+	});
 </script>
 ```
 
@@ -127,9 +127,9 @@ Gate the `<slot />` behind a loading check so child pages don't render before th
 
 ```svelte
 {#if $ledgerReady}
-  <slot />
+	<slot />
 {:else}
-  <LoadingSpinner />
+	<LoadingSpinner />
 {/if}
 ```
 

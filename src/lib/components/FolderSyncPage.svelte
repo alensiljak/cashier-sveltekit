@@ -232,10 +232,15 @@
 	{#if b}
 		<span class="badge badge-sm badge-soft {b.cls} ml-1 gap-0.5" title={b.text} aria-label={b.text}>
 			{#each b.kinds as kind}
-				{#if kind === 'up'}<ArrowUpIcon size={14} />
-				{:else if kind === 'down'}<ArrowDownIcon size={14} />
-				{:else if kind === 'conflict'}<TriangleAlertIcon size={14} />
-				{:else}<CheckIcon size={14} />{/if}
+				{#if kind === 'up'}
+					<ArrowUpIcon size={14} />
+				{:else if kind === 'down'}
+					<ArrowDownIcon size={14} />
+				{:else if kind === 'conflict'}
+					<TriangleAlertIcon size={14} />
+				{:else}
+					<CheckIcon size={14} />
+				{/if}
 			{/each}
 			{#if b.count}<span>{b.count.trim()}</span>{/if}
 		</span>
@@ -259,7 +264,7 @@
 		{/snippet}
 	</Toolbar>
 	{#if folder}
-		<section class="flex-1 space-y-4 overflow-y-auto touch-pan-y p-4">
+		<section class="flex-1 touch-pan-y space-y-4 overflow-y-auto p-4">
 			<div class="mx-auto max-w-2xl space-y-3">
 				<button
 					type="button"
@@ -283,10 +288,10 @@
 						<div class="flex items-center justify-between gap-2">
 							<h2 class="card-title text-sm">Items</h2>
 							{#if checkingRemote}
-								<RefreshCwIcon size={14} class="animate-spin text-base-content/40" />
+								<RefreshCwIcon size={14} class="text-base-content/40 animate-spin" />
 							{:else}
 								<button
-									class="flex cursor-pointer items-center gap-1 text-xs text-base-content/40 hover:text-base-content/70"
+									class="text-base-content/40 hover:text-base-content/70 flex cursor-pointer items-center gap-1 text-xs"
 									onclick={refreshStatus}
 								>
 									<RefreshCwIcon size={12} />
@@ -294,43 +299,44 @@
 								</button>
 							{/if}
 						</div>
-						<p class="flex items-baseline justify-between gap-3 text-xs text-base-content/70">
+						<p class="text-base-content/70 flex items-baseline justify-between gap-3 text-xs">
 							<span>Last sync on this device:</span>
 							<span class="text-right">{lastSync ? lastSync.toLocaleString() : 'never'}</span>
 						</p>
 						{#each statusRows as row (row.key)}
 							{const act = $derived(actionsFor(row.key))}
 							<div
-								class="flex items-start gap-3 border-t border-base-300 pt-3 first:border-t-0 first:pt-0"
+								class="border-base-300 flex items-start gap-3 border-t pt-3 first:border-t-0 first:pt-0"
 								data-testid="item-{row.key}"
 							>
 								<span class="min-w-0 flex-1">
 									<span class="block">{row.label} {@render badge(row.key)}</span>
 									{#if overview}
-										<span class="block text-xs text-base-content/60">
+										<span class="text-base-content/60 block text-xs">
 											{describeItem(overview[row.key], row.key)}
 										</span>
 									{/if}
 									{#if view.heldNoteFor(compare, row.key)}
-										<span class="block text-xs text-warning">
+										<span class="text-warning block text-xs">
 											{view.heldNoteFor(compare, row.key)}
 										</span>
 									{/if}
 									{#each gapsFor(row.key) as g (g.deviceId)}
-										<span class="block text-xs text-warning">
-											Device {g.deviceId.slice(0, 6)}: change {g.expected} is missing from the {where}
+										<span class="text-warning block text-xs">
+											Device {g.deviceId.slice(0, 6)}: change {g.expected} is missing from the
+											{where}
 										</span>
 									{/each}
 									{#if row.key !== 'beancount'}
 										<a href="/sync/{channel}/records?item={row.key}" class="link text-xs">
 											Review records
 										</a>
-										<span class="text-xs text-base-content/50">
+										<span class="text-base-content/50 text-xs">
 											— preview what a sync would change
 										</span>
 									{:else}
 										<a href="/sync/{channel}/files" class="link text-xs">Review files</a>
-										<span class="text-xs text-base-content/50">
+										<span class="text-base-content/50 text-xs">
 											— compare versions, clear false conflicts
 										</span>
 									{/if}
@@ -358,7 +364,7 @@
 							</div>
 						{/each}
 						{#if compareError}
-							<p class="text-center text-sm text-warning">{compareError}</p>
+							<p class="text-warning text-center text-sm">{compareError}</p>
 						{/if}
 					</div>
 				</div>
@@ -404,10 +410,10 @@
 		<div class="modal-box">
 			<h3 class="text-lg font-bold">Overwrite newer data?</h3>
 			<p class="py-3 text-sm">
-				The {where} has newer data for {statusRows.find((r) => r.key === overwriteItem)?.label} that this
-				device has not downloaded.
+				The {where} has newer data for {statusRows.find((r) => r.key === overwriteItem)?.label} that
+				this device has not downloaded.
 			</p>
-			<p class="py-3 text-sm text-base-content/70">
+			<p class="text-base-content/70 py-3 text-sm">
 				Uploading may overwrite it. Download first to avoid losing changes.
 			</p>
 			<div class="modal-action">

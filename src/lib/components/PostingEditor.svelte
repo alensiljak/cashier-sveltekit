@@ -83,7 +83,7 @@
 			title="Account"
 			placeholder=" "
 			type="text"
-			class="field-material peer w-full px-1 pt-4 pb-1 cursor-pointer"
+			class="field-material peer w-full cursor-pointer px-1 pt-4 pb-1"
 			readonly
 			bind:value={$xact.postings[index].account}
 			onclick={onAccountClicked}
@@ -136,7 +136,8 @@
 				bind:this={currencyInput}
 				onfocus={() => currencyInput.select()}
 				oninput={() =>
-					($xact.postings[index].currency = $xact.postings[index].currency?.toUpperCase())}
+					($xact.postings[index].currency = $xact.postings[index].currency?.toUpperCase())
+				}
 			/>
 			<span class="field-label w-full text-center">Currency</span>
 		</div>

@@ -11,8 +11,11 @@
 		/** Color of the exclamation mark, drawn on top of the triangle fill. */
 		markClass?: string;
 	}
-	let { class: className = 'size-4', triangleClass = 'text-warning', markClass = 'text-warning-content' }: Props =
-		$props();
+	let {
+		class: className = 'size-4',
+		triangleClass = 'text-warning',
+		markClass = 'text-warning-content'
+	}: Props = $props();
 </script>
 
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class={className} aria-hidden="true">

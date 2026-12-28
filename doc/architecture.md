@@ -76,7 +76,11 @@ the Full Journal and reverted as inconsistent with the device journal.
   theme. Always add `bg-transparent bg-none`:
 
   ```svelte
-  <input type="checkbox" class="toggle toggle-success bg-transparent bg-none" bind:checked={value} />
+  <input
+  	type="checkbox"
+  	class="toggle toggle-success bg-transparent bg-none"
+  	bind:checked={value}
+  />
   ```
 
   See `ScheduleEditor.svelte` and `src/routes/sync/peer/+page.svelte`.
@@ -93,11 +97,11 @@ the Full Journal and reverted as inconsistent with the device journal.
 
   ```svelte
   {#snippet menuItems()}
-    <ToolbarMenuItem text="Refresh" Icon={RefreshCcwIcon} onclick={loadEntries} />
+  	<ToolbarMenuItem text="Refresh" Icon={RefreshCcwIcon} onclick={loadEntries} />
   {/snippet}
 
   <main>
-    <Toolbar title="My Page" {menuItems}>…</Toolbar>
+  	<Toolbar title="My Page" {menuItems}>…</Toolbar>
   </main>
   ```
 

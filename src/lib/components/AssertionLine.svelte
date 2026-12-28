@@ -30,12 +30,12 @@
 	<div class="min-w-0 pl-6" style="text-indent: -1.5rem">
 		<time>{date}</time>
 		{#if failed}
-			<CircleXIcon class="inline-block size-4 align-text-bottom text-error" />
+			<CircleXIcon class="text-error inline-block size-4 align-text-bottom" />
 		{:else}
 			<CircleCheckBigIcon class="inline-block size-4 align-text-bottom" />
 		{/if}
 		{account}
-		{#if extra}<span class="opacity-70"> · {extra}</span>{/if}
+		{#if extra}<span class="opacity-70">· {extra}</span>{/if}
 	</div>
 	<div class="shrink-0 text-right whitespace-nowrap tabular-nums {failed ? 'text-error' : ''}">
 		= {amount}

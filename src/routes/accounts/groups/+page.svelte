@@ -70,7 +70,7 @@
 			/>
 		{/snippet}
 	</Toolbar>
-	<section class="flex grow flex-col gap-3 p-2 mx-auto max-w-2xl w-full">
+	<section class="mx-auto flex w-full max-w-2xl grow flex-col gap-3 p-2">
 		{#each groups as group, i (group.title)}
 			<AccountGroupCard
 				{group}
@@ -110,7 +110,7 @@
 				/>
 			</div>
 		</article>
-		<footer class="flex justify-end gap-4 mt-4">
+		<footer class="mt-4 flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={closeAddGroupModal}>Cancel</button>
 			<button type="button" class="btn btn-primary" onclick={createGroup}>Create</button>
 		</footer>

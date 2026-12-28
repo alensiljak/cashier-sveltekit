@@ -25,9 +25,9 @@
 
 <Fab Icon={CheckIcon} onclick={onFabClicked} />
 
-<main class="p-4 space-y-4">
+<main class="space-y-4 p-4">
 	<h4 class="font-medium">Period</h4>
-	<p class="text-sm text-base-content/60">
+	<p class="text-base-content/60 text-sm">
 		How far back the chart looks. End-of-month snapshots are shown for the selected window.
 	</p>
 	<PeriodPicker bind:value={period} label="" />

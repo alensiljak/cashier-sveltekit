@@ -238,7 +238,7 @@
 	}
 </script>
 
-<div bind:this={scroller} class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-4">
+<div bind:this={scroller} class="flex flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
 	{#if busy && rows.length === 0 && !error}
 		<p class="opacity-70">Reading {fileName}…</p>
 	{/if}
@@ -252,14 +252,14 @@
 	{/if}
 
 	{#if rows.length > 0}
-		<div class="flex items-center justify-between gap-3 flex-wrap">
+		<div class="flex flex-wrap items-center justify-between gap-3">
 			<p class="text-sm">
 				<span class="font-medium">{fileName}</span>: {rows.length} transactions,
 				{matchedCount} matched with recorded ones.
 			</p>
-			<div class="flex items-center gap-4 flex-wrap">
+			<div class="flex flex-wrap items-center gap-4">
 				{#if matchedCount > 0}
-					<label class="flex items-center gap-2 text-sm cursor-pointer">
+					<label class="flex cursor-pointer items-center gap-2 text-sm">
 						<input
 							type="checkbox"
 							class="toggle toggle-primary toggle-sm bg-transparent bg-none"
@@ -269,7 +269,7 @@
 					</label>
 				{/if}
 				{#if importer.usesRules}
-					<label class="flex items-center gap-2 text-sm cursor-pointer">
+					<label class="flex cursor-pointer items-center gap-2 text-sm">
 						<input
 							type="checkbox"
 							class="toggle toggle-primary toggle-sm bg-transparent bg-none"
@@ -282,7 +282,7 @@
 			</div>
 		</div>
 
-		<div class="flex flex-col divide-y divide-base-300">
+		<div class="divide-base-300 flex flex-col divide-y">
 			{#each rows as row, i (i)}
 				{#if !unmatchedOnly || !row.matchedWith}
 					<div class="flex items-start gap-3 py-2">
@@ -295,7 +295,7 @@
 							aria-label="Import this transaction"
 							bind:checked={row.selected}
 						/>
-						<div class="flex-1 min-w-0">
+						<div class="min-w-0 flex-1">
 							<div class={row.matchedWith && !row.selected ? 'opacity-60' : ''}>
 								<JournalXactRow xact={row.xact} linksEnabled={false} />
 							</div>
@@ -330,7 +330,7 @@
 							</div>
 
 							{#if i in matchOpen}
-								<div class="ml-6 mt-1 rounded-box bg-base-200 p-2">
+								<div class="rounded-box bg-base-200 mt-1 ml-6 p-2">
 									{#if matchOpen[i] === 'loading'}
 										<p class="text-xs opacity-70">Loading…</p>
 									{:else}
@@ -340,7 +340,7 @@
 							{/if}
 
 							{#if detailsOpen[i]}
-								<div class="ml-6 mt-1 rounded-box bg-base-200 p-2 text-xs">
+								<div class="rounded-box bg-base-200 mt-1 ml-6 p-2 text-xs">
 									<dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
 										{#each row.details as [label, value] (label)}
 											<dt class="opacity-60">{label}</dt>
@@ -369,7 +369,7 @@
 		</div>
 
 		<div class="rounded-box bg-base-200 p-3">
-			<div class="flex items-center justify-between gap-2 flex-wrap">
+			<div class="flex flex-wrap items-center justify-between gap-2">
 				<h2 class="text-sm font-semibold">
 					In the book, not in this file
 					<span class="font-normal opacity-60">({notInFile.length})</span>
@@ -385,7 +385,7 @@
 					Recorded for this account within the file's dates but not matched by any row: possible
 					duplicates, wrong-account postings or entries that have not cleared.
 				</p>
-				<div class="mt-2 flex flex-col divide-y divide-base-300">
+				<div class="divide-base-300 mt-2 flex flex-col divide-y">
 					{#each notInFile as xact, i (i)}
 						<div class="py-1">
 							<JournalXactRow {xact} linksEnabled={false} />
@@ -399,7 +399,7 @@
 	{#if error}<p class="text-error text-sm">{error}</p>{/if}
 </div>
 
-<div class="flex gap-2 justify-end p-4 border-t border-base-300">
+<div class="border-base-300 flex justify-end gap-2 border-t p-4">
 	<button class="btn" onclick={oncancel}>Cancel</button>
 	{#if rows.length > 0}
 		<button class="btn btn-primary" disabled={busy || selectedCount === 0} onclick={accept}>

@@ -223,8 +223,8 @@
 <main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Income Statement" />
 
-	<div class="flex items-center gap-3 border-b border-base-300 px-4 py-2">
-		<span class="text-sm font-medium text-base-content/60">Period:</span>
+	<div class="border-base-300 flex items-center gap-3 border-b px-4 py-2">
+		<span class="text-base-content/60 text-sm font-medium">Period:</span>
 		<select
 			class="select select-bordered select-sm"
 			bind:value={selectedPeriod}
@@ -238,20 +238,20 @@
 		</select>
 	</div>
 
-	<section class="grow overflow-y-auto touch-pan-y px-4 py-4">
+	<section class="grow touch-pan-y overflow-y-auto px-4 py-4">
 		{#if isLoading}
 			<div class="flex justify-center py-12">
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-error text-sm font-mono">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 font-mono text-sm">
 				{error}
 			</div>
 		{:else}
 			{#if months.length > 0}
 				<IncomeExpenseChart {months} income={incomeData} expenses={expensesData} />
 			{:else}
-				<div class="py-12 text-center text-base-content/50 text-sm">No data available.</div>
+				<div class="text-base-content/50 py-12 text-center text-sm">No data available.</div>
 			{/if}
 
 			{#if incomeMonths.length > 0 || expenseMonths.length > 0}
@@ -263,7 +263,7 @@
 						expanded={incomeExpanded}
 						onToggle={() => (incomeExpanded = !incomeExpanded)}
 					>
-						<div class="flex flex-col divide-y divide-base-200">
+						<div class="divide-base-200 flex flex-col divide-y">
 							{#each incomeMonths as month}
 								<details class="group">
 									<summary
@@ -271,14 +271,14 @@
 									>
 										<div class="flex items-center gap-2">
 											{#if month.isOutlier}
-												<span class="text-xs font-bold text-warning" title="Unusual amount">!</span>
+												<span class="text-warning text-xs font-bold" title="Unusual amount">!</span>
 											{/if}
 											<span class="text-sm">{month.label}</span>
 										</div>
 										<div class="flex items-center gap-2">
-											<div class="h-1.5 w-12 overflow-hidden rounded-full bg-base-300">
+											<div class="bg-base-300 h-1.5 w-12 overflow-hidden rounded-full">
 												<div
-													class="h-full rounded-full bg-success"
+													class="bg-success h-full rounded-full"
 													style="width: {((month.total / maxIncome) * 100).toFixed(0)}%"
 												></div>
 											</div>
@@ -291,7 +291,7 @@
 												{month.total.toFixed(2)}
 											</span>
 											<span
-												class="text-xs text-base-content/40 transition-transform group-open:rotate-90"
+												class="text-base-content/40 text-xs transition-transform group-open:rotate-90"
 											>
 												▶
 											</span>
@@ -300,14 +300,14 @@
 									<div class="mb-2 ml-4 flex flex-col">
 										<a
 											href={txSearchUrl('^Income', month.key)}
-											class="px-2 py-1 text-xs text-primary hover:underline"
+											class="text-primary px-2 py-1 text-xs hover:underline"
 										>
 											All transactions — {month.label}
 										</a>
 										{#each month.days as day}
 											<a
 												href={txSearchUrl('^Income', undefined, day.date)}
-												class="flex items-center justify-between rounded px-2 py-1 text-sm hover:bg-base-200"
+												class="hover:bg-base-200 flex items-center justify-between rounded px-2 py-1 text-sm"
 											>
 												<span class="text-base-content/70">{day.label}</span>
 												<span class="font-mono tabular-nums">{day.amount.toFixed(2)}</span>
@@ -326,7 +326,7 @@
 						expanded={expensesExpanded}
 						onToggle={() => (expensesExpanded = !expensesExpanded)}
 					>
-						<div class="flex flex-col divide-y divide-base-200">
+						<div class="divide-base-200 flex flex-col divide-y">
 							{#each expenseMonths as month}
 								<details class="group">
 									<summary
@@ -334,14 +334,14 @@
 									>
 										<div class="flex items-center gap-2">
 											{#if month.isOutlier}
-												<span class="text-xs font-bold text-warning" title="Unusual amount">!</span>
+												<span class="text-warning text-xs font-bold" title="Unusual amount">!</span>
 											{/if}
 											<span class="text-sm">{month.label}</span>
 										</div>
 										<div class="flex items-center gap-2">
-											<div class="h-1.5 w-12 overflow-hidden rounded-full bg-base-300">
+											<div class="bg-base-300 h-1.5 w-12 overflow-hidden rounded-full">
 												<div
-													class="h-full rounded-full bg-error"
+													class="bg-error h-full rounded-full"
 													style="width: {((month.total / maxExpenses) * 100).toFixed(0)}%"
 												></div>
 											</div>
@@ -354,7 +354,7 @@
 												{month.total.toFixed(2)}
 											</span>
 											<span
-												class="text-xs text-base-content/40 transition-transform group-open:rotate-90"
+												class="text-base-content/40 text-xs transition-transform group-open:rotate-90"
 											>
 												▶
 											</span>
@@ -363,14 +363,14 @@
 									<div class="mb-2 ml-4 flex flex-col">
 										<a
 											href={txSearchUrl('^Expenses', month.key)}
-											class="px-2 py-1 text-xs text-primary hover:underline"
+											class="text-primary px-2 py-1 text-xs hover:underline"
 										>
 											All transactions — {month.label}
 										</a>
 										{#each month.days as day}
 											<a
 												href={txSearchUrl('^Expenses', undefined, day.date)}
-												class="flex items-center justify-between rounded px-2 py-1 text-sm hover:bg-base-200"
+												class="hover:bg-base-200 flex items-center justify-between rounded px-2 py-1 text-sm"
 											>
 												<span class="text-base-content/70">{day.label}</span>
 												<span class="font-mono tabular-nums">{day.amount.toFixed(2)}</span>

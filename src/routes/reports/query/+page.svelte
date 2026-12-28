@@ -1,11 +1,16 @@
 <script lang="ts">
-	import Toolbar from "#lib/components/Toolbar.svelte";
+	import Toolbar from '#lib/components/Toolbar.svelte';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import { formatCellValue as formatCell } from '#lib/utils/queryValueFormatter';
 
 	let bql = $state('SELECT account, sum(number) as balance, currency ORDER BY account');
 
-	interface QueryError { message: string; severity?: string; line?: number; column?: number; }
+	interface QueryError {
+		message: string;
+		severity?: string;
+		line?: number;
+		column?: number;
+	}
 	let columns: string[] = $state([]);
 	let rows: any[] = $state([]);
 	let errors: QueryError[] = $state([]);
@@ -37,18 +42,18 @@
 	}
 </script>
 
-<main class="flex flex-col flex-1">
+<main class="flex flex-1 flex-col">
 	<Toolbar title="Query" />
 
 	<div class="flex flex-col gap-4 p-4">
 		<textarea
-			class="textarea textarea-bordered w-full font-mono text-sm h-32"
+			class="textarea textarea-bordered h-32 w-full font-mono text-sm"
 			placeholder="Enter BQL query..."
 			bind:value={bql}
 			onkeydown={(e) => e.key === 'Enter' && e.ctrlKey && runQuery()}
 		></textarea>
 
-		<div class="flex gap-2 items-center flex-wrap">
+		<div class="flex flex-wrap items-center gap-2">
 			<button class="btn btn-primary btn-sm" onclick={runQuery} disabled={isRunning}>
 				{#if isRunning}
 					<span class="loading loading-spinner loading-xs"></span> Running...
@@ -59,20 +64,24 @@
 		</div>
 
 		{#if rows.length > 0}
-			<span class="text-sm text-base-content/60">{rows.length} row{rows.length !== 1 ? 's' : ''}</span>
+			<span class="text-base-content/60 text-sm">
+				{rows.length} row{rows.length !== 1 ? 's' : ''}
+			</span>
 		{/if}
 		{#if errors.length > 0}
-			<div class="border border-error rounded-lg bg-error/10 p-3 flex flex-col gap-1">
+			<div class="border-error bg-error/10 flex flex-col gap-1 rounded-lg border p-3">
 				{#each errors as err}
-					<div class="text-error text-sm font-mono">
-						{#if err.line}<span class="opacity-60">{err.severity} {err.line}:{err.column} — </span>{/if}{err.message}
+					<div class="text-error font-mono text-sm">
+						{#if err.line}
+							<span class="opacity-60">{err.severity} {err.line}:{err.column} —</span>
+						{/if}{err.message}
 					</div>
 				{/each}
 			</div>
 		{/if}
 		{#if columns.length > 0}
 			<div class="overflow-x-auto">
-				<table class="table table-sm table-zebra w-full">
+				<table class="table-sm table-zebra table w-full">
 					<thead>
 						<tr>
 							{#each columns as col}

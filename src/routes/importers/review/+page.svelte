@@ -37,7 +37,7 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title={session ? `Import: ${session.importer.name}` : 'Import'}>
 		{#snippet actions()}
 			<HelpButton topic="importers" />

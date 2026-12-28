@@ -448,11 +448,11 @@
 		{/snippet}
 	</Toolbar>
 
-	<section class="flex flex-1 flex-col gap-3 overflow-y-auto touch-pan-y p-3">
+	<section class="flex flex-1 touch-pan-y flex-col gap-3 overflow-y-auto p-3">
 		<!-- Entry input -->
 		<div class="mx-auto flex w-11/12 max-w-2xl items-center gap-2">
 			<input
-				class="input min-w-0 flex-1 rounded-full border-2 border-primary bg-primary/5 shadow-none focus:outline-none"
+				class="input border-primary bg-primary/5 min-w-0 flex-1 rounded-full border-2 shadow-none focus:outline-none"
 				type="search"
 				placeholder="e.g. 10 euros for Decathlon, t-shirt"
 				{@attach focusOnMount}
@@ -493,12 +493,12 @@
 						Describe a transaction, or type payee/account text to search past ones.
 					</p>
 					<h3 class="card-title text-sm">Try saying…</h3>
-					<ul class="text-sm space-y-1">
+					<ul class="space-y-1 text-sm">
 						{#each NLP_EXAMPLES as phrase}
 							<li>
 								<button
 									type="button"
-									class="text-left opacity-70 hover:opacity-100 hover:underline"
+									class="text-left opacity-70 hover:underline hover:opacity-100"
 									onclick={() => useExample(phrase)}
 								>
 									"{phrase}"
@@ -506,7 +506,7 @@
 							</li>
 						{/each}
 					</ul>
-					<div class="divider my-1 text-xs text-base-content/50">or start from scratch</div>
+					<div class="divider text-base-content/50 my-1 text-xs">or start from scratch</div>
 					<div class="flex gap-4">
 						<button type="button" class="btn btn-outline h-14 flex-1" onclick={onBlankXact}>
 							<FilePlusIcon class="size-4" /> Blank transaction
@@ -521,14 +521,14 @@
 			<!-- Suggested new transaction -->
 			{#if parseResult && nlpXact}
 				<div
-					class="flex flex-col gap-1 rounded-box border-2 border-primary/60 bg-primary/10 p-2 shadow-sm"
+					class="rounded-box border-primary/60 bg-primary/10 flex flex-col gap-1 border-2 p-2 shadow-sm"
 				>
 					<div class="flex items-center justify-between">
-						<span class="text-xs font-semibold uppercase tracking-wide text-primary">
+						<span class="text-primary text-xs font-semibold tracking-wide uppercase">
 							Suggested new transaction
 						</span>
 						{#if parseResult.needsReview}
-							<div class="badge badge-warning badge-sm gap-1 border-transparent text-neutral">
+							<div class="badge badge-warning badge-sm text-neutral gap-1 border-transparent">
 								<TriangleAlertIcon class="size-3" /> needs review
 							</div>
 						{:else}
@@ -546,7 +546,7 @@
 								{#each resolution.alternatives as alternative (alternative)}
 									<button
 										type="button"
-										class="btn btn-outline btn-xs h-auto break-all py-1 text-left font-normal normal-case"
+										class="btn btn-outline btn-xs h-auto py-1 text-left font-normal break-all normal-case"
 										onclick={() => chooseAlternative(field, alternative)}
 									>
 										{alternative}
@@ -557,7 +557,7 @@
 					{/each}
 				</div>
 
-				<div class="divider my-0 text-xs text-base-content/50">existing transactions</div>
+				<div class="divider text-base-content/50 my-0 text-xs">existing transactions</div>
 			{/if}
 
 			<!-- Search results -->
@@ -568,7 +568,7 @@
 			{:else if error}
 				<div class="alert alert-error text-sm">{error}</div>
 			{:else if hasSearched && templates.length === 0}
-				<p class="py-8 text-center text-sm text-base-content/50">No matching transactions found.</p>
+				<p class="text-base-content/50 py-8 text-center text-sm">No matching transactions found.</p>
 			{:else if templates.length > 0}
 				{#if isSelecting}
 					<div class="flex justify-center py-4">
@@ -601,10 +601,11 @@
 	<!-- BQL query debug dialog -->
 	<dialog bind:this={queryDialog} class="modal">
 		<div class="modal-box flex flex-col gap-3">
-			<h3 class="font-bold text-lg">Last BQL Query</h3>
+			<h3 class="text-lg font-bold">Last BQL Query</h3>
 			{#if lastQuery}
-				<pre
-					class="bg-base-200 rounded p-3 text-xs overflow-x-auto whitespace-pre-wrap break-all">{lastQuery}</pre>
+				<pre class="bg-base-200 overflow-x-auto rounded p-3 text-xs break-all whitespace-pre-wrap">{
+					lastQuery
+				}</pre>
 				<button
 					type="button"
 					class="btn btn-sm {copySuccess ? 'btn-success' : 'btn-outline'} self-start"
@@ -613,7 +614,7 @@
 					{copySuccess ? 'Copied!' : 'Copy'}
 				</button>
 			{:else}
-				<p class="text-sm text-base-content/60">
+				<p class="text-base-content/60 text-sm">
 					No query run yet — type something to search first.
 				</p>
 			{/if}

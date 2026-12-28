@@ -287,9 +287,8 @@
 			</center>
 		</section>
 		<p class="mt-8 p-1 text-sm">
-			To open a backup file and restore from it, go to <a href="/sync/restore" class="link">
-				Restore
-			</a>.
+			To open a backup file and restore from it, go to
+			<a href="/sync/restore" class="link">Restore</a>.
 		</p>
 	</div>
 </main>

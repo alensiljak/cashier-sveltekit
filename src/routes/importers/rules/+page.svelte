@@ -67,7 +67,7 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title={importer ? `Rules: ${importer.name}` : 'Rules'}>
 		{#snippet actions()}
 			<HelpButton topic="importers" />
@@ -121,8 +121,10 @@
 <ConfirmDialog
 	bind:open={confirmDelete}
 	title="Confirm Delete"
-	message={deleteIndex === null
-		? ''
-		: `Do you want to delete rule #${deleteIndex + 1} "${rules[deleteIndex]?.match ?? ''}"?`}
+	message={
+		deleteIndex === null
+			? ''
+			: `Do you want to delete rule #${deleteIndex + 1} "${rules[deleteIndex]?.match ?? ''}"?`
+	}
 	onconfirm={remove}
 />

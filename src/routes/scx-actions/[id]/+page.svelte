@@ -202,9 +202,9 @@
 		<!-- remarks -->
 		<div>
 			<p>Remarks:</p>
-			<textarea class="textarea w-full rounded border-0" rows="5" readonly
-				>{$ScheduledXact.remarks}</textarea
-			>
+			<textarea class="textarea w-full rounded border-0" rows="5" readonly>{
+				$ScheduledXact.remarks
+			}</textarea>
 		</div>
 
 		<!-- actions -->
@@ -250,9 +250,9 @@
 		</article>
 		<footer class="flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={closeModal}>Cancel</button>
-			<button type="button" class="btn btn-primary text-primary-content" onclick={onEnterConfirmed}
-				>OK</button
-			>
+			<button type="button" class="btn btn-primary text-primary-content" onclick={onEnterConfirmed}>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>
@@ -274,9 +274,9 @@
 		</article>
 		<footer class="flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={closeModal}>Cancel</button>
-			<button type="button" class="btn btn-primary text-primary-content" onclick={onSkipConfirmed}
-				>OK</button
-			>
+			<button type="button" class="btn btn-primary text-primary-content" onclick={onSkipConfirmed}>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>
@@ -300,9 +300,13 @@
 		</article>
 		<footer class="flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={closeModal}>Cancel</button>
-			<button type="button" class="btn btn-primary text-primary-content" onclick={onDeleteConfirmed}
-				>OK</button
+			<button
+				type="button"
+				class="btn btn-primary text-primary-content"
+				onclick={onDeleteConfirmed}
 			>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>

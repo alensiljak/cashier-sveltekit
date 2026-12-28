@@ -305,13 +305,13 @@
 		</button>
 	</div>
 
-	<section class="grow overflow-y-auto touch-pan-y px-4 py-4">
+	<section class="grow touch-pan-y overflow-y-auto px-4 py-4">
 		{#if isLoading}
 			<div class="flex justify-center py-12">
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-error text-sm">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 text-sm">
 				{error}
 				{#if error.includes('Asset Allocation') || error.includes('Root investment account')}
 					<button
@@ -324,9 +324,9 @@
 				{/if}
 			</div>
 		{:else if rows.length > 0}
-			<div class="flex flex-col divide-y divide-base-200">
+			<div class="divide-base-200 flex flex-col divide-y">
 				<div
-					class="flex items-center justify-between py-2 text-xs font-medium text-base-content/50"
+					class="text-base-content/50 flex items-center justify-between py-2 text-xs font-medium"
 				>
 					<span>Asset class</span>
 					<span>IRR</span>
@@ -336,7 +336,7 @@
 				{/each}
 			</div>
 		{:else}
-			<div class="py-12 text-center text-base-content/50 text-sm">
+			<div class="text-base-content/50 py-12 text-center text-sm">
 				No investment groups to report. Add symbols to your Asset Allocation definition first.
 			</div>
 		{/if}
@@ -352,8 +352,8 @@
 				)} hover:bg-base-200/60 rounded-lg"
 			>
 				<div class="min-w-0">
-					<div class="truncate font-medium text-sm">{node.segment}</div>
-					<div class="text-xs text-base-content/60">
+					<div class="truncate text-sm font-medium">{node.segment}</div>
+					<div class="text-base-content/60 text-xs">
 						{#if row.marketValue !== null}
 							{formatAmount(row.marketValue)}
 							{baseCurrency}
@@ -362,7 +362,7 @@
 						{/if}
 					</div>
 					{#if row.conversionWarnings.length > 0}
-						<div class="mt-1 flex items-center gap-1 text-xs text-warning">
+						<div class="text-warning mt-1 flex items-center gap-1 text-xs">
 							<CircleAlertIcon size={12} />
 							<span>{row.conversionWarnings.join('; ')}</span>
 						</div>
@@ -379,12 +379,12 @@
 							{row.irrPct.toFixed(1)}%
 						</span>
 						{#if row.irrHoldingDays !== null && row.irrHoldingDays < SHORT_HOLDING_DAYS_THRESHOLD}
-							<div class="text-xs text-base-content/40">
+							<div class="text-base-content/40 text-xs">
 								annualized from {Math.round(row.irrHoldingDays)}d
 							</div>
 						{/if}
 					{:else if row.irrError !== null}
-						<span class="text-sm text-base-content/40">{row.irrError}</span>
+						<span class="text-base-content/40 text-sm">{row.irrError}</span>
 					{:else}
 						<span class="loading loading-spinner loading-sm"></span>
 					{/if}

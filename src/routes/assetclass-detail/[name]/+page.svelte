@@ -403,7 +403,8 @@
 				{#each data.stocks || [] as stock}
 					<li class="mt-3">
 						<h6 class="h6 flex items-center gap-2">
-							• <a
+							•
+							<a
 								href={`/commodities/detail?symbol=${encodeURIComponent(stock.name)}`}
 								class="link link-primary"
 							>
@@ -433,7 +434,10 @@
 								IRR <span class="text-base-content/40 text-xs">(period)</span>:
 								{#if irrBySymbol[stock.name]?.loading}
 									<span class="loading loading-spinner loading-xs"></span>
-								{:else if irrBySymbol[stock.name]?.irrPct !== null && irrBySymbol[stock.name]?.irrPct !== undefined}
+								{:else if
+									irrBySymbol[stock.name]?.irrPct !== null &&
+									irrBySymbol[stock.name]?.irrPct !== undefined
+								}
 									{const irrData = $derived(irrBySymbol[stock.name])}
 									{const irrPct = $derived(irrData.irrPct as number)}
 									<span
@@ -444,7 +448,10 @@
 									>
 										{irrPct.toFixed(1)}%
 									</span>
-									{#if irrData.irrHoldingDays !== null && irrData.irrHoldingDays < SHORT_HOLDING_DAYS_THRESHOLD}
+									{#if
+										irrData.irrHoldingDays !== null &&
+										irrData.irrHoldingDays < SHORT_HOLDING_DAYS_THRESHOLD
+									}
 										<span class="text-base-content/40 text-xs">
 											(annualized from {Math.round(irrData.irrHoldingDays)}d — short holding period,
 											interpret with caution)
@@ -544,7 +551,7 @@
 						<table class="border-collapse">
 							<tbody>
 								<tr class="border-b">
-									<td class="pr-4 py-0.5 opacity-60">WASM version</td>
+									<td class="py-0.5 pr-4 opacity-60">WASM version</td>
 									<td>{data.wasmVersion}</td>
 								</tr>
 							</tbody>
@@ -557,9 +564,11 @@
 							class="flex items-center gap-1 font-sans text-sm font-semibold hover:opacity-80"
 							onclick={() => (assetClassValuesOpen = !assetClassValuesOpen)}
 						>
-							{#if assetClassValuesOpen}<ChevronDown class="h-3 w-3" />{:else}<ChevronRight
-									class="h-3 w-3"
-								/>{/if}
+							{#if assetClassValuesOpen}
+								<ChevronDown class="h-3 w-3" />
+							{:else}
+								<ChevronRight class="h-3 w-3" />
+							{/if}
 							Asset Class Values
 						</button>
 						{#if assetClassValuesOpen && data.assetClass}
@@ -567,41 +576,50 @@
 							<table class="mt-1 border-collapse">
 								<tbody>
 									<tr class="border-b">
-										<td class="pr-4 py-0.5 opacity-60">fullname</td><td>{ac.fullname}</td>
+										<td class="py-0.5 pr-4 opacity-60">fullname</td>
+										<td>{ac.fullname}</td>
 									</tr>
 									<tr class="border-b">
-										<td class="pr-4 py-0.5 opacity-60">allocation (target %)</td><td>
+										<td class="py-0.5 pr-4 opacity-60">allocation (target %)</td>
+										<td>
 											{ac.allocation}
 										</td>
 									</tr>
 									<tr class="border-b">
-										<td class="pr-4 py-0.5 opacity-60">allocatedValue</td><td>
+										<td class="py-0.5 pr-4 opacity-60">allocatedValue</td>
+										<td>
 											{ac.allocatedValue?.toString()}
 											{ac.currency}
 										</td>
 									</tr>
 									<tr class="border-b">
-										<td class="pr-4 py-0.5 opacity-60">currentValue</td><td>
+										<td class="py-0.5 pr-4 opacity-60">currentValue</td>
+										<td>
 											{ac.currentValue?.toString()}
 											{ac.currency}
 										</td>
 									</tr>
 									<tr class="border-b">
-										<td class="pr-4 py-0.5 opacity-60">currentAllocation %</td><td>
+										<td class="py-0.5 pr-4 opacity-60">currentAllocation %</td>
+										<td>
 											{ac.currentAllocation}
 										</td>
 									</tr>
 									<tr class="border-b">
-										<td class="pr-4 py-0.5 opacity-60">diff (pp)</td><td>{ac.diff}</td>
+										<td class="py-0.5 pr-4 opacity-60">diff (pp)</td>
+										<td>{ac.diff}</td>
 									</tr>
 									<tr class="border-b">
-										<td class="pr-4 py-0.5 opacity-60">diffAmount</td><td>{ac.diffAmount}</td>
+										<td class="py-0.5 pr-4 opacity-60">diffAmount</td>
+										<td>{ac.diffAmount}</td>
 									</tr>
 									<tr class="border-b">
-										<td class="pr-4 py-0.5 opacity-60">diffPerc %</td><td>{ac.diffPerc}</td>
+										<td class="py-0.5 pr-4 opacity-60">diffPerc %</td>
+										<td>{ac.diffPerc}</td>
 									</tr>
 									<tr class="border-b">
-										<td class="pr-4 py-0.5 opacity-60">symbols</td><td>{ac.symbols?.join(', ')}</td>
+										<td class="py-0.5 pr-4 opacity-60">symbols</td>
+										<td>{ac.symbols?.join(', ')}</td>
 									</tr>
 								</tbody>
 							</table>
@@ -614,9 +632,11 @@
 							class="flex items-center gap-1 font-sans text-sm font-semibold hover:opacity-80"
 							onclick={toggleAccounts}
 						>
-							{#if accountsOpen}<ChevronDown class="h-3 w-3" />{:else}<ChevronRight
-									class="h-3 w-3"
-								/>{/if}
+							{#if accountsOpen}
+								<ChevronDown class="h-3 w-3" />
+							{:else}
+								<ChevronRight class="h-3 w-3" />
+							{/if}
 							All Investment Accounts ({data.investmentAccounts?.length ?? 0})
 						</button>
 						{#if accountsOpen}
@@ -625,7 +645,7 @@
 									<Loader class="h-3 w-3 animate-spin" /> Loading…
 								</div>
 							{:else if rawAccountsResult}
-								<div class="mb-2 mt-1 break-all rounded bg-gray-100 p-2 dark:bg-gray-800">
+								<div class="mt-1 mb-2 rounded bg-gray-100 p-2 break-all dark:bg-gray-800">
 									<span class="opacity-60">Query:</span>
 									{rawAccountsResult.query}
 								</div>
@@ -638,22 +658,22 @@
 							<table class="mt-1 w-full border-collapse text-left">
 								<thead>
 									<tr class="border-b opacity-60">
-										<th class="pr-3 py-0.5">Account</th>
-										<th class="pr-3 py-0.5">Balances (raw)</th>
-										<th class="pr-3 py-0.5">currentValue</th>
+										<th class="py-0.5 pr-3">Account</th>
+										<th class="py-0.5 pr-3">Balances (raw)</th>
+										<th class="py-0.5 pr-3">currentValue</th>
 										<th class="py-0.5">currency</th>
 									</tr>
 								</thead>
 								<tbody>
 									{#each data.investmentAccounts ?? [] as acct}
 										<tr class="border-b hover:bg-gray-50 dark:hover:bg-gray-900">
-											<td class="pr-3 py-0.5">{acct.name}</td>
-											<td class="pr-3 py-0.5">
+											<td class="py-0.5 pr-3">{acct.name}</td>
+											<td class="py-0.5 pr-3">
 												{#each Object.entries(acct.balances ?? {}) as [cur, qty]}
 													<span class="mr-2">{qty} {cur}</span>
 												{/each}
 											</td>
-											<td class="pr-3 py-0.5">{acct.currentValue}</td>
+											<td class="py-0.5 pr-3">{acct.currentValue}</td>
 											<td class="py-0.5">{acct.currentCurrency}</td>
 										</tr>
 									{/each}
@@ -690,10 +710,21 @@
 										{:else if symbolDebug[stock.name]}
 											{const sd = $derived(symbolDebug[stock.name])}
 
-											{#each [{ label: 'income balance', result: sd.income }, { label: 'value balance', result: sd.value }, { label: 'gain/loss (cost + convert)', result: sd.gainLoss }, { label: 'cost only (no convert) — isolates cost() vs convert()', result: sd.costOnly }, { label: 'raw positions per lot', result: sd.rawPositions }] as { label, result }}
+											{#each
+												[
+													{ label: 'income balance', result: sd.income },
+													{ label: 'value balance', result: sd.value },
+													{ label: 'gain/loss (cost + convert)', result: sd.gainLoss },
+													{
+														label: 'cost only (no convert) — isolates cost() vs convert()',
+														result: sd.costOnly
+													},
+													{ label: 'raw positions per lot', result: sd.rawPositions }
+												] as { label, result }
+											}
 												<div>
 													<div class="mb-0.5 opacity-60">{label}</div>
-													<div class="break-all rounded bg-gray-100 p-1 dark:bg-gray-800">
+													<div class="rounded bg-gray-100 p-1 break-all dark:bg-gray-800">
 														{result?.query}
 													</div>
 													{#if result?.errors?.length}

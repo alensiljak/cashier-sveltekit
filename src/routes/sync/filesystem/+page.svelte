@@ -342,7 +342,7 @@
 			<!-- nothing to browse -->
 		{:else if !dirHandle}
 			<div class="flex flex-col items-center justify-center gap-4 p-12">
-				<FolderOpenIcon class="w-16 h-16 opacity-30" />
+				<FolderOpenIcon class="h-16 w-16 opacity-30" />
 				<p class="text-lg opacity-60">Select a directory to browse its contents.</p>
 				{#if storedHandle}
 					<button class="btn btn-warning" onclick={reconnect}>
@@ -350,12 +350,12 @@
 					</button>
 				{/if}
 				<button class="btn btn-primary gap-2" onclick={pickDirectory}>
-					<FolderOpenIcon class="w-5 h-5" />
+					<FolderOpenIcon class="h-5 w-5" />
 					Open Directory
 				</button>
 			</div>
 		{:else if isLoading}
-			<div class="flex justify-center items-center p-8">
+			<div class="flex items-center justify-center p-8">
 				<span class="loading loading-spinner loading-lg"></span>
 			</div>
 		{:else if entries.length === 0}
@@ -363,14 +363,16 @@
 				<span>Directory "{dirName}" is empty.</span>
 			</div>
 		{:else}
-			<p class="text-sm opacity-60 mb-2">
-				Browsing: <span class="font-mono font-semibold">{dirName}/</span>
-				({entries.filter((e) => e.depth === 0).length} entries)
+			<p class="mb-2 text-sm opacity-60">
+				Browsing: <span class="font-mono font-semibold">{dirName}/</span> ({
+					entries.filter((e) => e.depth === 0).length
+				}
+				entries)
 			</p>
 
 			<!-- Filesystem Treeview -->
 			<div class="mb-4 overflow-x-auto overflow-y-auto" style="height: 400px;">
-				<table class="table table-zebra table-sm">
+				<table class="table-zebra table-sm table">
 					<thead>
 						<tr>
 							<th>Name</th>
@@ -394,12 +396,12 @@
 									>
 										{#if entry.kind === 'directory'}
 											{#if entry.expanded}
-												<FolderOpenIcon class="w-4 h-4 opacity-60 shrink-0" />
+												<FolderOpenIcon class="h-4 w-4 shrink-0 opacity-60" />
 											{:else}
-												<FolderIcon class="w-4 h-4 opacity-60 shrink-0" />
+												<FolderIcon class="h-4 w-4 shrink-0 opacity-60" />
 											{/if}
 										{:else}
-											<FileIcon class="w-4 h-4 opacity-60 shrink-0" />
+											<FileIcon class="h-4 w-4 shrink-0 opacity-60" />
 										{/if}
 										{entry.name}
 									</span>
@@ -413,10 +415,10 @@
 			</div>
 
 			{#if selectedEntry && showPreviewPanel}
-				<div class="mt-6 border border-base-300 rounded-lg">
+				<div class="border-base-300 mt-6 rounded-lg border">
 					<!-- Panel header -->
 					<div
-						class="flex items-center justify-between px-4 py-2 border-b border-base-300 bg-base-200 rounded-t-lg"
+						class="border-base-300 bg-base-200 flex items-center justify-between rounded-t-lg border-b px-4 py-2"
 					>
 						<h3 class="text-lg font-semibold">{selectedEntry.name}</h3>
 						<button
@@ -427,22 +429,22 @@
 							}}
 							aria-label="Close preview"
 						>
-							<XIcon class="w-4 h-4" />
+							<XIcon class="h-4 w-4" />
 						</button>
 					</div>
 					<div class="p-4">
 						{#if isPreviewLoading}
-							<div class="flex justify-center items-center p-4">
+							<div class="flex items-center justify-center p-4">
 								<span class="loading loading-spinner loading-md"></span>
 							</div>
 						{:else}
 							{#if Object.keys(fileMeta).length > 0}
 								<div class="mb-4">
-									<table class="table table-sm w-auto">
+									<table class="table-sm table w-auto">
 										<tbody>
 											{#each Object.entries(fileMeta) as [key, value]}
 												<tr>
-													<td class="font-semibold opacity-70 pr-4">{key}</td>
+													<td class="pr-4 font-semibold opacity-70">{key}</td>
 													<td class="font-mono text-sm">{value}</td>
 												</tr>
 											{/each}
@@ -451,9 +453,10 @@
 								</div>
 							{/if}
 
-							<h4 class="text-sm font-semibold opacity-70 mb-1">Preview (first 20 lines)</h4>
+							<h4 class="mb-1 text-sm font-semibold opacity-70">Preview (first 20 lines)</h4>
 							<pre
-								class="bg-base-200 rounded-lg p-4 overflow-x-auto text-sm font-mono whitespace-pre-wrap">{preview}</pre>
+								class="bg-base-200 overflow-x-auto rounded-lg p-4 font-mono text-sm whitespace-pre-wrap"
+								>{preview}</pre>
 						{/if}
 					</div>
 				</div>

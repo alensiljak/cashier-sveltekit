@@ -171,16 +171,16 @@
 					<span class="loading loading-spinner loading-sm opacity-50"></span>
 				</div>
 			{:else if error}
-				<p class="text-error text-xs font-mono py-2">{error}</p>
+				<p class="text-error py-2 font-mono text-xs">{error}</p>
 			{:else if monthEntries.length === 0}
-				<p class="text-base-content/50 text-sm py-4 text-center">No data available.</p>
+				<p class="text-base-content/50 py-4 text-center text-sm">No data available.</p>
 			{:else}
 				{#if latestNetWorth !== null}
 					<div class="mb-1 flex items-baseline justify-between px-1">
-						<span class="text-xs text-base-content/50">Current</span>
-						<span class="font-mono text-sm tabular-nums font-semibold">
+						<span class="text-base-content/50 text-xs">Current</span>
+						<span class="font-mono text-sm font-semibold tabular-nums">
 							{formatAmount(latestNetWorth, 2)}
-							<span class="text-xs text-base-content/50 ml-1">{baseCurrency}</span>
+							<span class="text-base-content/50 ml-1 text-xs">{baseCurrency}</span>
 						</span>
 					</div>
 				{/if}

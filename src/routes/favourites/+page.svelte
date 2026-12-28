@@ -257,8 +257,10 @@
 			<button
 				type="button"
 				class="btn btn-primary text-primary-content"
-				onclick={onDeleteAllConfirmed}>OK</button
+				onclick={onDeleteAllConfirmed}
 			>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>

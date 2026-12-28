@@ -52,7 +52,7 @@
 		<label class="flex cursor-pointer items-center gap-3">
 			<span class="flex-1">
 				<span class="font-medium">Upload changes automatically</span>
-				<span class="block text-xs text-base-content/50">
+				<span class="text-base-content/50 block text-xs">
 					Send changes to the shared settings, the working set and the scheduled transactions to
 					{where}
 				</span>
@@ -68,7 +68,7 @@
 		<label class="flex items-center gap-3 text-sm">
 			<span class="flex-1">
 				Time after the last change
-				<span class="block text-xs text-base-content/50">The same for S3 and WebDAV</span>
+				<span class="text-base-content/50 block text-xs">The same for S3 and WebDAV</span>
 			</span>
 			<select
 				class="select select-sm w-32"
@@ -82,12 +82,12 @@
 				{/each}
 			</select>
 		</label>
-		<p class="text-xs text-base-content/50">
+		<p class="text-base-content/50 text-xs">
 			Changes are also uploaded when you leave the app, when the connection returns and when the app
 			starts.
 		</p>
 		{#if lastUpload}
-			<p class="flex items-center gap-1 text-xs text-base-content/50">
+			<p class="text-base-content/50 flex items-center gap-1 text-xs">
 				<CloudIcon size={12} />
 				Last upload: {lastUpload.toLocaleString()}
 			</p>

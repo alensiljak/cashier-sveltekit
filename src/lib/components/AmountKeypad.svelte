@@ -135,7 +135,7 @@
 	<div
 		bind:this={sheetEl}
 		tabindex="-1"
-		class="relative max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-base-100 p-4 shadow-2xl outline-none"
+		class="bg-base-100 relative max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl p-4 shadow-2xl outline-none"
 	>
 		<Calculator
 			bind:this={calculator}

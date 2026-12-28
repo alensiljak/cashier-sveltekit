@@ -75,7 +75,7 @@
 <button class="btn btn-sm" onclick={() => (open = !open)}>Download</button>
 
 {#if open}
-	<div class="basis-full flex flex-col gap-2 rounded-box bg-base-100 p-3">
+	<div class="rounded-box bg-base-100 flex basis-full flex-col gap-2 p-3">
 		<label class="form-control">
 			<span class="label-text text-xs">Flex token</span>
 			<input
@@ -94,8 +94,8 @@
 			<input class="input input-bordered input-sm" type="date" bind:value={from} />
 		</label>
 		<p class="text-xs opacity-70">
-			The token and query ID stay on this device (never synced or exported in plain text). Revoke the
-			token in IBKR Account Management → Flex Web Service.
+			The token and query ID stay on this device (never synced or exported in plain text). Revoke
+			the token in IBKR Account Management → Flex Web Service.
 		</p>
 		{#if error}<p class="text-error text-sm">{error}</p>{/if}
 		<div class="flex flex-wrap items-center gap-2">

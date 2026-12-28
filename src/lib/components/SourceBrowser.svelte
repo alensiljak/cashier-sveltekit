@@ -195,7 +195,7 @@
 		</div>
 		<button type="button" class="btn btn-ghost btn-sm" onclick={onclose}>Close</button>
 	</div>
-	<section class="flex-1 space-y-3 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y space-y-3 overflow-y-auto p-4">
 		<div class="mx-auto max-w-2xl space-y-3">
 			{#if source.origin}
 				<FileOriginNotice
@@ -228,7 +228,8 @@
 					action="Initialize all"
 					disabled={busy || blocked}
 					onrun={(chosen, passphrase) =>
-						runSelection(() => applyInitializeAll(source, chosen, passphrase))}
+						runSelection(() => applyInitializeAll(source, chosen, passphrase))
+					}
 				/>
 				<div class="divider"></div>
 			{/if}
@@ -274,7 +275,8 @@
 					action="Restore"
 					disabled={busy || blocked}
 					onrun={(chosen, passphrase) =>
-						runSelection(() => applyDeviceRestore(source, chosen, passphrase))}
+						runSelection(() => applyDeviceRestore(source, chosen, passphrase))
+					}
 				/>
 			{:else}
 				{#if !holdsSection(source, section)}

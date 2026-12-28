@@ -55,7 +55,7 @@
 				<data class="grow content-center">
 					{category.account}
 				</data>
-				<span class="pr-2 text-sm text-base-content/60 tabular-nums">
+				<span class="text-base-content/60 pr-2 text-sm tabular-nums">
 					{formatAmount(category.amount)}
 					{currency}
 				</span>
@@ -92,9 +92,13 @@
 		</article>
 		<footer class="flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={closeModal}>Cancel</button>
-			<button type="button" class="btn btn-primary text-primary-content" onclick={onDeleteConfirmed}
-				>OK</button
+			<button
+				type="button"
+				class="btn btn-primary text-primary-content"
+				onclick={onDeleteConfirmed}
 			>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>

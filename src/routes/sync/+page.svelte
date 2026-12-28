@@ -107,9 +107,7 @@
 			</div>
 		{:else}
 			<div class="alert alert-success text-sm" role="status">
-				<span>
-					Up to date{newest ? ` — last synced ${formatAge(newest, now)}` : ''}.
-				</span>
+				<span>Up to date{newest ? ` — last synced ${formatAge(newest, now)}` : ''}.</span>
 			</div>
 		{/if}
 
@@ -149,7 +147,8 @@
 
 						<div class="space-y-0.5 text-xs opacity-70">
 							<p>
-								Last sync: {snap.lastSync
+								Last sync:
+								{snap.lastSync
 									? `${formatAge(snap.lastSync, now)} (${snap.lastSync.toLocaleString()})`
 									: 'never recorded'}
 							</p>

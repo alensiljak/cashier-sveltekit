@@ -96,8 +96,8 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
-	<div class="flex-1 overflow-y-auto touch-pan-y p-4">
+<main class="flex h-screen flex-col overflow-hidden">
+	<div class="flex-1 touch-pan-y overflow-y-auto p-4">
 		{#if returnSetting}
 			<p class="mb-3 text-sm opacity-70">
 				Select a file for <strong>{returnSetting}</strong>, then tap the confirm button.
@@ -141,7 +141,7 @@
 					</button>
 				</div>
 				{#if folderError}
-					<p class="text-xs text-error">{folderError}</p>
+					<p class="text-error text-xs">{folderError}</p>
 				{/if}
 			</div>
 		{/if}

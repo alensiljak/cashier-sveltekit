@@ -169,12 +169,11 @@
 							]}
 							style="width: {barWidthPct(row)}%"
 						></div>
-						<div class="relative flex items-center gap-2 py-1 pl-2 pr-2 text-sm">
+						<div class="relative flex items-center gap-2 py-1 pr-2 pl-2 text-sm">
 							<span class="grow truncate">{row.label}</span>
 							<span class="w-28 shrink-0 text-right text-xs tabular-nums opacity-60">
-								{numeral(row.actual).format(NUMBER_FORMAT)} / {numeral(row.budget).format(
-									NUMBER_FORMAT
-								)}
+								{numeral(row.actual).format(NUMBER_FORMAT)} /
+								{numeral(row.budget).format(NUMBER_FORMAT)}
 							</span>
 							<span
 								class={[

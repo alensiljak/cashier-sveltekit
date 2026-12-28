@@ -532,7 +532,7 @@
 			<HelpButton topic="peer-sync" variant="menu-item" />
 		{/snippet}
 	</Toolbar>
-	<section class="flex-1 space-y-3 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y space-y-3 overflow-y-auto p-4">
 		{#if !presence.loaded}
 			<span class="loading loading-spinner loading-sm"></span>
 		{:else if !presence.isInGroup}
@@ -717,9 +717,9 @@
 											</span>
 										{/if}
 									</div>
-									{#if presence.isInRoom}<span class="badge badge-ghost badge-sm">
-											Offline
-										</span>{/if}
+									{#if presence.isInRoom}
+										<span class="badge badge-ghost badge-sm">Offline</span>
+									{/if}
 								</li>
 							{/each}
 						</ul>
@@ -775,8 +775,11 @@
 								disabled={syncingSettings || settingsStatus !== 'different'}
 								onclick={syncSharedSettings}
 							>
-								{#if syncingSettings}<span class="loading loading-spinner loading-xs"
-									></span>{:else}<DownloadIcon size={16} />{/if}
+								{#if syncingSettings}
+									<span class="loading loading-spinner loading-xs"></span>
+								{:else}
+									<DownloadIcon size={16} />
+								{/if}
 							</button>
 						</div>
 
@@ -791,8 +794,11 @@
 								disabled={syncingYdoc || ydocStatus !== 'different'}
 								onclick={syncLocalTransactions}
 							>
-								{#if syncingYdoc}<span class="loading loading-spinner loading-xs"
-									></span>{:else}<DownloadIcon size={16} />{/if}
+								{#if syncingYdoc}
+									<span class="loading loading-spinner loading-xs"></span>
+								{:else}
+									<DownloadIcon size={16} />
+								{/if}
 							</button>
 						</div>
 
@@ -807,8 +813,11 @@
 								disabled={syncingScx || scxStatus !== 'different'}
 								onclick={syncScheduledTransactions}
 							>
-								{#if syncingScx}<span class="loading loading-spinner loading-xs"
-									></span>{:else}<DownloadIcon size={16} />{/if}
+								{#if syncingScx}
+									<span class="loading loading-spinner loading-xs"></span>
+								{:else}
+									<DownloadIcon size={16} />
+								{/if}
 							</button>
 						</div>
 					</div>
@@ -839,7 +848,11 @@
 									{#if filesDiffer.length > 0}
 										<span class="badge badge-warning badge-xs">{filesDiffer.length} differ</span>
 									{/if}
-									{#if filesPullable.length === 0 && filesConflicts.length === 0 && filesDiffer.length === 0}
+									{#if
+										filesPullable.length === 0 &&
+										filesConflicts.length === 0 &&
+										filesDiffer.length === 0
+									}
 										{@render hashBadge('same')}
 									{/if}
 								{/if}
@@ -853,8 +866,11 @@
 							disabled={pullingFiles || filesPullable.length === 0}
 							onclick={pullNewerFiles}
 						>
-							{#if pullingFiles}<span class="loading loading-spinner loading-xs"
-								></span>{:else}<DownloadIcon size={16} />{/if}
+							{#if pullingFiles}
+								<span class="loading loading-spinner loading-xs"></span>
+							{:else}
+								<DownloadIcon size={16} />
+							{/if}
 						</button>
 					</div>
 				</div>
@@ -868,7 +884,7 @@
 {#if scxReport}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">Scheduled transactions merged</h3>
+			<h3 class="text-lg font-bold">Scheduled transactions merged</h3>
 			<p class="pt-2 text-sm opacity-70">{summarizeScxReport(scxReport)}</p>
 			<ul class="my-3 max-h-64 space-y-1 overflow-y-auto text-sm">
 				{#each scxReport.lines as line, i (i)}

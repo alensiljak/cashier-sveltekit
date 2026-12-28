@@ -51,8 +51,7 @@
 		keyKnown = await hasSecurityKey();
 		keySaved = !!(await deviceSettings.get<string>(DeviceSettingKeys.securityKey));
 		if (question.issue === 'earlier' && question.folder.channel === 's3') {
-			storageKey =
-				(await deviceSettings.get<string>(DeviceSettingKeys.s3EarlierPassphrase)) ?? '';
+			storageKey = (await deviceSettings.get<string>(DeviceSettingKeys.s3EarlierPassphrase)) ?? '';
 		}
 		try {
 			status = await folderStatus(question.folder);
@@ -219,11 +218,7 @@
 					/>
 					{#if !keySaved && !keyKnown && storageKey.length >= MIN_SECURITY_KEY_LENGTH}
 						<label class="flex cursor-pointer items-start gap-2 text-sm">
-							<input
-								type="checkbox"
-								class="checkbox checkbox-sm"
-								bind:checked={useAsSecurityKey}
-							/>
+							<input type="checkbox" class="checkbox checkbox-sm" bind:checked={useAsSecurityKey} />
 							<span>Make this passphrase my security key. The files stay as they are.</span>
 						</label>
 					{/if}
@@ -232,7 +227,12 @@
 						the storage is converted.
 					</p>
 					{#if !keySaved}
-						<button type="button" class="btn btn-sm" disabled={busy} onclick={() => (askKey = true)}>
+						<button
+							type="button"
+							class="btn btn-sm"
+							disabled={busy}
+							onclick={() => (askKey = true)}
+						>
 							Use another security key…
 						</button>
 					{/if}
@@ -255,8 +255,8 @@
 					/>
 				{:else}
 					<p class="text-sm">
-						Check the connection first: a wrong folder looks the same. If this is the storage to use,
-						this device forgets what it had synced with it and uploads its data again.
+						Check the connection first: a wrong folder looks the same. If this is the storage to
+						use, this device forgets what it had synced with it and uploads its data again.
 						{#if question.issue === 'unmarked'}
 							The files there are kept.
 						{/if}
@@ -310,7 +310,8 @@
 							class="btn btn-warning"
 							disabled={busy}
 							onclick={() =>
-								run(() => finishConversion(question.folder, storageKey || undefined, onProgress))}
+								run(() => finishConversion(question.folder, storageKey || undefined, onProgress))
+							}
 						>
 							Finish here
 						</button>

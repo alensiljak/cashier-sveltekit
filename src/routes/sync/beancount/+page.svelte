@@ -151,7 +151,12 @@
 
 {#snippet rowActions(row: TreeRow)}
 	<div class="flex flex-wrap items-center gap-2">
-		{#if row.status === 'remote-newer' || row.status === 'conflict' || row.status === 'differs' || row.status === 'local-newer'}
+		{#if
+			row.status === 'remote-newer' ||
+			row.status === 'conflict' ||
+			row.status === 'differs' ||
+			row.status === 'local-newer'
+		}
 			<div class="join">
 				<button
 					type="button"
@@ -217,7 +222,7 @@
 		{/snippet}
 	</Toolbar>
 
-	<section class="flex-1 space-y-3 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y space-y-3 overflow-y-auto p-4">
 		{#if !ctrl.activePeer}
 			<!-- Peer selection -->
 			<p class="text-base-content/50 text-center text-xs">
@@ -257,16 +262,16 @@
 									onclick={() => selectPeer(tp.id)}
 								>
 									<span class="status {statusClass(ctrl.peerState(tp.id))} status-sm"></span>
-									<span class="flex flex-1 items-baseline overflow-hidden text-left"
-										><DeviceLabel name={tp.name} fingerprint={tp.fingerprint} /></span
-									>
+									<span class="flex flex-1 items-baseline overflow-hidden text-left">
+										<DeviceLabel name={tp.name} fingerprint={tp.fingerprint} />
+									</span>
 									{#if counts === null}
 										<span class="loading loading-spinner loading-xs opacity-50"></span>
 									{:else if counts.conflict > 0 || counts.pull > 0}
 										{#if counts.conflict > 0}
-											<span class="badge badge-error badge-sm"
-												>{counts.conflict} conflict{counts.conflict === 1 ? '' : 's'}</span
-											>
+											<span class="badge badge-error badge-sm">
+												{counts.conflict} conflict{counts.conflict === 1 ? '' : 's'}
+											</span>
 										{/if}
 										{#if counts.pull > 0}
 											<span class="badge badge-success badge-sm">{counts.pull} to pull</span>
@@ -285,12 +290,9 @@
 			<div class="rounded-box bg-base-200 flex items-center gap-2 p-3 text-sm">
 				<span class="status {statusClass(ctrl.peerState(ctrl.activePeer.id))} status-sm"></span>
 				<span class="opacity-60">Syncing with:</span>
-				<span class="flex flex-1 items-baseline overflow-hidden font-semibold"
-					><DeviceLabel
-						name={ctrl.activePeer.name}
-						fingerprint={ctrl.activePeer.fingerprint}
-					/></span
-				>
+				<span class="flex flex-1 items-baseline overflow-hidden font-semibold">
+					<DeviceLabel name={ctrl.activePeer.name} fingerprint={ctrl.activePeer.fingerprint} />
+				</span>
 				<button
 					class="btn btn-ghost btn-xs"
 					disabled={ctrl.refreshing}
@@ -308,9 +310,11 @@
 				<button
 					class="btn btn-xs {ctrl.showDiffsOnly ? 'btn-primary' : 'btn-ghost'}"
 					onclick={() => ctrl.toggleShowDiffsOnly()}
-					title={ctrl.showDiffsOnly
-						? 'Showing differences only — click to show all files'
-						: 'Show differences only'}
+					title={
+						ctrl.showDiffsOnly
+							? 'Showing differences only — click to show all files'
+							: 'Show differences only'
+					}
 				>
 					<FunnelIcon class="h-3.5 w-3.5" />
 				</button>
@@ -323,35 +327,38 @@
 					class="btn btn-xs join-item flex-1 {viewMode === 'compact'
 						? 'btn-outline btn-primary'
 						: ''}"
-					onclick={() => (viewMode = 'compact')}>Compact</button
+					onclick={() => (viewMode = 'compact')}
 				>
+					Compact
+				</button>
 				<button
 					type="button"
 					class="btn btn-xs join-item flex-1 {viewMode === 'grouped'
 						? 'btn-outline btn-primary'
 						: ''}"
-					onclick={() => (viewMode = 'grouped')}>Grouped</button
+					onclick={() => (viewMode = 'grouped')}
 				>
+					Grouped
+				</button>
 			</div>
 
 			<!-- Summary -->
 			<div class="flex flex-wrap items-center gap-2 text-sm opacity-70">
-				<span>{ctrl.localEntries.length} local file{ctrl.localEntries.length === 1 ? '' : 's'}</span
-				>
+				<span>
+					{ctrl.localEntries.length} local file{ctrl.localEntries.length === 1 ? '' : 's'}
+				</span>
 				{#if ctrl.remoteEntries}
 					<span>·</span>
-					<span
-						>{ctrl.remoteEntries.length} remote file{ctrl.remoteEntries.length === 1
-							? ''
-							: 's'}</span
-					>
+					<span>
+						{ctrl.remoteEntries.length} remote file{ctrl.remoteEntries.length === 1 ? '' : 's'}
+					</span>
 					{#if ctrl.counts.pull > 0}
 						<span class="badge badge-success badge-sm ml-1">{ctrl.counts.pull} to pull</span>
 					{/if}
 					{#if ctrl.counts.conflict > 0}
-						<span class="badge badge-error badge-sm"
-							>{ctrl.counts.conflict} conflict{ctrl.counts.conflict === 1 ? '' : 's'}</span
-						>
+						<span class="badge badge-error badge-sm">
+							{ctrl.counts.conflict} conflict{ctrl.counts.conflict === 1 ? '' : 's'}
+						</span>
 					{/if}
 					{#if ctrl.counts.differs > 0}
 						<span class="badge badge-warning badge-sm">{ctrl.counts.differs} differ</span>
@@ -380,7 +387,7 @@
 				</p>
 			{:else if viewMode === 'compact'}
 				<!-- Compact — one line per file; tap to expand metadata/actions. -->
-				<ul class="flex flex-col divide-y divide-base-300">
+				<ul class="divide-base-300 flex flex-col divide-y">
 					{#each treeRows as row (row.path)}
 						{#if row.kind === 'directory'}
 							<li>{@render directoryRow(row)}</li>
@@ -402,9 +409,14 @@
 										{#if row.status}
 											<span class="status {statusDotClass(row.status)} status-sm shrink-0"></span>
 										{/if}
-										<span class="font-mono text-sm truncate flex-1">{row.name}</span>
+										<span class="flex-1 truncate font-mono text-sm">{row.name}</span>
 									</button>
-									{#if row.status === 'remote-newer' || row.status === 'conflict' || row.status === 'differs' || row.status === 'local-newer'}
+									{#if
+										row.status === 'remote-newer' ||
+										row.status === 'conflict' ||
+										row.status === 'differs' ||
+										row.status === 'local-newer'
+									}
 										{@render pullCheckbox(row)}
 									{/if}
 								</div>
@@ -414,18 +426,18 @@
 										style="padding-left: {row.depth * 1.25 + 1.375}rem"
 									>
 										{#if row.status}
-											<span class="badge badge-sm {statusBadgeClass(row.status)} w-fit"
-												>{statusLabel(row.status)}</span
-											>
+											<span class="badge badge-sm {statusBadgeClass(row.status)} w-fit">
+												{statusLabel(row.status)}
+											</span>
 										{/if}
 										<span class="opacity-60">{metaLine(row.local, 'Local', '— missing')}</span>
-										<span class="opacity-60"
-											>{metaLine(
+										<span class="opacity-60">
+											{metaLine(
 												row.remote,
 												'Remote',
 												ctrl.remoteEntries ? '— missing' : '— unknown (peer offline)'
-											)}</span
-										>
+											)}
+										</span>
 										{#if row.status && row.status !== 'unchanged'}
 											{@render previewButton(row)}
 										{/if}
@@ -442,8 +454,8 @@
 						<div class="rounded-box bg-warning/10 p-3">
 							<div class="mb-2">
 								<h3 class="text-sm font-semibold">
-									Differs <span class="badge badge-warning badge-sm">{ctrl.differsRows.length}</span
-									>
+									Differs
+									<span class="badge badge-warning badge-sm">{ctrl.differsRows.length}</span>
 								</h3>
 								<p class="text-xs opacity-60">
 									Never synced with this peer, so it's unknown which copy is newer. Preview to
@@ -455,7 +467,7 @@
 									<li class="rounded-box bg-base-100 p-2.5">
 										<div class="flex items-center gap-2">
 											<FileIcon class="h-3.5 w-3.5 shrink-0 opacity-50" />
-											<span class="font-mono text-sm truncate flex-1">{row.path}</span>
+											<span class="flex-1 truncate font-mono text-sm">{row.path}</span>
 										</div>
 										<div class="mt-1 flex flex-col gap-0.5 text-xs opacity-60">
 											<span>{metaLine(row.local, 'Local', '— missing')}</span>
@@ -472,9 +484,8 @@
 						<div class="rounded-box bg-error/10 p-3">
 							<div class="mb-2 flex items-center gap-2">
 								<h3 class="flex-1 text-sm font-semibold">
-									Conflicts <span class="badge badge-error badge-sm"
-										>{ctrl.conflictRows.length}</span
-									>
+									Conflicts
+									<span class="badge badge-error badge-sm">{ctrl.conflictRows.length}</span>
 								</h3>
 							</div>
 							<ul class="flex flex-col gap-2">
@@ -482,7 +493,7 @@
 									<li class="rounded-box bg-base-100 p-2.5">
 										<div class="flex items-center gap-2">
 											<FileIcon class="h-3.5 w-3.5 shrink-0 opacity-50" />
-											<span class="font-mono text-sm truncate flex-1">{row.path}</span>
+											<span class="flex-1 truncate font-mono text-sm">{row.path}</span>
 										</div>
 										<div class="mt-1 flex flex-col gap-0.5 text-xs opacity-60">
 											<span>{metaLine(row.local, 'Local', '— missing')}</span>
@@ -499,9 +510,8 @@
 						<div class="rounded-box bg-success/10 p-3">
 							<div class="mb-2 flex items-center gap-2">
 								<h3 class="flex-1 text-sm font-semibold">
-									Remote newer <span class="badge badge-success badge-sm"
-										>{ctrl.remoteNewerRows.length}</span
-									>
+									Remote newer
+									<span class="badge badge-success badge-sm">{ctrl.remoteNewerRows.length}</span>
 								</h3>
 								<button
 									type="button"
@@ -516,7 +526,7 @@
 									<li class="rounded-box bg-base-100 p-2.5">
 										<div class="flex items-center gap-2">
 											<FileIcon class="h-3.5 w-3.5 shrink-0 opacity-50" />
-											<span class="font-mono text-sm truncate flex-1">{row.path}</span>
+											<span class="flex-1 truncate font-mono text-sm">{row.path}</span>
 										</div>
 										<div class="mt-1 flex flex-col gap-0.5 text-xs opacity-60">
 											<span>{metaLine(row.local, 'Local', '— missing')}</span>
@@ -533,9 +543,10 @@
 						<div class="collapse-arrow bg-info/10 rounded-box collapse">
 							<input type="checkbox" />
 							<div class="collapse-title min-h-0 py-2 text-sm font-semibold">
-								Local newer <span class="badge badge-info badge-sm"
-									>{ctrl.localNewerRows.length}</span
-								> — skipped by default; no push in v1, but you can Pull to overwrite with the remote copy
+								Local newer
+								<span class="badge badge-info badge-sm">{ctrl.localNewerRows.length}</span> —
+								skipped by default; no push in v1, but you can Pull to overwrite with the remote
+								copy
 							</div>
 							<div class="collapse-content">
 								<ul class="flex flex-col gap-2 pt-1">
@@ -543,7 +554,7 @@
 										<li class="rounded-box bg-base-100 p-2.5">
 											<div class="flex items-center gap-2">
 												<FileIcon class="h-3.5 w-3.5 shrink-0 opacity-50" />
-												<span class="font-mono text-sm truncate flex-1">{row.path}</span>
+												<span class="flex-1 truncate font-mono text-sm">{row.path}</span>
 											</div>
 											<div class="mt-2">{@render rowActions(row)}</div>
 										</li>
@@ -557,8 +568,8 @@
 						<div class="collapse-arrow bg-base-200 rounded-box collapse">
 							<input type="checkbox" />
 							<div class="collapse-title min-h-0 py-2 text-sm font-semibold opacity-60">
-								Unchanged <span class="badge badge-ghost badge-sm">{ctrl.unchangedRows.length}</span
-								>
+								Unchanged
+								<span class="badge badge-ghost badge-sm">{ctrl.unchangedRows.length}</span>
 							</div>
 							<div class="collapse-content">
 								<ul class="flex flex-col gap-1 pt-1 text-xs opacity-50">
@@ -600,7 +611,8 @@
 						ctrl.counts.differs ===
 					1
 						? ''
-						: 's'} need a decision above.
+						: 's'}
+					need a decision above.
 				</p>
 			{/if}
 		</div>
@@ -612,10 +624,10 @@
 	<div class="modal modal-open">
 		<div class="modal-box flex h-[90vh] max-w-2xl flex-col p-0">
 			<div class="border-base-300 flex items-center gap-2 border-b px-4 py-3">
-				<h3 class="min-w-0 flex-1 truncate font-mono font-bold text-sm">{ctrl.diffModalPath}</h3>
+				<h3 class="min-w-0 flex-1 truncate font-mono text-sm font-bold">{ctrl.diffModalPath}</h3>
 				<button class="btn btn-ghost btn-sm" onclick={() => ctrl.closeDiffModal()}>✕</button>
 			</div>
-			<div class="flex-1 overflow-y-auto touch-pan-y p-4">
+			<div class="flex-1 touch-pan-y overflow-y-auto p-4">
 				{#if ctrl.diffModalLoading}
 					<div class="flex justify-center p-8"><span class="loading loading-spinner"></span></div>
 				{:else if ctrl.diffModalError}
@@ -625,12 +637,14 @@
 						oldText={ctrl.diffModalLocalContent ?? ''}
 						newText={ctrl.diffModalAfterContent ?? ''}
 						banner={previewBanner(ctrl.diffModalRow)}
-						identicalMessage={ctrl.diffModalRow?.effectiveAction === 'skip'
-							? 'No changes will be applied.'
-							: 'Files are identical.'}
-						onMarkIdentical={ctrl.diffModalIdentical
-							? () => ctrl.markDiffModalIdentical()
-							: undefined}
+						identicalMessage={
+							ctrl.diffModalRow?.effectiveAction === 'skip'
+								? 'No changes will be applied.'
+								: 'Files are identical.'
+						}
+						onMarkIdentical={
+							ctrl.diffModalIdentical ? () => ctrl.markDiffModalIdentical() : undefined
+						}
 						markingIdentical={ctrl.markingIdentical}
 						onApplyMerge={(merged: string) => ctrl.applyMergeForModal(merged)}
 						applyingMerge={ctrl.applyingMerge}
@@ -638,7 +652,10 @@
 				{/if}
 			</div>
 		</div>
-		<button class="modal-backdrop" aria-label="Close" onclick={() => ctrl.closeDiffModal()}
+		<button
+			class="modal-backdrop"
+			aria-label="Close"
+			onclick={() => ctrl.closeDiffModal()}
 		></button>
 	</div>
 {/if}

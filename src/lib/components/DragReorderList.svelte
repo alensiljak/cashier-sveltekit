@@ -128,7 +128,7 @@
 			>
 				<button
 					type="button"
-					class="text-base-content/40 touch-none cursor-grab active:cursor-grabbing"
+					class="text-base-content/40 cursor-grab touch-none active:cursor-grabbing"
 					aria-label="Drag to reorder"
 					onpointerdown={(e) => startDrag(e, i)}
 				>

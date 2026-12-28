@@ -26,9 +26,7 @@
 	);
 	const primaryQuantity = $derived(balances?.[primaryCurrency] ?? 0);
 	const extraBalances = $derived(
-		balances
-			? Object.entries(balances).filter(([cur]) => cur !== primaryCurrency)
-			: []
+		balances ? Object.entries(balances).filter(([cur]) => cur !== primaryCurrency) : []
 	);
 	const hasMultiple = $derived(extraBalances.length > 0);
 
@@ -50,7 +48,9 @@
 		onkeydown={hasMultiple && loaded ? (e) => e.key === 'Enter' && toggle(e) : undefined}
 	>
 		{#if loaded}
-			{formatAmount(primaryQuantity, decimalsFor(primaryCurrency))}&nbsp;<span class="font-mono">{primaryCurrency}</span>{#if hasMultiple}<span class="text-base-content/40"> …</span>{/if}
+			{formatAmount(primaryQuantity, decimalsFor(primaryCurrency))}&nbsp;<span class="font-mono">
+				{primaryCurrency}
+			</span>{#if hasMultiple}<span class="text-base-content/40">…</span>{/if}
 		{:else}
 			···
 		{/if}

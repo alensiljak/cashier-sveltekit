@@ -224,7 +224,7 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="S3 Explorer">
 		{#snippet actions()}
 			<a
@@ -257,12 +257,12 @@
 	<section class="flex-1 overflow-hidden p-4">
 		{#if !cfg}
 			<p>
-				Make sure that you <a href="/settings/s3-cfg" class="link link-primary">configure</a> your S3
-				connection first.
+				Make sure that you <a href="/settings/s3-cfg" class="link link-primary">configure</a> your
+				S3 connection first.
 			</p>
 		{:else}
-			<div class="overflow-x-auto overflow-y-auto h-full">
-				<div class="flex items-center justify-between pb-1 mb-1">
+			<div class="h-full overflow-x-auto overflow-y-auto">
+				<div class="mb-1 flex items-center justify-between pb-1">
 					<nav class="flex flex-wrap items-center gap-1 text-sm" aria-label="Path">
 						<button class="btn btn-ghost btn-xs gap-1" onclick={() => goTo(0)}>
 							<CloudIcon size={14} />
@@ -279,19 +279,19 @@
 					</button>
 				</div>
 
-				<p class="mb-2 text-xs text-base-content/60">
+				<p class="text-base-content/60 mb-2 text-xs">
 					Objects are shown as stored. Synced data is encrypted: use Preview to read it, downloads
 					stay encrypted.
 				</p>
 
 				{#if isLoading && rows.length === 0}
-					<div class="flex justify-center items-center p-8">
+					<div class="flex items-center justify-center p-8">
 						<span class="loading loading-spinner loading-lg"></span>
 					</div>
 				{:else if rows.length === 0}
 					<div class="alert alert-info"><span>This folder is empty.</span></div>
 				{:else}
-					<table class="table table-zebra table-sm">
+					<table class="table-zebra table-sm table">
 						<thead>
 							<tr>
 								<th>Name</th>
@@ -312,9 +312,9 @@
 									<td class="font-mono text-sm">
 										<span class="flex items-center gap-1">
 											{#if row.isDirectory}
-												<FolderIcon class="w-4 h-4 opacity-60 shrink-0" />
+												<FolderIcon class="h-4 w-4 shrink-0 opacity-60" />
 											{:else}
-												<FileIcon class="w-4 h-4 opacity-60 shrink-0" />
+												<FileIcon class="h-4 w-4 shrink-0 opacity-60" />
 											{/if}
 											{row.name}
 										</span>
@@ -330,7 +330,7 @@
 												disabled={isBusy || previewing}
 												onclick={() => showPreview(row)}
 											>
-												<EyeIcon class="w-4 h-4" />
+												<EyeIcon class="h-4 w-4" />
 											</button>
 											<button
 												class="btn btn-sm btn-outline"
@@ -339,7 +339,7 @@
 												disabled={isBusy}
 												onclick={() => download(row)}
 											>
-												<DownloadIcon class="w-4 h-4" />
+												<DownloadIcon class="h-4 w-4" />
 											</button>
 										{/if}
 										<button
@@ -349,7 +349,7 @@
 											disabled={isBusy}
 											onclick={() => (toDelete = row)}
 										>
-											<TrashIcon class="w-4 h-4" />
+											<TrashIcon class="h-4 w-4" />
 										</button>
 									</td>
 								</tr>
@@ -367,9 +367,10 @@
 		<div class="modal-box flex max-h-[85vh] w-11/12 max-w-3xl flex-col">
 			<h3 class="font-mono text-sm font-bold break-all">{preview.name}</h3>
 			<pre
-				class="my-3 flex-1 overflow-auto rounded bg-base-200 p-2 font-mono text-xs leading-5 whitespace-pre select-text">{preview.text}</pre>
+				class="bg-base-200 my-3 flex-1 overflow-auto rounded p-2 font-mono text-xs leading-5 whitespace-pre select-text"
+				>{preview.text}</pre>
 			{#if preview.truncated}
-				<p class="text-xs text-warning">
+				<p class="text-warning text-xs">
 					Only the first {PREVIEW_LIMIT.toLocaleString()} characters are shown.
 				</p>
 			{/if}
@@ -385,7 +386,7 @@
 {#if toDelete}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">Confirm Delete</h3>
+			<h3 class="text-lg font-bold">Confirm Delete</h3>
 			<p class="py-4">
 				Delete <strong class="font-mono">{toDelete.name}</strong> from the bucket?
 				{#if toDelete.isDirectory}

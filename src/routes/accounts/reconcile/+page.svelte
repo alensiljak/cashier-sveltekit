@@ -356,8 +356,8 @@
 
 			{#if difference === 0 && !loading}
 				<div class="alert alert-success alert-soft text-sm">
-					The book agrees with the statement. Tap the check button to save a balance assertion
-					dated {assertionDateFor(statementDate)}.
+					The book agrees with the statement. Tap the check button to save a balance assertion dated
+					{assertionDateFor(statementDate)}.
 				</div>
 			{:else if difference !== undefined && !loading && remaining === 0 && tickedCount > 0}
 				<div class="alert alert-warning alert-soft text-sm">
@@ -369,8 +369,8 @@
 
 			<div class="alert alert-info alert-soft text-sm">
 				<span>
-					The book balance includes all transactions dated on or before the statement closing
-					date, from your books and from this device.
+					The book balance includes all transactions dated on or before the statement closing date,
+					from your books and from this device.
 				</span>
 			</div>
 
@@ -410,11 +410,7 @@
 											? 'border-l-4 border-amber-400 pl-1'
 											: ''}"
 									>
-										<input
-											type="checkbox"
-											class="checkbox checkbox-sm"
-											bind:checked={ticked[i]}
-										/>
+										<input type="checkbox" class="checkbox checkbox-sm" bind:checked={ticked[i]} />
 										<span class="min-w-0 flex-1">
 											<span class="text-base-content/60 block text-xs">{p.date}</span>
 											<span class="block truncate">

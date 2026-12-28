@@ -34,14 +34,14 @@
 </script>
 
 <div class="flex items-center">
-	<CalendarIcon class="h-5 w-5 mr-2 opacity-70" />
+	<CalendarIcon class="mr-2 h-5 w-5 opacity-70" />
 	<button type="button" class="btn btn-ghost h-11 w-11 p-0" onclick={() => shiftDate(-1)}>
 		<ChevronLeftIcon class="h-4 w-4" />
 	</button>
 	<div class="relative flex-1">
 		<button
 			type="button"
-			class="field-material flex items-center cursor-pointer px-1 pt-4 pb-1 w-full text-left"
+			class="field-material flex w-full cursor-pointer items-center px-1 pt-4 pb-1 text-left"
 			onclick={() => dateInputEl?.showPicker?.()}
 		>
 			{formattedDate}

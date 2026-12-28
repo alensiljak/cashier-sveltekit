@@ -120,7 +120,7 @@
 
 	<Fab onclick={onFabClicked} Icon={PlusIcon} />
 
-	<section class="flex-1 overflow-y-auto touch-pan-y p-1 mx-auto max-w-2xl w-full">
+	<section class="mx-auto w-full max-w-2xl flex-1 touch-pan-y overflow-y-auto p-1">
 		{#if filteredList.length === 0}
 			<p>No scheduled transactions found</p>
 		{:else}
@@ -139,7 +139,7 @@
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div
-						class="border-base-content/10 flex flex-row border-b py-2 px-1"
+						class="border-base-content/10 flex flex-row border-b px-1 py-2"
 						onclick={() => onItemClicked(scx.id as ScxId)}
 					>
 						<div class="grow">
@@ -149,8 +149,9 @@
 							</div>
 						</div>
 						<data class={`${getMoneyColour(scx.amount as Money)}`}>
-							{#if scx.repayment}<span class="opacity-50" title="Auto-calculated">~</span>{/if}{scx
-								.amount?.quantity}
+							{#if scx.repayment}<span class="opacity-50" title="Auto-calculated">~</span>{/if}{
+								scx.amount?.quantity
+							}
 							{scx.amount?.currency}
 						</data>
 					</div>

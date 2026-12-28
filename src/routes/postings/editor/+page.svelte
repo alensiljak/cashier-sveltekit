@@ -143,7 +143,7 @@
 
 	{#if posting}
 		<section
-			class="container mx-auto flex-1 overflow-y-auto touch-pan-y px-4 py-4 space-y-5 lg:max-w-screen-sm"
+			class="container mx-auto flex-1 touch-pan-y space-y-5 overflow-y-auto px-4 py-4 lg:max-w-screen-sm"
 		>
 			<!-- Preview -->
 			{#if previewText}
@@ -211,7 +211,8 @@
 						class="input w-24 rounded text-center uppercase"
 						bind:value={$xact.postings[index].currency}
 						oninput={() =>
-							($xact.postings[index].currency = $xact.postings[index].currency?.toUpperCase())}
+							($xact.postings[index].currency = $xact.postings[index].currency?.toUpperCase())
+						}
 					/>
 				</div>
 			</div>
@@ -243,7 +244,8 @@
 						bind:value={$xact.postings[index].costCurrency}
 						oninput={() =>
 							($xact.postings[index].costCurrency =
-								$xact.postings[index].costCurrency?.toUpperCase())}
+								$xact.postings[index].costCurrency?.toUpperCase())
+						}
 					/>
 				</div>
 				<div class="mt-2">
@@ -269,7 +271,7 @@
 						</button>
 					{/if}
 				</label>
-				<div class="flex gap-2 mb-2">
+				<div class="mb-2 flex gap-2">
 					<div class="join">
 						<button
 							type="button"
@@ -313,7 +315,8 @@
 						bind:value={$xact.postings[index].priceCurrency}
 						oninput={() =>
 							($xact.postings[index].priceCurrency =
-								$xact.postings[index].priceCurrency?.toUpperCase())}
+								$xact.postings[index].priceCurrency?.toUpperCase())
+						}
 					/>
 				</div>
 			</div>

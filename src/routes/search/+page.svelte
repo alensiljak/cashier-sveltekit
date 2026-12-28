@@ -292,7 +292,7 @@
 		<span class="font-mono">~</span>narration &middot; <span class="font-mono">$</span>commodity
 	</p>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y px-1">
+	<div class="flex-1 touch-pan-y overflow-y-auto px-1">
 		{#if !ledgerLoaded}
 			<div class="flex h-full items-center justify-center">
 				<span class="loading loading-spinner loading-lg"></span>
@@ -320,19 +320,21 @@
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 					<div
-						class="border-base-content/15 flex items-center gap-2 border-b py-2 px-1 cursor-pointer transition-colors hover:bg-base-content/5"
+						class="border-base-content/15 hover:bg-base-content/5 flex cursor-pointer items-center gap-2 border-b px-1 py-2 transition-colors"
 						onclick={() => onPayeeClick(payee)}
 						role="listitem"
 					>
 						<UserIcon class="size-4 shrink-0 opacity-60" />
 						<span class="flex-1 truncate">
 							{#each highlight(payee, highlightTerms) as segment, i (i)}
-								{#if segment.hit}<mark class="bg-primary/40 text-inherit rounded-none"
-										>{segment.text}</mark
-									>{:else}{segment.text}{/if}
+								{#if segment.hit}
+									<mark class="bg-primary/40 rounded-none text-inherit">{segment.text}</mark>
+								{:else}
+									{segment.text}
+								{/if}
 							{/each}
 						</span>
-						<span class="text-xs opacity-50 shrink-0">Payee</span>
+						<span class="shrink-0 text-xs opacity-50">Payee</span>
 					</div>
 				{/each}
 			{/if}
@@ -345,19 +347,21 @@
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 					<div
-						class="border-base-content/15 flex items-center gap-2 border-b py-2 px-1 cursor-pointer transition-colors hover:bg-base-content/5"
+						class="border-base-content/15 hover:bg-base-content/5 flex cursor-pointer items-center gap-2 border-b px-1 py-2 transition-colors"
 						onclick={() => onAccountClick(account)}
 						role="listitem"
 					>
 						<LandmarkIcon class="size-4 shrink-0 opacity-60" />
 						<span class="flex-1 truncate font-mono">
 							{#each highlight(account, highlightTerms) as segment, i (i)}
-								{#if segment.hit}<mark class="bg-primary/40 text-inherit rounded-none"
-										>{segment.text}</mark
-									>{:else}{segment.text}{/if}
+								{#if segment.hit}
+									<mark class="bg-primary/40 rounded-none text-inherit">{segment.text}</mark>
+								{:else}
+									{segment.text}
+								{/if}
 							{/each}
 						</span>
-						<span class="text-xs opacity-50 shrink-0">Account</span>
+						<span class="shrink-0 text-xs opacity-50">Account</span>
 					</div>
 				{/each}
 			{/if}
@@ -370,7 +374,7 @@
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 					<div
-						class="border-base-content/15 flex items-center gap-2 border-b py-2 px-1 cursor-pointer transition-colors hover:bg-base-content/5"
+						class="border-base-content/15 hover:bg-base-content/5 flex cursor-pointer items-center gap-2 border-b px-1 py-2 transition-colors"
 						onclick={() => onCommodityClick(commodity)}
 						role="listitem"
 					>
@@ -378,38 +382,52 @@
 						<div class="min-w-0 flex-1">
 							<div class="truncate font-mono">
 								{#each highlight(commodity, highlightTerms) as segment, i (i)}
-									{#if segment.hit}<mark class="bg-primary/40 text-inherit rounded-none"
-											>{segment.text}</mark
-										>{:else}{segment.text}{/if}
+									{#if segment.hit}
+										<mark class="bg-primary/40 rounded-none text-inherit">{segment.text}</mark>
+									{:else}
+										{segment.text}
+									{/if}
 								{/each}
 							</div>
 							{#each commodityDetails(commodity, highlightTerms) as detail (detail)}
 								<div class="truncate text-xs opacity-60">
 									{#each highlight(detail, highlightTerms) as segment, i (i)}
-										{#if segment.hit}<mark class="bg-primary/40 text-inherit rounded-none"
-												>{segment.text}</mark
-											>{:else}{segment.text}{/if}
+										{#if segment.hit}
+											<mark class="bg-primary/40 rounded-none text-inherit">{segment.text}</mark>
+										{:else}
+											{segment.text}
+										{/if}
 									{/each}
 								</div>
 							{/each}
 						</div>
-						<span class="text-xs opacity-50 shrink-0">Commodity</span>
+						<span class="shrink-0 text-xs opacity-50">Commodity</span>
 					</div>
 				{/each}
 			{/if}
 
 			{#if transactionResults.length > 0}
-				<h2 class="pt-2 pb-1 flex items-center gap-2 text-xs font-semibold uppercase opacity-50">
-					<span
-						><ReceiptIcon class="inline size-3 -translate-y-px" /> Transactions ({transactionResults.length})</span
-					>
+				<h2 class="flex items-center gap-2 pt-2 pb-1 text-xs font-semibold uppercase opacity-50">
+					<span>
+						<ReceiptIcon class="inline size-3 -translate-y-px" /> Transactions ({
+							transactionResults.length
+						})
+					</span>
 					{#if transactionResults.length > TX_DISPLAY_CAP}
-						<a href={txSearchUrl()} class="link link-primary text-xs font-normal normal-case"
-							>Show All</a
-						>
+						<a href={txSearchUrl()} class="link link-primary text-xs font-normal normal-case">
+							Show All
+						</a>
 					{/if}
 				</h2>
-				{#each visibleTransactionResults as result, i (result.xact.date + '\0' + (result.xact.payee ?? '') + '\0' + (result.xact.note ?? '') + '\0' + i)}
+				{#each
+					visibleTransactionResults as result, i (result.xact.date +
+					'\0' +
+					(result.xact.payee ?? '') +
+					'\0' +
+					(result.xact.note ?? '') +
+					'\0' +
+					i)
+				}
 					<div class="py-2 px-1 {i % 2 === 1 ? 'bg-base-200' : ''}">
 						<JournalXactRow xact={result.xact} onclick={() => onTransactionClick(result)} />
 					</div>

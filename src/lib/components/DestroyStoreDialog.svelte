@@ -121,8 +121,8 @@
 				Sync is disconnected.
 			</li>
 			<li>
-				<strong>Only data in a backup or another copy can be recovered.</strong> What was never synced
-				exists nowhere else, unless a backup has it.
+				<strong>Only data in a backup or another copy can be recovered.</strong> What was never
+				synced exists nowhere else, unless a backup has it.
 			</li>
 			{#if target === 'settings'}
 				<li>

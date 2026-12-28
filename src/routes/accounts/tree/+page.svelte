@@ -229,7 +229,7 @@
 	});
 </script>
 
-<main class="flex flex-col flex-1">
+<main class="flex flex-1 flex-col">
 	<Toolbar title="Account Tree">
 		{#snippet actions()}
 			<HelpButton topic="account-tree" />
@@ -243,26 +243,26 @@
 		{/snippet}
 	</Toolbar>
 	<SearchToolbar focus={false} {onSearch} />
-	<div class="flex-1 overflow-y-auto overflow-x-auto touch-pan-y">
+	<div class="flex-1 touch-pan-y overflow-x-auto overflow-y-auto">
 		{#if dataLoaded}
 			<div class="min-w-max">
 				{#each visibleNodes as node (node.name)}
 					<div class="border-b border-base-content/15 {getAccountTypeColour(node.name)}">
 						<div
-							class="w-full flex items-start py-1.5"
+							class="flex w-full items-start py-1.5"
 							style="padding-left: {node.level * 1.25 + 0.25}rem"
 						>
 							<button
-								class="w-5 h-5 flex items-center justify-center shrink-0 mr-1 rounded hover:bg-base-300"
+								class="hover:bg-base-300 mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded"
 								onclick={() => toggleNode(node.name)}
 								tabindex={node.children.length > 0 ? 0 : -1}
 								aria-label={expandedNodes.has(node.name) ? 'Collapse' : 'Expand'}
 							>
 								{#if node.children.length > 0}
 									{#if expandedNodes.has(node.name)}
-										<ChevronDown class="w-4 h-4 opacity-60" />
+										<ChevronDown class="h-4 w-4 opacity-60" />
 									{:else}
-										<ChevronRight class="w-4 h-4 opacity-60" />
+										<ChevronRight class="h-4 w-4 opacity-60" />
 									{/if}
 								{/if}
 							</button>
@@ -281,7 +281,7 @@
 								{defaultCurrency}
 								loaded={true}
 								{decimalsFor}
-								class="text-sm pr-2 shrink-0"
+								class="shrink-0 pr-2 text-sm"
 							/>
 						</div>
 					</div>

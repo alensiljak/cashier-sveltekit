@@ -218,7 +218,7 @@
 				/>
 			</div>
 		</article>
-		<footer class="flex justify-end gap-4 mt-4">
+		<footer class="mt-4 flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={closeRenameModal}>Cancel</button>
 			<button type="button" class="btn btn-primary" onclick={onRenameConfirmed}>Save</button>
 		</footer>
@@ -272,9 +272,7 @@
 			<h2 class="text-lg font-bold">Remove Account</h2>
 		</header>
 		<article>
-			<p class="py-4 opacity-60">
-				Remove {accounts[indexToDelete]} from this group?
-			</p>
+			<p class="py-4 opacity-60">Remove {accounts[indexToDelete]} from this group?</p>
 		</article>
 		<footer class="flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={closeModal}>Cancel</button>

@@ -166,7 +166,7 @@
 <main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Running Balance" />
 
-	<div class="border-b border-base-300 px-4 py-2">
+	<div class="border-base-300 border-b px-4 py-2">
 		<SearchableSelect
 			bind:value={selectedAccount}
 			options={allAccounts}
@@ -181,9 +181,9 @@
 		disabled={isLoading || !selectedAccount}
 	/>
 
-	<section class="grow overflow-y-auto touch-pan-y px-4 py-4">
+	<section class="grow touch-pan-y overflow-y-auto px-4 py-4">
 		{#if !selectedAccount}
-			<div class="flex flex-col items-center justify-center h-full text-base-content/50">
+			<div class="text-base-content/50 flex h-full flex-col items-center justify-center">
 				<p class="text-center">Please select an account to view running balance.</p>
 			</div>
 		{:else if isLoading}
@@ -191,12 +191,12 @@
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-error text-sm font-mono">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 font-mono text-sm">
 				{error}
 			</div>
 		{:else if monthEntries.length > 0}
 			<div class="mb-4 flex items-baseline justify-between">
-				<span class="text-sm font-medium text-base-content/60">Current balance</span>
+				<span class="text-base-content/60 text-sm font-medium">Current balance</span>
 				<span class="font-mono text-lg tabular-nums">
 					{formatAmount(latestBalance)}
 					{baseCurrency}
@@ -205,7 +205,7 @@
 
 			<RunningBalanceChart {months} balances={balanceData} currency={baseCurrency} />
 
-			<div class="flex flex-col divide-y divide-base-200">
+			<div class="divide-base-200 flex flex-col divide-y">
 				{#each [...monthEntries].reverse() as month}
 					<div class="flex items-center justify-between py-2">
 						<span class="text-sm">{month.label}</span>
@@ -214,7 +214,7 @@
 				{/each}
 			</div>
 		{:else}
-			<div class="py-12 text-center text-base-content/50 text-sm">
+			<div class="text-base-content/50 py-12 text-center text-sm">
 				No data available for this account.
 			</div>
 		{/if}

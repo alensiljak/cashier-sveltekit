@@ -114,9 +114,9 @@
 			<span>
 				<strong>How it works:</strong> this adds a Beancount <code>balance</code> assertion. It does
 				not change any balance; it only checks it. The assertion is evaluated at the
-				<em>start</em> of the chosen date, i.e. against all transactions dated <em>before</em> that day
-				(transactions on the same day are not counted). If the account's balance in that currency differs,
-				validation reports a failed assertion.
+				<em>start</em> of the chosen date, i.e. against all transactions dated <em>before</em> that
+				day (transactions on the same day are not counted). If the account's balance in that
+				currency differs, validation reports a failed assertion.
 			</span>
 		</div>
 	</section>

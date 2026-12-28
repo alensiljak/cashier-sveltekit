@@ -366,8 +366,10 @@
 	{#if unrelated}
 		<span
 			class="badge badge-sm badge-warning"
-			title="Never synced: it is not known which copy is newer">Differs</span
+			title="Never synced: it is not known which copy is newer"
 		>
+			Differs
+		</span>
 	{:else}
 		<span class="badge badge-sm {STATE_BADGE[state]}">{STATE_LABEL[state]}</span>
 	{/if}
@@ -396,7 +398,7 @@
 		{/snippet}
 	</Toolbar>
 
-	<section class="flex-1 space-y-3 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y space-y-3 overflow-y-auto p-4">
 		<div class="mx-auto max-w-2xl space-y-3">
 			{#if loadError}
 				<div class="alert alert-warning text-sm"><span>{loadError}</span></div>
@@ -531,7 +533,7 @@
 				{@render stateBadge(comparing.state, comparing.unrelated)}
 				<button class="btn btn-ghost btn-sm" aria-label="Close" onclick={closeCompare}>✕</button>
 			</div>
-			<div class="flex-1 space-y-3 overflow-y-auto touch-pan-y p-4">
+			<div class="flex-1 touch-pan-y space-y-3 overflow-y-auto p-4">
 				{#if compareLoading}
 					<div class="flex justify-center p-8"><span class="loading loading-spinner"></span></div>
 				{:else if compareError}
@@ -543,7 +545,9 @@
 						</div>
 					{:else if comparison.remoteText === null}
 						<div class="alert alert-info text-sm">
-							<span>Not in the {where} (or deleted there). This device's version is shown below.</span>
+							<span>
+								Not in the {where} (or deleted there). This device's version is shown below.
+							</span>
 						</div>
 					{:else if comparison.sameText}
 						<div class="alert alert-success text-sm">
@@ -578,7 +582,9 @@
 						</div>
 					{/if}
 
-					{#if comparison.localText !== null && comparison.remoteText !== null && !comparison.sameText}
+					{#if
+						comparison.localText !== null && comparison.remoteText !== null && !comparison.sameText
+					}
 						<DiffViewer
 							oldText={comparison.localText}
 							newText={comparison.remoteText}
@@ -593,11 +599,13 @@
 							applyingMerge={working}
 						/>
 					{:else if comparison.localText !== null && comparison.remoteText === null}
-						<pre
-							class="bg-base-200 overflow-x-auto rounded p-2 text-xs">{comparison.localText}</pre>
+						<pre class="bg-base-200 overflow-x-auto rounded p-2 text-xs">{
+							comparison.localText
+						}</pre>
 					{:else if comparison.localText === null && comparison.remoteText !== null}
-						<pre
-							class="bg-base-200 overflow-x-auto rounded p-2 text-xs">{comparison.remoteText}</pre>
+						<pre class="bg-base-200 overflow-x-auto rounded p-2 text-xs">{
+							comparison.remoteText
+						}</pre>
 					{/if}
 				{/if}
 			</div>

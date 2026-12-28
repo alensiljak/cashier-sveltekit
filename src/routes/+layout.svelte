@@ -164,7 +164,7 @@
 	<input type="checkbox" id="drawer-modal" class="drawer-toggle" bind:checked={$drawerState} />
 	<div class="drawer-content h-screen">
 		<main
-			class="bg-base-300 h-full overflow-auto touch-pan-y"
+			class="bg-base-300 h-full touch-pan-y overflow-auto"
 			{...useSwipe(handleSwipe, () => ({
 				timeframe: 350,
 				minSwipeDistance: 25,
@@ -183,7 +183,7 @@
 		}))}
 	>
 		<label for="drawer-modal" class="drawer-overlay"></label>
-		<div class="bg-base-200 w-[288px] h-screen overflow-y-auto">
+		<div class="bg-base-200 h-screen w-[288px] overflow-y-auto">
 			<NavigationV3 />
 		</div>
 	</div>

@@ -301,7 +301,6 @@
 			explodeRows = false;
 		}
 	}
-
 </script>
 
 <Toolbar title="Price Download">
@@ -317,8 +316,8 @@
 	{/snippet}
 </Toolbar>
 
-<main class="flex flex-col flex-1">
-	<div class="flex flex-col gap-4 p-4 mx-auto max-w-2xl w-full">
+<main class="flex flex-1 flex-col">
+	<div class="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
 		{#if demoActive}
 			<div class="alert alert-info text-sm">
 				<span>
@@ -339,22 +338,26 @@
 			<section class="card bg-base-100 shadow-sm">
 				<div class="card-body gap-2 p-4">
 					<div class="flex items-center gap-2">
-						<h2 class="card-title text-base flex-1">Providers</h2>
+						<h2 class="card-title flex-1 text-base">Providers</h2>
 						{#if groups.size > 1}
 							<button
 								type="button"
 								class="btn btn-ghost btn-xs rounded"
-								onclick={() => void selectAll(true)}>All</button
+								onclick={() => void selectAll(true)}
 							>
+								All
+							</button>
 							<button
 								type="button"
 								class="btn btn-ghost btn-xs rounded"
-								onclick={() => void selectAll(false)}>None</button
+								onclick={() => void selectAll(false)}
 							>
+								None
+							</button>
 						{/if}
 					</div>
 
-					<ul class="flex flex-col divide-y divide-base-200">
+					<ul class="divide-base-200 flex flex-col divide-y">
 						{#each activeProviders as p (p.providerId)}
 							{const symbols = $derived(groups.get(p.providerId) ?? [])}
 							{const open = $derived(expanded.has(p.providerId))}
@@ -370,24 +373,25 @@
 									/>
 									<button
 										type="button"
-										class="flex flex-1 items-center gap-1 text-left text-sm min-w-0"
+										class="flex min-w-0 flex-1 items-center gap-1 text-left text-sm"
 										aria-expanded={open}
 										disabled={symbols.length === 0}
 										onclick={() => toggleExpanded(p.providerId)}
 									>
 										<ChevronRightIcon
 											size={14}
-											class="shrink-0 transition-transform {open ? 'rotate-90' : ''} {symbols.length ===
-											0
-												? 'opacity-30'
-												: ''}"
+											class="shrink-0 transition-transform {open
+												? 'rotate-90'
+												: ''} {symbols.length === 0 ? 'opacity-30' : ''}"
 										/>
 										<span class="truncate">{providerNames.get(p.providerId)}</span>
 									</button>
 									{#if progress[p.providerId] === 'fetching'}
 										<span class="loading loading-spinner loading-xs" aria-label="Fetching"></span>
 									{:else if progress[p.providerId] === 'done'}
-										<span class="badge badge-sm badge-success" title="Fetched">✓ {symbols.length}</span>
+										<span class="badge badge-sm badge-success" title="Fetched">
+											✓ {symbols.length}
+										</span>
 									{:else if progress[p.providerId] === 'failed'}
 										<span class="badge badge-sm badge-error" title="Failed">✕</span>
 									{:else if progress[p.providerId] === 'pending'}
@@ -409,12 +413,16 @@
 									</button>
 								</div>
 								{#if open}
-									<p class="pl-12 pt-1 text-xs opacity-70 break-words">{symbols.join(', ')}</p>
+									<p class="pt-1 pl-12 text-xs break-words opacity-70">{symbols.join(', ')}</p>
 								{/if}
 							</li>
 						{/each}
 						<!-- Enabled but unmapped providers always show; disabled ones only on request. -->
-						{#each plan.providers.filter((p) => !p.included && (showDisabled || !disabledIds.has(p.providerId))) as p (p.providerId)}
+						{#each
+							plan.providers.filter(
+								(p) => !p.included && (showDisabled || !disabledIds.has(p.providerId))
+							) as p (p.providerId)
+						}
 							{const off = $derived(disabledIds.has(p.providerId))}
 							<li class="flex items-center gap-2 py-1.5">
 								{#if off}
@@ -470,11 +478,11 @@
 						</div>
 					</div>
 					{#if targetError}
-						<p class="text-xs text-error">{targetError}</p>
+						<p class="text-error text-xs">{targetError}</p>
 					{:else if included === false && !demoActive}
-						<p class="text-xs text-warning">
-							Your main book has no <code>include "{config.targetFile}"</code> line, so these prices will
-							have no effect until you add one.
+						<p class="text-warning text-xs">
+							Your main book has no <code>include "{config.targetFile}"</code> line, so these prices
+							will have no effect until you add one.
 						</p>
 					{/if}
 
@@ -495,7 +503,8 @@
 							aria-label="Append history"
 							checked={config.writeMode === 'append'}
 							onchange={(e) =>
-								void updateConfig({ writeMode: e.currentTarget.checked ? 'append' : 'overwrite' })}
+								void updateConfig({ writeMode: e.currentTarget.checked ? 'append' : 'overwrite' })
+							}
 						/>
 					</div>
 
@@ -516,7 +525,7 @@
 							Nothing selected
 						{:else}
 							Download {selectedCount} price{selectedCount === 1 ? '' : 's'}
-							<span class="opacity-70 font-normal">
+							<span class="font-normal opacity-70">
 								· {selectedGroups.length} provider{selectedGroups.length === 1 ? '' : 's'}
 							</span>
 						{/if}
@@ -539,7 +548,11 @@
 						</div>
 					{/if}
 					{#if written !== null && !targetError}
-						<button type="button" class="btn btn-ghost btn-sm rounded self-start" onclick={openPreview}>
+						<button
+							type="button"
+							class="btn btn-ghost btn-sm self-start rounded"
+							onclick={openPreview}
+						>
 							<EyeIcon size={16} /> Preview output file
 						</button>
 					{/if}
@@ -556,7 +569,7 @@
 			)}
 				{#if count > 0}
 					<details
-						class="collapse collapse-arrow bg-base-100 shadow-sm"
+						class="collapse-arrow bg-base-100 collapse shadow-sm"
 						open={openSections[key] ?? false}
 						ontoggle={(e) => rememberSection(key, e.currentTarget.open)}
 					>
@@ -566,12 +579,12 @@
 							<ul class="flex flex-col">
 								{#each rows as r (r.commodity)}
 									<li
-										class="flex items-center gap-2 rounded px-2 py-1.5 text-sm even:bg-base-200"
+										class="even:bg-base-200 flex items-center gap-2 rounded px-2 py-1.5 text-sm"
 										out:rowExit|global
 										in:fade|global={{ duration: 250 }}
 									>
 										<span class="font-medium">{r.commodity}</span>
-										<span class="flex-1 text-xs opacity-60 break-all">{r.note ?? ''}</span>
+										<span class="flex-1 text-xs break-all opacity-60">{r.note ?? ''}</span>
 										{#if r.action}
 											<button
 												class="btn btn-ghost btn-xs rounded"
@@ -589,7 +602,7 @@
 			{/snippet}
 
 			{#if hasProblems}
-				<p class="-mb-2 text-xs font-medium uppercase tracking-wide opacity-50">Needs attention</p>
+				<p class="-mb-2 text-xs font-medium tracking-wide uppercase opacity-50">Needs attention</p>
 			{/if}
 			{@render section(
 				'untagged',
@@ -626,7 +639,6 @@
 				'',
 				ignored.map((e) => ({ commodity: e.commodity, action: 'unignore' as const }))
 			)}
-
 		{/if}
 	</div>
 </main>
@@ -643,7 +655,8 @@
 			class="textarea textarea-bordered h-72 w-full font-mono text-xs"
 			readonly
 			aria-label="Prices written to the output file"
-			value={written ?? ''}></textarea>
+			value={written ?? ''}
+		></textarea>
 		<footer class="mt-4 flex flex-wrap justify-end gap-2">
 			<button type="button" class="btn btn-ghost" onclick={copyWritten}>
 				<CopyIcon size={16} /> Copy
@@ -652,12 +665,15 @@
 				type="button"
 				class="btn btn-ghost"
 				onclick={() => goto(`/opfs/edit-file?file=${encodeURIComponent(config.targetFile)}`)}
-				>Open in editor</button
 			>
-			<button type="button" class="btn btn-primary" onclick={() => (previewOpen = false)}
-				>Close</button
-			>
+				Open in editor
+			</button>
+			<button type="button" class="btn btn-primary" onclick={() => (previewOpen = false)}>
+				Close
+			</button>
 		</footer>
 	</div>
-	<form method="dialog" class="modal-backdrop"><button onclick={() => (previewOpen = false)}>close</button></form>
+	<form method="dialog" class="modal-backdrop">
+		<button onclick={() => (previewOpen = false)}>close</button>
+	</form>
 </dialog>

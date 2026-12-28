@@ -82,7 +82,7 @@
 		{/snippet}
 	</Toolbar>
 
-	<section class="container mx-auto flex-1 overflow-y-auto touch-pan-y p-2 lg:max-w-screen-sm">
+	<section class="container mx-auto flex-1 touch-pan-y overflow-y-auto p-2 lg:max-w-screen-sm">
 		{#if !loaded}
 			<div class="flex h-full items-center justify-center">
 				<span class="loading loading-spinner loading-lg"></span>

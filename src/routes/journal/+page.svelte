@@ -122,7 +122,7 @@
 	</Toolbar>
 
 	<section
-		class="grow overflow-y-auto touch-pan-y space-y-2 p-1 pb-3 mx-auto max-w-2xl w-full"
+		class="mx-auto w-full max-w-2xl grow touch-pan-y space-y-2 overflow-y-auto p-1 pb-3"
 		bind:this={listContainer}
 	>
 		{#if storedXacts.length === 0}

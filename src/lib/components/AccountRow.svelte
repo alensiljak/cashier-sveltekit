@@ -37,7 +37,7 @@
 >
 	<div class="mr-1 flex min-w-0 grow flex-col">
 		{#if namespace && !compact}
-			<small class="truncate leading-tight text-base-content/50">{namespace}</small>
+			<small class="text-base-content/50 truncate leading-tight">{namespace}</small>
 		{/if}
 		<span class={`truncate ${namespace && !compact ? 'ml-2' : ''}`}>{leafName}</span>
 	</div>

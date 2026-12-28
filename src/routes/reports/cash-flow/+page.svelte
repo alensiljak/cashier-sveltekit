@@ -228,7 +228,7 @@
 		{/snippet}
 	</Toolbar>
 
-	<div class="border-b border-base-300 px-4 py-2">
+	<div class="border-base-300 border-b px-4 py-2">
 		<SearchableSelect
 			bind:value={selectedAccount}
 			options={allAccounts}
@@ -237,7 +237,7 @@
 		/>
 	</div>
 
-	<div class="border-b border-base-300 px-4 py-3">
+	<div class="border-base-300 border-b px-4 py-3">
 		<TimeRangeSelector
 			onselect={loadData}
 			initial={initialChip}
@@ -266,9 +266,9 @@
 		</div>
 	</div>
 
-	<section class="grow overflow-y-auto touch-pan-y px-4 py-4">
+	<section class="grow touch-pan-y overflow-y-auto px-4 py-4">
 		{#if !selectedAccount}
-			<div class="py-12 text-center text-base-content/50 text-sm">
+			<div class="text-base-content/50 py-12 text-center text-sm">
 				Select an account to view its cash flow.
 			</div>
 		{:else if isLoading}
@@ -276,22 +276,22 @@
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 text-error text-sm font-mono">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 font-mono text-sm">
 				{error}
 			</div>
 		{:else if !hasData}
-			<div class="py-12 text-center text-base-content/50 text-sm">
+			<div class="text-base-content/50 py-12 text-center text-sm">
 				No data available for this account in the selected period.
 			</div>
 		{:else}
 			<div class="mb-4 flex items-baseline justify-between gap-2">
 				{#if metric === 'activity'}
-					<span class="text-sm font-medium text-base-content/60">
+					<span class="text-base-content/60 text-sm font-medium">
 						Total <span class="text-xs">(avg {formatAmount(average)} / period)</span>
 					</span>
 					<span class="font-mono text-lg tabular-nums">{formatAmount(total)} {baseCurrency}</span>
 				{:else}
-					<span class="text-sm font-medium text-base-content/60">
+					<span class="text-base-content/60 text-sm font-medium">
 						{formatAmount(openingSigned)} → {formatAmount(endBalance)}
 						<span class="text-xs">(change {formatAmount(endBalance - openingSigned)})</span>
 					</span>

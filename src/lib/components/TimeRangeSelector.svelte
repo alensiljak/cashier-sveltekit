@@ -312,7 +312,7 @@
 
 	{#if showGranularity}
 		<div class="flex flex-wrap items-center gap-1" role="group" aria-label="Granularity">
-			<span class="text-xs text-base-content/50">By</span>
+			<span class="text-base-content/50 text-xs">By</span>
 			{#each GRANULARITIES as g}
 				<button
 					type="button"
@@ -364,7 +364,7 @@
 			<div class="join">
 				<button
 					type="button"
-					class="join-item btn btn-ghost btn-sm border border-base-content/20 px-2"
+					class="join-item btn btn-ghost btn-sm border-base-content/20 border px-2"
 					aria-label="Earlier"
 					onclick={() => step(-1)}
 				>
@@ -383,7 +383,7 @@
 				</select>
 				<button
 					type="button"
-					class="join-item btn btn-ghost btn-sm border border-base-content/20 px-2"
+					class="join-item btn btn-ghost btn-sm border-base-content/20 border px-2"
 					disabled={isAtNewest}
 					aria-label="Later"
 					onclick={() => step(1)}

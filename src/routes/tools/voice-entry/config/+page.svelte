@@ -215,7 +215,7 @@
 							connection.
 						</span>
 						{#if !builtinSupported}
-							<span class="badge badge-warning badge-sm mt-1"> Not available in this browser </span>
+							<span class="badge badge-warning badge-sm mt-1">Not available in this browser</span>
 						{/if}
 					</span>
 				</label>
@@ -258,11 +258,10 @@
 				<p class="text-sm opacity-70">
 					The language you speak. Both engines use it; leave it on the default if unsure.
 					{#if engine === 'mistral'}
-						All languages the selected Voxtral model supports are listed. <strong>
-							Auto-detect
-						</strong>
-						leaves the language to the model — try it for languages not on the list (e.g. Bosnian), but
-						a pinned language is more reliable on short recordings.
+						All languages the selected Voxtral model supports are listed.
+						<strong>Auto-detect</strong>
+						leaves the language to the model — try it for languages not on the list (e.g. Bosnian),
+						but a pinned language is more reliable on short recordings.
 					{/if}
 				</p>
 				<select class="select select-bordered w-full" bind:value={language}>
@@ -276,9 +275,7 @@
 		<!-- Mistral -->
 		<section class="card bg-base-200 shadow">
 			<div class="card-body gap-3 p-4">
-				<h2 class="card-title text-lg">
-					<KeyRoundIcon size={20} /> Mistral Voxtral
-				</h2>
+				<h2 class="card-title text-lg"><KeyRoundIcon size={20} /> Mistral Voxtral</h2>
 
 				<div class="space-y-1">
 					<label class="text-sm font-medium" for="mistral-api-key">API key</label>

@@ -42,7 +42,7 @@
 	</div>
 
 	<div class="flex flex-col gap-3">
-		<button class="btn btn-primary" onclick={chooseDemo} disabled={busy}> Try demo data </button>
+		<button class="btn btn-primary" onclick={chooseDemo} disabled={busy}>Try demo data</button>
 		<p class="px-1 text-xs opacity-60">
 			Explore Cashier with a sample book — accounts, transactions, and an asset allocation target
 			already set up.

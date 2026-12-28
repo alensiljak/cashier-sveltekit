@@ -161,10 +161,10 @@
 <main class="mx-auto max-w-xl space-y-6 p-4">
 	<!-- Section 1: Ledger Instance -->
 	<section>
-		<h2 class="text-base font-semibold mb-3 opacity-70 uppercase tracking-wide">Ledger Instance</h2>
+		<h2 class="mb-3 text-base font-semibold tracking-wide uppercase opacity-70">Ledger Instance</h2>
 
 		<!-- Loaded indicator -->
-		<div class="mb-3 flex items-center gap-3 rounded-md border bg-base-200 px-4 py-3">
+		<div class="bg-base-200 mb-3 flex items-center gap-3 rounded-md border px-4 py-3">
 			<span
 				class={[
 					'inline-block h-3 w-3 flex-shrink-0 rounded-full',
@@ -212,27 +212,27 @@
 
 	<!-- Section 2: OPFS Files -->
 	<section>
-		<h2 class="text-base font-semibold mb-3 opacity-70 uppercase tracking-wide">OPFS Cache</h2>
+		<h2 class="mb-3 text-base font-semibold tracking-wide uppercase opacity-70">OPFS Cache</h2>
 
-		<div class="card bg-base-200 shadow mb-3">
-			<div class="card-body p-4 gap-2">
+		<div class="card bg-base-200 mb-3 shadow">
+			<div class="card-body gap-2 p-4">
 				<div class="flex items-center gap-4 text-sm">
-					<span class="w-36 opacity-60 shrink-0">Cache size</span>
+					<span class="w-36 shrink-0 opacity-60">Cache size</span>
 					<span class="font-medium">
 						{cacheSize !== null ? `${cacheSize.toLocaleString()} bytes` : '—'}
 					</span>
 				</div>
 				<div class="flex items-center gap-4 text-sm">
-					<span class="w-36 opacity-60 shrink-0">Current hash</span>
+					<span class="w-36 shrink-0 opacity-60">Current hash</span>
 					<span class="font-mono font-medium">{hashShort(currentHash)}</span>
 				</div>
 				<div class="flex items-center gap-4 text-sm">
-					<span class="w-36 opacity-60 shrink-0">Cached hash</span>
+					<span class="w-36 shrink-0 opacity-60">Cached hash</span>
 					<span class="font-mono font-medium">{hashShort(cachedHash)}</span>
 				</div>
 				{#if currentHash && cachedHash}
 					<div class="flex items-center gap-4 text-sm">
-						<span class="w-36 opacity-60 shrink-0">Status</span>
+						<span class="w-36 shrink-0 opacity-60">Status</span>
 						{#if currentHash === cachedHash}
 							<span class="text-success font-medium">Cache is current</span>
 						{:else}
@@ -264,7 +264,7 @@
 	</section>
 
 	{#if status}
-		<div class="alert alert-soft text-sm py-2">
+		<div class="alert alert-soft py-2 text-sm">
 			{status}
 		</div>
 	{/if}

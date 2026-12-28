@@ -28,7 +28,7 @@
 		{onclick}
 	>
 		<span class="text-current">
-			<Icon class="w-6 h-6" />
+			<Icon class="h-6 w-6" />
 		</span>
 		<span class="ml-0! leading-tight">
 			{@render children?.()}

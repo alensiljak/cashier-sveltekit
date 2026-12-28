@@ -103,7 +103,7 @@
 
 <main class="flex h-screen flex-col">
 	<Toolbar title="S3 Configuration" />
-	<section class="flex-1 space-y-4 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y space-y-4 overflow-y-auto p-4">
 		<div class="mx-auto max-w-2xl space-y-4">
 			<div class="card bg-base-200 shadow-xl">
 				<form
@@ -171,7 +171,7 @@
 					<div class="form-control md:flex-row md:items-center md:gap-3">
 						<label class="label md:w-40 md:flex-shrink-0" for="s3-key-id">
 							<span class="label-text">
-								Access key ID{#if keyIdRequired}<span class="text-error"> (required)</span>{/if}
+								Access key ID{#if keyIdRequired}<span class="text-error">(required)</span>{/if}
 							</span>
 						</label>
 						<input
@@ -190,9 +190,7 @@
 					<div class="form-control mt-2 md:mt-0 md:flex-row md:items-center md:gap-3">
 						<label class="label md:w-40 md:flex-shrink-0" for="s3-secret">
 							<span class="label-text">
-								Secret access key{#if secretRequired}<span class="text-error">
-										(required)
-									</span>{/if}
+								Secret access key{#if secretRequired}<span class="text-error">(required)</span>{/if}
 							</span>
 						</label>
 						<input
@@ -240,11 +238,11 @@
 			<div class="card bg-base-200 shadow-xl">
 				<div class="card-body p-4">
 					<h2 class="card-title text-lg">Instructions</h2>
-					<ul class="list-disc list-inside space-y-1 text-sm opacity-80">
+					<ul class="list-inside list-disc space-y-1 text-sm opacity-80">
 						<li>
-							Cloudflare R2 endpoint: <code class="text-xs">
-								https://&lt;account-id&gt;.r2.cloudflarestorage.com
-							</code>, region <code class="text-xs">auto</code>.
+							Cloudflare R2 endpoint:
+							<code class="text-xs">https://&lt;account-id&gt;.r2.cloudflarestorage.com</code>,
+							region <code class="text-xs">auto</code>.
 						</li>
 						<li>
 							Create an API token limited to this one bucket. The credentials stay on this device

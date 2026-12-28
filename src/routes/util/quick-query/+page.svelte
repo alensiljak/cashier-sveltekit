@@ -153,7 +153,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<main class="flex flex-col flex-1">
+<main class="flex flex-1 flex-col">
 	<Toolbar title="Quick Query">
 		{#snippet actions()}
 			<HelpButton topic="quick-query" />
@@ -176,7 +176,7 @@
 		<!-- Pattern input -->
 		<label class="form-control w-full">
 			<div class="label py-1">
-				<span class="label-text text-xs text-base-content/60">
+				<span class="label-text text-base-content/60 text-xs">
 					{command === 'price'
 						? 'Commodity (e.g. EUR USD)'
 						: 'Account pattern (e.g. Assets not Bank @Payee)'}
@@ -325,9 +325,15 @@
 				<!-- Lots-specific options -->
 				{#if command === 'lots'}
 					<div class="divider my-1 text-xs opacity-50">Lots options</div>
-					<div class="flex flex-wrap gap-4 items-center">
+					<div class="flex flex-wrap items-center gap-4">
 						<span class="text-sm font-medium">Show:</span>
-						{#each [['active', 'Active'], ['all', 'All'], ['closed', 'Closed']] as [val, label]}
+						{#each
+							[
+								['active', 'Active'],
+								['all', 'All'],
+								['closed', 'Closed']
+							] as [val, label]
+						}
 							<label class="label cursor-pointer gap-1.5 py-0">
 								<input
 									type="radio"
@@ -340,7 +346,7 @@
 							</label>
 						{/each}
 					</div>
-					<div class="flex flex-wrap gap-4 items-center">
+					<div class="flex flex-wrap items-center gap-4">
 						<label class="label cursor-pointer gap-2 py-0">
 							<input type="checkbox" class="checkbox checkbox-sm" bind:checked={average} />
 							<span class="label-text text-sm">Average cost</span>
@@ -362,16 +368,17 @@
 		<!-- BQL preview -->
 		<div class="form-control w-full">
 			<div class="flex items-center justify-between py-1">
-				<span class="label-text text-xs text-base-content/60">Generated BQL</span>
+				<span class="label-text text-base-content/60 text-xs">Generated BQL</span>
 				<button class="btn btn-ghost btn-xs gap-1" onclick={copyBql} title="Copy BQL to clipboard">
 					<CopyIcon size={14} />
 					{#if copied}<span class="text-xs">Copied!</span>{/if}
 				</button>
 			</div>
 			<textarea
-				class="textarea textarea-bordered w-full font-mono text-xs h-20 resize-none"
+				class="textarea textarea-bordered h-20 w-full resize-none font-mono text-xs"
 				readonly
-				value={bql}></textarea>
+				value={bql}
+			></textarea>
 		</div>
 
 		<!-- Run button -->
@@ -383,7 +390,7 @@
 					Run
 				{/if}
 			</button>
-			<span class="text-xs text-base-content/40 ml-2">Ctrl+Enter</span>
+			<span class="text-base-content/40 ml-2 text-xs">Ctrl+Enter</span>
 		</div>
 
 		<QuickQueryResults {columns} {rows} {errors} {showRunningTotal} />

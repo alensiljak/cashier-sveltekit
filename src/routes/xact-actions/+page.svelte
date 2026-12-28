@@ -144,7 +144,7 @@
 	{/snippet}
 </Toolbar>
 
-<main class="mx-auto max-w-2xl w-full p-1">
+<main class="mx-auto w-full max-w-2xl p-1">
 	{#if $xact}
 		<XactDetailHero
 			xact={$xact}
@@ -209,9 +209,13 @@
 		</article>
 		<footer class="flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={closeModal}>Cancel</button>
-			<button type="button" class="btn btn-primary text-primary-content" onclick={onDeleteConfirmed}
-				>OK</button
+			<button
+				type="button"
+				class="btn btn-primary text-primary-content"
+				onclick={onDeleteConfirmed}
 			>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>

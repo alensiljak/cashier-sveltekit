@@ -13,7 +13,7 @@
 </script>
 
 {#if supported}
-	<p class="text-xs text-base-content/50 text-right">
+	<p class="text-base-content/50 text-right text-xs">
 		Using the File System Access API: folder access can be remembered between visits.
 	</p>
 {:else}

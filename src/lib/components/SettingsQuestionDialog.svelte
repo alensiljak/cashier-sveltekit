@@ -75,7 +75,7 @@
 					All from the other side
 				</button>
 			</div>
-			<ul class="flex-1 space-y-3 overflow-y-auto touch-pan-y">
+			<ul class="flex-1 touch-pan-y space-y-3 overflow-y-auto">
 				{#each question.meeting.differences as d (d.key)}
 					<li class="bg-base-200 rounded-box space-y-2 p-3">
 						<div class="font-mono text-sm font-semibold break-all">{d.key}</div>
@@ -94,8 +94,9 @@
 									</span>
 									<span
 										class="block max-h-24 overflow-auto font-mono text-xs break-all whitespace-pre-wrap"
-										>{show(theirs ? d.theirs : d.mine)}</span
 									>
+										{show(theirs ? d.theirs : d.mine)}
+									</span>
 								</span>
 							</label>
 						{/each}

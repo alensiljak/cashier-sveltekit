@@ -82,12 +82,12 @@
 </script>
 
 {#if errors.length > 0}
-	<div class="border border-error rounded-lg bg-error/10 p-3 flex flex-col gap-1">
+	<div class="border-error bg-error/10 flex flex-col gap-1 rounded-lg border p-3">
 		{#each errors as err}
-			<div class="text-error text-sm font-mono">
-				{#if err.line}<span class="opacity-60"
-						>{err.severity} {err.line}:{err.column} —
-					</span>{/if}{err.message}
+			<div class="text-error font-mono text-sm">
+				{#if err.line}<span class="opacity-60">{err.severity} {err.line}:{err.column} —</span>{/if}{
+					err.message
+				}
 			</div>
 		{/each}
 	</div>
@@ -96,7 +96,7 @@
 {#if columns.length > 0}
 	<div class="flex flex-col gap-2">
 		<div class="flex items-center justify-between">
-			<span class="text-sm text-base-content/60">
+			<span class="text-base-content/60 text-sm">
 				{rows.length} row{rows.length !== 1 ? 's' : ''}
 			</span>
 			<button
@@ -109,7 +109,7 @@
 			</button>
 		</div>
 		<div class="overflow-x-auto">
-			<table class="table table-sm w-full">
+			<table class="table-sm table w-full">
 				<thead>
 					<tr>
 						{#each columns as col}
@@ -129,7 +129,7 @@
 								</td>
 							{/each}
 							{#if rowRunningTotals.length > 0}
-								<td class="font-mono text-xs text-right whitespace-pre-wrap">
+								<td class="text-right font-mono text-xs whitespace-pre-wrap">
 									{rowRunningTotals[rowIdx] ?? ''}
 								</td>
 							{/if}

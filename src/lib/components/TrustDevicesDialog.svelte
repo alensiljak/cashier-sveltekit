@@ -44,15 +44,15 @@
 				<HelpButton topic="sync" />
 			</div>
 			<p class="text-sm">
-				There are shared settings in {request.source} from devices that are not trusted. Yours are not
-				synced until you trust at least one, so that the two can be compared. One may be an earlier installation
-				on this device.
+				There are shared settings in {request.source} from devices that are not trusted. Yours are
+				not synced until you trust at least one, so that the two can be compared. One may be an
+				earlier installation on this device.
 			</p>
 			<p class="text-warning text-sm">
 				Trusting applies to everything: the device's transactions and scheduled transactions are
 				merged too. Trust only devices you know, after checking the name and fingerprint.
 			</p>
-			<ul class="flex-1 space-y-2 overflow-y-auto touch-pan-y">
+			<ul class="flex-1 touch-pan-y space-y-2 overflow-y-auto">
 				{#each request.devices as d (d.deviceId)}
 					<li class="bg-base-200 rounded-box p-3">
 						<label class={['flex items-start gap-2', { 'cursor-pointer': !d.readOnly }]}>

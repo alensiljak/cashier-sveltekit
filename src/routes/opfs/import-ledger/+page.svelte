@@ -418,14 +418,14 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="Import Ledger to OPFS">
 		{#snippet actions()}
 			<HelpButton topic="ledger-import" />
 		{/snippet}
 	</Toolbar>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-4 mx-auto max-w-2xl w-full">
+	<div class="mx-auto flex w-full max-w-2xl flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
 		<!-- Folder access API in use; known only after mount -->
 		{#if handleChecked}
 			<FolderApiNotice
@@ -436,27 +436,28 @@
 
 		<!-- Directory picker -->
 		<section class="flex flex-col gap-2">
-			<label for="directoryPicker" class="label font-semibold"
-				>Source Directory{#if handleMissing}<span class="text-error"> (required)</span>{/if}</label
-			>
+			<label for="directoryPicker" class="label font-semibold">
+				Source Directory{#if handleMissing}<span class="text-error">(required)</span>{/if}
+			</label>
 			<div class="flex items-center gap-2">
 				<span
 					class="font-mono text-sm bg-base-200 rounded px-3 py-2 flex-1 truncate {dirName
 						? ''
 						: 'text-base-content/40'} {handleMissing ? 'outline outline-error' : ''}"
-					>{dirName ? dirName + '/' : 'Not selected'}</span
 				>
+					{dirName ? dirName + '/' : 'Not selected'}
+				</span>
 				{#if storedHandle && !dirHandle}
 					<button class="btn btn-warning" onclick={reconnect}>Reconnect</button>
 				{/if}
 				{#if hasDirectoryPicker}
 					<button id="directoryPicker" class="btn btn-primary gap-2" onclick={pickDirectory}>
-						<FolderOpenIcon class="w-5 h-5" />
+						<FolderOpenIcon class="h-5 w-5" />
 						{dirName ? 'Change' : 'Select Directory'}
 					</button>
 				{:else}
-					<label id="directoryPicker" class="btn btn-primary gap-2 cursor-pointer">
-						<FolderOpenIcon class="w-5 h-5" />
+					<label id="directoryPicker" class="btn btn-primary cursor-pointer gap-2">
+						<FolderOpenIcon class="h-5 w-5" />
 						{dirName ? 'Change' : 'Select Directory'}
 						<input
 							type="file"
@@ -475,14 +476,14 @@
 			<input
 				id="filespec"
 				type="text"
-				class="input input-bordered font-mono w-full"
+				class="input input-bordered w-full font-mono"
 				placeholder="*.bean, *.toml"
 				bind:value={fileSpec}
 				onchange={async () => {
 					await settings.set(SettingKeys.importBookFileSpec, fileSpec);
 				}}
 			/>
-			<p class="text-xs text-base-content/50">
+			<p class="text-base-content/50 text-xs">
 				Comma-separated glob patterns. Matched files are copied recursively, preserving directory
 				structure.
 			</p>
@@ -503,7 +504,7 @@
 
 		<!-- Scan progress -->
 		{#if phase === 'scanning'}
-			<div class="flex items-center gap-2 text-sm text-base-content/70">
+			<div class="text-base-content/70 flex items-center gap-2 text-sm">
 				<span class="loading loading-spinner loading-sm"></span>
 				Scanning
 				{#if scanProgress.total > 0}
@@ -514,13 +515,14 @@
 
 		<!-- Scan results -->
 		{#if scanStats !== null}
-			{const preview =
-				$derived(importMode === 'modified'
+			{const preview = $derived(
+				importMode === 'modified'
 					? scannedFiles.filter((f) => f.status !== 'identical')
-					: scannedFiles)}
+					: scannedFiles
+			)}
 			<section class="flex flex-col gap-3">
-				<div class="flex items-center gap-2 flex-wrap">
-					<span class="text-sm font-semibold text-base-content/70">Scan results:</span>
+				<div class="flex flex-wrap items-center gap-2">
+					<span class="text-base-content/70 text-sm font-semibold">Scan results:</span>
 					<span class="badge badge-success">{scanStats.new} new</span>
 					<span class="badge badge-warning">{scanStats.modified} modified</span>
 					{#if scanStats.local > 0}
@@ -537,7 +539,7 @@
 
 				<!-- Import mode -->
 				<div class="flex flex-wrap gap-6">
-					<label class="flex items-center gap-2 cursor-pointer">
+					<label class="flex cursor-pointer items-center gap-2">
 						<input
 							type="radio"
 							class="radio radio-sm"
@@ -547,7 +549,7 @@
 						/>
 						<span class="text-sm">Sync new, modified &amp; deleted</span>
 					</label>
-					<label class="flex items-center gap-2 cursor-pointer">
+					<label class="flex cursor-pointer items-center gap-2">
 						<input
 							type="radio"
 							class="radio radio-sm"
@@ -560,7 +562,7 @@
 				</div>
 
 				{#if localChangeFiles.length > 0}
-					<p class="text-xs text-base-content/70">
+					<p class="text-base-content/70 text-xs">
 						<strong>local</strong> files have changes only in Cashier (for example from peer sync);
 						<strong>conflict</strong> files differ and may have changes on both sides. They are kept
 						unless you tick <strong>overwrite</strong>. Check the diff first.
@@ -578,20 +580,21 @@
 				{#if scannedFiles.length > 0}
 					{#if preview.length > 0}
 						<div
-							class="overflow-y-auto border border-base-300 rounded font-mono text-xs"
+							class="border-base-300 overflow-y-auto rounded border font-mono text-xs"
 							style="max-height: 8rem;"
 						>
 							{#each preview as file}
-								<div class="flex items-center gap-2 px-2 py-0.5 hover:bg-base-200">
-									<span class="badge badge-xs shrink-0 {STATUS_BADGES[file.status]}"
-										>{file.status}</span
-									>
-									<span class="truncate flex-1"
-										>{file.path}{#if file.sourceMissing && file.status === 'conflict'}
-											(not in source){/if}</span
-									>
+								<div class="hover:bg-base-200 flex items-center gap-2 px-2 py-0.5">
+									<span class="badge badge-xs shrink-0 {STATUS_BADGES[file.status]}">
+										{file.status}
+									</span>
+									<span class="flex-1 truncate">
+										{file.path}{#if file.sourceMissing && file.status === 'conflict'}
+											(not in source)
+										{/if}
+									</span>
 									{#if hasLocalChanges(file) && (importMode === 'modified' || file.sourceMissing)}
-										<label class="flex items-center gap-1 shrink-0 cursor-pointer">
+										<label class="flex shrink-0 cursor-pointer items-center gap-1">
 											<input
 												type="checkbox"
 												class="checkbox checkbox-xs"
@@ -615,47 +618,48 @@
 
 					<!-- Diff panel -->
 					{#if diffPath}
-						<div class="border border-base-300 rounded">
+						<div class="border-base-300 rounded border">
 							<div
-								class="flex items-center justify-between px-2 py-1 bg-base-200 text-xs font-mono gap-2"
+								class="bg-base-200 flex items-center justify-between gap-2 px-2 py-1 font-mono text-xs"
 							>
-								<span class="truncate flex-1">{diffPath}</span>
+								<span class="flex-1 truncate">{diffPath}</span>
 								{#if hunkStarts.length > 0}
-									<span class="text-base-content/50 shrink-0"
-										>{currentHunk + 1} / {hunkStarts.length}</span
-									>
+									<span class="text-base-content/50 shrink-0">
+										{currentHunk + 1} / {hunkStarts.length}
+									</span>
 									<button
 										class="btn btn-xs btn-ghost btn-square shrink-0"
 										aria-label="Previous change"
 										onclick={() => scrollToHunk(currentHunk - 1)}
 									>
-										<ChevronUpIcon class="w-4 h-4" />
+										<ChevronUpIcon class="h-4 w-4" />
 									</button>
 									<button
 										class="btn btn-xs btn-ghost btn-square shrink-0"
 										aria-label="Next change"
 										onclick={() => scrollToHunk(currentHunk + 1)}
 									>
-										<ChevronDownIcon class="w-4 h-4" />
+										<ChevronDownIcon class="h-4 w-4" />
 									</button>
 								{/if}
-								<button class="link link-hover shrink-0" onclick={() => (diffPath = null)}
-									>close</button
-								>
+								<button class="link link-hover shrink-0" onclick={() => (diffPath = null)}>
+									close
+								</button>
 							</div>
 							{#if diffLoading}
-								<div class="flex items-center gap-2 text-sm text-base-content/70 p-2">
+								<div class="text-base-content/70 flex items-center gap-2 p-2 text-sm">
 									<span class="loading loading-spinner loading-xs"></span>
 									Loading diff…
 								</div>
 							{:else if diffError}
-								<div class="alert alert-error text-xs m-2">{diffError}</div>
+								<div class="alert alert-error m-2 text-xs">{diffError}</div>
 							{:else if diffLines.every((l) => l.type === 'context')}
-								<p class="text-sm text-success p-2">Files are identical.</p>
+								<p class="text-success p-2 text-sm">Files are identical.</p>
 							{:else}
 								<pre
 									bind:this={diffContainerEl}
-									class="text-xs font-mono leading-5 overflow-x-auto max-h-64 overflow-y-auto bg-base-200 p-2 select-text">{#each diffLines as line, i}{#if line.type === 'removed'}<span
+									class="bg-base-200 max-h-64 overflow-x-auto overflow-y-auto p-2 font-mono text-xs leading-5 select-text"
+								>{#each diffLines as line, i}{#if line.type === 'removed'}<span
 												data-idx={i}
 												class="block bg-error/20 text-error-content whitespace-pre"
 												>- {line.content}</span
@@ -674,11 +678,11 @@
 			</section>
 		{/if}
 
-		<hr class="my-6 mx-4" />
+		<hr class="mx-4 my-6" />
 
 		<!-- Auto-reload toggle -->
 		<div class="flex justify-end">
-			<label class="flex items-center gap-2 cursor-pointer text-sm">
+			<label class="flex cursor-pointer items-center gap-2 text-sm">
 				Auto-reload
 				<input
 					type="checkbox"
@@ -710,7 +714,10 @@
 
 		<!-- Progress -->
 		{#if phase === 'copying' && progress.total > 0}
-			<progress class="progress progress-primary w-full" value={progress.done} max={progress.total}
+			<progress
+				class="progress progress-primary w-full"
+				value={progress.done}
+				max={progress.total}
 			></progress>
 		{/if}
 
@@ -718,7 +725,7 @@
 		{#if logLines.length > 0}
 			<div
 				bind:this={consoleEl}
-				class="bg-neutral text-neutral-content font-mono text-xs rounded p-2 overflow-y-auto"
+				class="bg-neutral text-neutral-content overflow-y-auto rounded p-2 font-mono text-xs"
 				style="height: 7.5rem; min-height: 7.5rem;"
 			>
 				{#each logLines as line}
@@ -745,7 +752,7 @@
 							<span class="loading loading-spinner loading-sm"></span>
 							Reloading…
 						{:else}
-							<RefreshCcwIcon class="w-4 h-4" />
+							<RefreshCcwIcon class="h-4 w-4" />
 							Reload Ledger
 						{/if}
 					</button>
@@ -754,15 +761,17 @@
 					Reloading ledger…
 				{/if}
 				{#if reloadPhase === 'done'}
-					<p class="text-xs text-success mt-2">Ledger reloaded.</p>
+					<p class="text-success mt-2 text-xs">Ledger reloaded.</p>
 				{/if}
 				{#if reloadError}
-					<p class="text-xs text-error mt-2">{reloadError}</p>
+					<p class="text-error mt-2 text-xs">{reloadError}</p>
 				{/if}
 			</center>
 		{/if}
 
-		{#if phase === 'done' && (autoReload ? reloadPhase === 'done' || reloadPhase === 'error' : true)}
+		{#if
+			phase === 'done' && (autoReload ? reloadPhase === 'done' || reloadPhase === 'error' : true)
+		}
 			<center class="py-4">
 				<button class="btn btn-outline" onclick={() => history.back()}>Close</button>
 			</center>

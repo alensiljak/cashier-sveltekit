@@ -190,7 +190,7 @@
 	{#snippet footer()}
 		{#if !collapsed && accounts.length > 0 && balancesLoaded}
 			<div
-				class="flex w-full flex-wrap justify-end gap-x-4 gap-y-0.5 border-t-4 border-double border-base-200 px-3 py-1 text-sm font-semibold"
+				class="border-base-200 flex w-full flex-wrap justify-end gap-x-4 gap-y-0.5 border-t-4 border-double px-3 py-1 text-sm font-semibold"
 			>
 				{#each Object.entries(currencyTotals) as [currency, total]}
 					<span>

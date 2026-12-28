@@ -9,6 +9,8 @@
 	let { class: classes = 'pt-10', children }: Props = $props();
 </script>
 
-<div class={`mx-auto flex max-w-[390px] flex-wrap justify-center gap-6 px-8 sm:gap-16 sm:px-0 ${classes}`}>
+<div
+	class={`mx-auto flex max-w-[390px] flex-wrap justify-center gap-6 px-8 sm:gap-16 sm:px-0 ${classes}`}
+>
 	{@render children()}
 </div>

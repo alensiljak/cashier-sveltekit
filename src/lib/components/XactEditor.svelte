@@ -326,13 +326,13 @@
 		</div>
 	{/if}
 	<div class="flex items-center">
-		<UserIcon class="h-5 w-5 mr-2 opacity-70" />
+		<UserIcon class="mr-2 h-5 w-5 opacity-70" />
 		<div class="relative w-full">
 			<input
 				title="Payee"
 				placeholder=" "
 				type="text"
-				class="field-material peer w-full px-1 pt-4 pb-1 cursor-pointer"
+				class="field-material peer w-full cursor-pointer px-1 pt-4 pb-1"
 				readonly
 				bind:value={$xact.payee}
 				onclick={onPayeeClicked}
@@ -341,7 +341,7 @@
 		</div>
 	</div>
 	<div class="flex items-center">
-		<FileTextIcon class="h-5 w-5 mr-2 opacity-70" />
+		<FileTextIcon class="mr-2 h-5 w-5 opacity-70" />
 		<div class="relative w-full">
 			<input
 				title="Note"
@@ -381,7 +381,7 @@
 		{/each}
 		<button
 			type="button"
-			class="btn btn-ghost btn-sm border border-dashed border-base-300 mt-1 mb-6 w-full"
+			class="btn btn-ghost btn-sm border-base-300 mt-1 mb-6 w-full border border-dashed"
 			onclick={onAddPostingClicked}
 			title="Add posting"
 		>

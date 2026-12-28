@@ -125,7 +125,7 @@
 	</div>
 
 	<!-- Day-of-week headers -->
-	<div class="grid grid-cols-7 text-center text-xs font-medium opacity-60 px-1">
+	<div class="grid grid-cols-7 px-1 text-center text-xs font-medium opacity-60">
 		{#each ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as label}
 			<div class="py-1">{label}</div>
 		{/each}
@@ -134,13 +134,15 @@
 	<!-- Calendar grid -->
 	<div class="grid grid-cols-7 px-1">
 		{#each calendarDays() as cell}
-			{const isToday = $derived(cell.iso === toIso(today.getFullYear(), today.getMonth(), today.getDate()))}
+			{const isToday = $derived(
+				cell.iso === toIso(today.getFullYear(), today.getMonth(), today.getDate())
+			)}
 			{const isSelected = $derived(cell.iso === selectedDate)}
 			{const hasItems = $derived(markedDates.has(cell.iso))}
 			<!-- svelte-ignore a11y_click_events_have_key_events -->
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
-				class="flex flex-col items-center py-1 cursor-pointer select-none"
+				class="flex cursor-pointer flex-col items-center py-1 select-none"
 				onclick={() => selectDay(cell.iso)}
 			>
 				<div
@@ -168,7 +170,7 @@
 	<!-- Selected-day transactions -->
 	{#if selectedDate}
 		<div class="border-base-content/15 mt-2 border-t px-2 pt-2">
-			<p class="text-xs font-medium opacity-60 mb-1">{selectedDate}</p>
+			<p class="mb-1 text-xs font-medium opacity-60">{selectedDate}</p>
 			{#if selectedItems.length === 0}
 				<p class="text-sm opacity-50">No scheduled transactions</p>
 			{:else}
@@ -177,7 +179,7 @@
 						<!-- svelte-ignore a11y_click_events_have_key_events -->
 						<!-- svelte-ignore a11y_no_static_element_interactions -->
 						<div
-							class="flex flex-row items-center rounded p-2 active:bg-base-200 cursor-pointer"
+							class="active:bg-base-200 flex cursor-pointer flex-row items-center rounded p-2"
 							onclick={() => onItemClicked(scx.id as ScxId)}
 						>
 							<div class="grow">

@@ -63,7 +63,7 @@
 <main class="flex h-screen flex-col">
 	<Toolbar title="Shared Files"></Toolbar>
 
-	<section class="space-y-4 p-2 mx-auto max-w-2xl w-full">
+	<section class="mx-auto w-full max-w-2xl space-y-4 p-2">
 		<label
 			class="flex cursor-pointer flex-col items-center gap-1 rounded-box border-2 border-dashed p-6 text-center {dragging
 				? 'border-primary bg-base-200'

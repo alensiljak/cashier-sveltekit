@@ -312,14 +312,14 @@
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="Sync OPFS ↔ Filesystem">
 		{#snippet actions()}
 			<HelpButton topic="opfs-sync" />
 		{/snippet}
 	</Toolbar>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-4">
+	<div class="flex flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
 		{#if handleChecked}
 			<FolderApiNotice
 				supported={hasDirectoryPicker}
@@ -335,29 +335,31 @@
 
 		<!-- Directory picker -->
 		<section class="flex flex-col gap-2">
-			<span class="label font-semibold"
-				>Source Directory{#if handleMissing}<span class="text-error"> (required)</span>{/if}</span
-			>
-			<div class="flex items-center gap-2 flex-wrap">
+			<span class="label font-semibold">
+				Source Directory{#if handleMissing}<span class="text-error">(required)</span>{/if}
+			</span>
+			<div class="flex flex-wrap items-center gap-2">
 				{#if dirName}
 					<span
 						class="font-mono text-sm bg-base-200 rounded px-3 py-2 flex-1 truncate {handleMissing
 							? 'outline outline-error'
-							: ''}">{dirName}/</span
+							: ''}"
 					>
+						{dirName}/
+					</span>
 				{/if}
 				{#if storedHandle && (!dirHandle || (dirHandle === storedHandle && !hasWritePermission))}
 					<button class="btn btn-warning" onclick={reconnect}>Reconnect</button>
 				{/if}
 				{#if hasDirectoryPicker}
 					<button class="btn btn-primary gap-2" onclick={pickDirectory}>
-						<FolderOpenIcon class="w-5 h-5" />
+						<FolderOpenIcon class="h-5 w-5" />
 						{dirName ? 'Change' : 'Select Directory'}
 					</button>
 				{/if}
 			</div>
 			{#if dirHandle && !hasWritePermission}
-				<p class="text-xs text-warning">
+				<p class="text-warning text-xs">
 					Write permission not granted — OPFS → FS sync is disabled. Reconnect or re-pick the
 					directory to enable it.
 				</p>
@@ -370,7 +372,7 @@
 			<input
 				id="filespec"
 				type="text"
-				class="input input-bordered font-mono w-full"
+				class="input input-bordered w-full font-mono"
 				placeholder="*.bean, *.toml"
 				bind:value={fileSpec}
 				onchange={async () => settings.set(SettingKeys.importBookFileSpec, fileSpec)}
@@ -392,26 +394,26 @@
 
 		<!-- Results table -->
 		{#if phase === 'scanning'}
-			<div class="flex items-center gap-2 text-sm text-base-content/70">
+			<div class="text-base-content/70 flex items-center gap-2 text-sm">
 				<span class="loading loading-spinner loading-sm"></span>
 				Scanning…
 			</div>
 		{:else if syncEntries.length > 0}
 			<section class="flex flex-col gap-2">
-				<div class="flex items-center gap-3 flex-wrap text-sm">
-					<span class="font-semibold text-base-content/70">Changes:</span>
+				<div class="flex flex-wrap items-center gap-3 text-sm">
+					<span class="text-base-content/70 font-semibold">Changes:</span>
 					{#if actionableCount > 0}
 						<span class="badge badge-success">{actionableCount} to sync</span>
 					{/if}
 					{#if conflictCount > 0}
-						<span class="badge badge-error"
-							>{conflictCount} conflict{conflictCount > 1 ? 's' : ''}</span
-						>
+						<span class="badge badge-error">
+							{conflictCount} conflict{conflictCount > 1 ? 's' : ''}
+						</span>
 					{/if}
 				</div>
 
 				<div class="overflow-x-auto">
-					<table class="table table-sm table-zebra w-full">
+					<table class="table-sm table-zebra table w-full">
 						<thead>
 							<tr>
 								<th class="w-[45%]">OPFS</th>
@@ -429,7 +431,7 @@
 								<tr class="{isConflict ? 'opacity-60' : ''} {overridden ? 'bg-warning/15' : ''}">
 									<!-- OPFS column -->
 									<td class="font-mono text-xs {fsIsSource ? 'opacity-40' : ''}">
-										<div class="truncate max-w-[18rem]">{entry.path}</div>
+										<div class="max-w-[18rem] truncate">{entry.path}</div>
 										<div class="text-base-content/50 text-[10px]">
 											{formatDate(entry.opfsLastModified)}
 										</div>
@@ -438,25 +440,25 @@
 									<!-- Arrow / X / skip column — clickable -->
 									<td class="text-center">
 										<button
-											class="btn btn-ghost btn-xs p-0 w-8 h-8"
+											class="btn btn-ghost btn-xs h-8 w-8 p-0"
 											onclick={() => cycleAction(entry.path)}
 											title="Click to change action"
 										>
 											{#if isConflict}
-												<span class="text-error font-bold text-base leading-none">✕</span>
+												<span class="text-error text-base leading-none font-bold">✕</span>
 											{:else if isSkip}
-												<MinusIcon class="w-4 h-4 text-base-content/40 mx-auto" />
+												<MinusIcon class="text-base-content/40 mx-auto h-4 w-4" />
 											{:else if opfsIsSource}
-												<ArrowRightIcon class="w-5 h-5 text-success mx-auto" />
+												<ArrowRightIcon class="text-success mx-auto h-5 w-5" />
 											{:else}
-												<ArrowLeftIcon class="w-5 h-5 text-success mx-auto" />
+												<ArrowLeftIcon class="text-success mx-auto h-5 w-5" />
 											{/if}
 										</button>
 									</td>
 
 									<!-- FS column -->
 									<td class="font-mono text-xs {opfsIsSource ? 'opacity-40' : ''}">
-										<div class="truncate max-w-[18rem]">{entry.path}</div>
+										<div class="max-w-[18rem] truncate">{entry.path}</div>
 										<div class="text-base-content/50 text-[10px]">
 											{formatDate(entry.fsLastModified)}
 										</div>
@@ -468,18 +470,18 @@
 				</div>
 			</section>
 		{:else if phase === 'idle' && dirHandle}
-			<p class="text-sm text-base-content/50">No changes detected. Everything is in sync.</p>
+			<p class="text-base-content/50 text-sm">No changes detected. Everything is in sync.</p>
 		{/if}
 
 		<!-- Sync button -->
 		{#if actionableCount > 0 && phase !== 'syncing' && phase !== 'done'}
 			<center class="py-4">
 				<button class="btn btn-accent" disabled={phase === 'scanning'} onclick={runSync}>
-					<PlayIcon class="w-4 h-4" />
+					<PlayIcon class="h-4 w-4" />
 					Sync {actionableCount} file{actionableCount > 1 ? 's' : ''}
 				</button>
 				{#if conflictCount > 0}
-					<p class="text-xs text-base-content/50 mt-2">
+					<p class="text-base-content/50 mt-2 text-xs">
 						{conflictCount} conflicted file{conflictCount > 1 ? 's' : ''} will be skipped.
 					</p>
 				{/if}
@@ -488,7 +490,10 @@
 
 		<!-- Progress -->
 		{#if phase === 'syncing' && progress.total > 0}
-			<progress class="progress progress-primary w-full" value={progress.done} max={progress.total}
+			<progress
+				class="progress progress-primary w-full"
+				value={progress.done}
+				max={progress.total}
 			></progress>
 		{/if}
 
@@ -496,7 +501,7 @@
 		{#if logLines.length > 0}
 			<div
 				bind:this={consoleEl}
-				class="bg-neutral text-neutral-content font-mono text-xs rounded p-2 overflow-y-auto"
+				class="bg-neutral text-neutral-content overflow-y-auto rounded p-2 font-mono text-xs"
 				style="height: 7.5rem; min-height: 7.5rem;"
 			>
 				{#each logLines as line}
@@ -519,15 +524,15 @@
 						<span class="loading loading-spinner loading-sm"></span>
 						Reloading…
 					{:else}
-						<RefreshCcwIcon class="w-4 h-4" />
+						<RefreshCcwIcon class="h-4 w-4" />
 						Reload Ledger
 					{/if}
 				</button>
 				{#if reloadPhase === 'done'}
-					<p class="text-xs text-success mt-2">Ledger reloaded.</p>
+					<p class="text-success mt-2 text-xs">Ledger reloaded.</p>
 				{/if}
 				{#if reloadError}
-					<p class="text-xs text-error mt-2">{reloadError}</p>
+					<p class="text-error mt-2 text-xs">{reloadError}</p>
 				{/if}
 			</center>
 		{/if}

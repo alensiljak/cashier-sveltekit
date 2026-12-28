@@ -30,9 +30,7 @@
 		onRemoveSymbol
 	}: Props = $props();
 
-	const datalistId = $derived(
-		`aa-commodities-${ac.fullname.replace(/[^a-zA-Z0-9]/g, '-')}`
-	);
+	const datalistId = $derived(`aa-commodities-${ac.fullname.replace(/[^a-zA-Z0-9]/g, '-')}`);
 
 	const children = $derived(childrenIndex.get(ac.fullname) ?? []);
 	const isLeaf = $derived(children.length === 0);
@@ -84,7 +82,9 @@
 <div>
 	<!-- Row -->
 	<div
-		class="flex gap-2 border-b border-base-300/30 py-1 pr-2 text-sm hover:bg-base-200/20 {isLeaf ? 'items-start' : 'items-center'}"
+		class="flex gap-2 border-b border-base-300/30 py-1 pr-2 text-sm hover:bg-base-200/20 {isLeaf
+			? 'items-start'
+			: 'items-center'}"
 		style="padding-left: calc({ac.depth * 1.25}rem + 0.5rem)"
 	>
 		<!-- Collapse toggle for parent nodes -->
@@ -111,10 +111,12 @@
 		{:else}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<span
-				class="min-w-24 cursor-pointer select-none font-medium"
+				class="min-w-24 cursor-pointer font-medium select-none"
 				title="Double-click to rename"
 				ondblclick={startEdit}
-			>{ac.name}</span>
+			>
+				{ac.name}
+			</span>
 		{/if}
 
 		<!-- Allocation % -->
@@ -127,9 +129,10 @@
 				max="100"
 				step="1"
 				onchange={(e) =>
-					onAllocationChange(ac, parseFloat((e.target as HTMLInputElement).value) || 0)}
+					onAllocationChange(ac, parseFloat((e.target as HTMLInputElement).value) || 0)
+				}
 			/>
-			<span class="text-xs text-base-content/50">%</span>
+			<span class="text-base-content/50 text-xs">%</span>
 		</div>
 
 		<!-- Children sum badge (parent nodes only) -->
@@ -137,7 +140,9 @@
 			<span
 				class="badge badge-xs font-mono {balanced ? 'badge-success' : 'badge-warning'}"
 				title="Sum of children / this node's allocation"
-			>{childrenSum}/{ac.allocation}</span>
+			>
+				{childrenSum}/{ac.allocation}
+			</span>
 		{/if}
 
 		<!-- Symbol chips (leaf nodes only) -->
@@ -147,9 +152,11 @@
 					<span class="badge badge-outline badge-sm gap-0.5 font-mono">
 						{sym}
 						<button
-							class="leading-none opacity-50 hover:text-error hover:opacity-100"
+							class="hover:text-error leading-none opacity-50 hover:opacity-100"
 							onclick={() => onRemoveSymbol(ac, sym)}
-						>×</button>
+						>
+							×
+						</button>
 					</span>
 				{/each}
 				<div class="flex items-center gap-0.5">
@@ -175,18 +182,18 @@
 		<!-- Actions -->
 		<div class="flex shrink-0 items-center gap-3">
 			{#if !isLeaf}
-				<button
-					class="btn btn-ghost btn-xs"
-					onclick={() => onAddChild(ac)}
-					title="Add child class"
-				>+</button>
+				<button class="btn btn-ghost btn-xs" onclick={() => onAddChild(ac)} title="Add child class">
+					+
+				</button>
 			{/if}
 			{#if ac.depth > 0}
 				<button
 					class="btn btn-ghost btn-xs text-error/60 hover:text-error"
 					onclick={() => onDelete(ac)}
 					title="Delete"
-				>✕</button>
+				>
+					✕
+				</button>
 			{/if}
 		</div>
 	</div>

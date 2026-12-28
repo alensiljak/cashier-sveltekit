@@ -266,7 +266,7 @@
 			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 				<!-- Date Range -->
 				<div class="flex flex-col gap-1">
-					<label for="date-from" class="label py-0 text-xs font-semibold text-base-content/60">
+					<label for="date-from" class="label text-base-content/60 py-0 text-xs font-semibold">
 						Date From
 					</label>
 					<input
@@ -277,7 +277,7 @@
 					/>
 				</div>
 				<div class="flex flex-col gap-1">
-					<label for="date-to" class="label py-0 text-xs font-semibold text-base-content/60">
+					<label for="date-to" class="label text-base-content/60 py-0 text-xs font-semibold">
 						Date To
 					</label>
 					<input
@@ -292,7 +292,7 @@
 				<div class="flex flex-col gap-1 sm:col-span-2">
 					<label
 						for="payee-narration"
-						class="label py-0 text-xs font-semibold text-base-content/60"
+						class="label text-base-content/60 py-0 text-xs font-semibold"
 					>
 						Payee / Narration
 					</label>
@@ -307,7 +307,7 @@
 
 				<!-- Account -->
 				<div class="flex flex-col gap-1 sm:col-span-2">
-					<label for="account" class="label py-0 text-xs font-semibold text-base-content/60">
+					<label for="account" class="label text-base-content/60 py-0 text-xs font-semibold">
 						Account
 					</label>
 					<input
@@ -321,7 +321,7 @@
 
 				<!-- Commodity -->
 				<div class="flex flex-col gap-1 sm:col-span-2">
-					<label for="commodity" class="label py-0 text-xs font-semibold text-base-content/60">
+					<label for="commodity" class="label text-base-content/60 py-0 text-xs font-semibold">
 						Commodity
 					</label>
 					<input
@@ -336,7 +336,7 @@
 				<!-- Extra filters -->
 				{#if extraFilters.length > 0}
 					<div class="flex flex-wrap items-center gap-2 sm:col-span-2">
-						<span class="text-xs font-semibold text-base-content/60">And also</span>
+						<span class="text-base-content/60 text-xs font-semibold">And also</span>
 						{#each extraFilters as filter, i (i)}
 							<button
 								type="button"
@@ -354,7 +354,7 @@
 
 				<!-- Amount -->
 				<div class="flex flex-col gap-1 sm:col-span-2">
-					<label for="amount-value" class="label py-0 text-xs font-semibold text-base-content/60">
+					<label for="amount-value" class="label text-base-content/60 py-0 text-xs font-semibold">
 						Amount
 					</label>
 					<div class="flex gap-2">
@@ -376,7 +376,7 @@
 
 				<!-- Generated query preview -->
 				<div class="sm:col-span-2">
-					<code class="block rounded bg-base-200 px-2 py-1 text-xs text-base-content/60 break-all">
+					<code class="bg-base-200 text-base-content/60 block rounded px-2 py-1 text-xs break-all">
 						{generatedQuery}
 					</code>
 				</div>
@@ -391,7 +391,7 @@
 						Search
 					</button>
 					{#if error}
-						<span class="text-sm text-error">{error}</span>
+						<span class="text-error text-sm">{error}</span>
 					{/if}
 				</div>
 			</div>
@@ -399,26 +399,28 @@
 	</div>
 
 	<!-- Results -->
-	<section class="grow overflow-y-auto touch-pan-y px-2 py-2">
+	<section class="grow touch-pan-y overflow-y-auto px-2 py-2">
 		{#if isLoading}
 			<div class="flex justify-center py-8">
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if queryErrors.length > 0}
-			<div class="rounded-lg border border-error bg-error/10 p-3 flex flex-col gap-1">
+			<div class="border-error bg-error/10 flex flex-col gap-1 rounded-lg border p-3">
 				{#each queryErrors as err}
-					<div class="text-error text-sm font-mono">
-						{#if err.line}<span class="opacity-60">
+					<div class="text-error font-mono text-sm">
+						{#if err.line}
+							<span class="opacity-60">
 								{err.severity}
 								{err.line}:{err.column} —
-							</span>{/if}{err.message}
+							</span>
+						{/if}{err.message}
 					</div>
 				{/each}
 			</div>
 		{:else if !hasSearched}
-			<div class="py-8 text-center text-base-content/50 text-sm">Set filters and click Search.</div>
+			<div class="text-base-content/50 py-8 text-center text-sm">Set filters and click Search.</div>
 		{:else if rows.length === 0}
-			<div class="py-8 text-center text-base-content/50 text-sm">No results.</div>
+			<div class="text-base-content/50 py-8 text-center text-sm">No results.</div>
 		{:else}
 			<div class="flex flex-col">
 				{#each visibleXacts as xact, i (xact.id ?? (xact.date ?? '') + (xact.payee ?? ''))}

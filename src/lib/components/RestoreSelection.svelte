@@ -65,8 +65,8 @@
 							<span class="block text-xs">not in this source</span>
 						{:else if section === 'device' && peersInFile > 0}
 							<span class="block text-xs opacity-60">
-								trusted devices: {peersInFile} in this file, {peersToAdd ?? '…'} to add. Only restore
-								a file you trust
+								trusted devices: {peersInFile} in this file, {peersToAdd ?? '…'} to add. Only
+								restore a file you trust
 							</span>
 						{:else if section === 'credentials' && credentials.length > 0}
 							<span class="block text-xs opacity-60">

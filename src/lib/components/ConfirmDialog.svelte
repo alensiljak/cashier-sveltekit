@@ -25,9 +25,9 @@
 		</article>
 		<footer class="flex justify-end gap-4">
 			<button type="button" class="btn btn-ghost" onclick={() => (open = false)}>Cancel</button>
-			<button type="button" class="btn btn-primary text-primary-content" onclick={confirm}
-				>OK</button
-			>
+			<button type="button" class="btn btn-primary text-primary-content" onclick={confirm}>
+				OK
+			</button>
 		</footer>
 	</div>
 </dialog>

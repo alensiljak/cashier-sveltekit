@@ -168,14 +168,14 @@
 <main class="flex h-screen flex-col">
 	<Toolbar title="Full-Text Search">
 		{#snippet actions()}
-		<HelpButton topic="full-text-search" />
+			<HelpButton topic="full-text-search" />
 		{/snippet}
 	</Toolbar>
 	<!-- search toolbar: short debounce so fast typing feels responsive since -->
 	<!-- filtering runs against an in-memory file cache, not disk -->
 	<SearchToolbar focus {onSearch} delay={200} value={$SearchTermStore} />
 
-	<div class="flex-1 overflow-y-auto touch-pan-y px-1">
+	<div class="flex-1 touch-pan-y overflow-y-auto px-1">
 		{#if !filesLoaded}
 			<div class="flex h-full flex-col items-center justify-center gap-2">
 				<span class="loading loading-spinner loading-lg"></span>
@@ -208,21 +208,21 @@
 					role="listitem"
 				>
 					<div class="flex items-center justify-between gap-2">
-						<span class="text-sm font-medium truncate">
+						<span class="truncate text-sm font-medium">
 							{#each highlight(match.path, highlightValues) as segment, i (i)}
 								{#if segment.hit}
-									<mark class="bg-primary/40 text-inherit rounded-none">{segment.text}</mark>
+									<mark class="bg-primary/40 rounded-none text-inherit">{segment.text}</mark>
 								{:else}
 									{segment.text}
 								{/if}
 							{/each}
 						</span>
-						<span class="text-xs opacity-50 whitespace-nowrap">{match.line}:{match.col}</span>
+						<span class="text-xs whitespace-nowrap opacity-50">{match.line}:{match.col}</span>
 					</div>
-					<div class="font-mono text-xs opacity-80 truncate">
+					<div class="truncate font-mono text-xs opacity-80">
 						{#each highlight(match.text, highlightValues) as segment, i (i)}
 							{#if segment.hit}
-								<mark class="bg-primary/40 text-inherit rounded-none">{segment.text}</mark>
+								<mark class="bg-primary/40 rounded-none text-inherit">{segment.text}</mark>
 							{:else}
 								{segment.text}
 							{/if}

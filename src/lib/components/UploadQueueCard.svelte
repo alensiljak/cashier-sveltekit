@@ -88,7 +88,7 @@
 		</div>
 
 		{#if !count}
-			<p class="text-xs text-base-content/60">Nothing is waiting.</p>
+			<p class="text-base-content/60 text-xs">Nothing is waiting.</p>
 		{:else}
 			{#if queue.snapshots.length}
 				<p class="text-xs">
@@ -103,16 +103,16 @@
 				{#each queue.waiting as store (store.kind)}
 					<h3 class="pt-2 text-xs font-semibold">{kindLabels[store.kind]}</h3>
 					{#if store.comparison}
-						<p class="text-xs text-base-content/60">
+						<p class="text-base-content/60 text-xs">
 							A device was removed. The next upload checks the storage and sends what it lacks.
 						</p>
 					{/if}
 					{#if store.wholeState}
-						<p class="text-xs text-base-content/60">
+						<p class="text-base-content/60 text-xs">
 							Everything is uploaded again, as the data was reset.
 						</p>
 					{:else if !store.changes.length && !store.comparison}
-						<p class="text-xs text-base-content/60">Changes with no record to show.</p>
+						<p class="text-base-content/60 text-xs">Changes with no record to show.</p>
 					{/if}
 					<ul class="space-y-1 pt-1">
 						{#each store.changes.slice(0, SHOWN) as change (change.id)}
@@ -125,7 +125,7 @@
 						{/each}
 					</ul>
 					{#if store.changes.length > SHOWN}
-						<p class="text-xs text-base-content/60">and {store.changes.length - SHOWN} more</p>
+						<p class="text-base-content/60 text-xs">and {store.changes.length - SHOWN} more</p>
 					{/if}
 				{/each}
 				{#if queue.snapshots.length}
@@ -136,7 +136,7 @@
 						{/each}
 					</ul>
 					{#if queue.snapshots.length > SHOWN}
-						<p class="text-xs text-base-content/60">and {queue.snapshots.length - SHOWN} more</p>
+						<p class="text-base-content/60 text-xs">and {queue.snapshots.length - SHOWN} more</p>
 					{/if}
 				{/if}
 			</details>
@@ -145,7 +145,7 @@
 		{#if queue.error}
 			<p class="text-error text-xs">The last upload failed: {queue.error}</p>
 		{/if}
-		<p class="text-xs text-base-content/60">
+		<p class="text-base-content/60 text-xs">
 			{#if !auto}
 				Automatic upload is off.
 			{:else if delay === 0}

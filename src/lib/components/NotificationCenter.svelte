@@ -203,7 +203,9 @@
 						<div class="min-w-0 flex-1">
 							<p class="text-sm font-semibold wrap-break-word">{notice.title}</p>
 							{#if notice.detail}
-								<p class="text-xs wrap-break-word whitespace-pre-line opacity-70">{notice.detail}</p>
+								<p class="text-xs wrap-break-word whitespace-pre-line opacity-70">
+									{notice.detail}
+								</p>
 							{/if}
 							{#if notice.link || notice.action}
 								<div class="flex justify-end gap-2 pt-1">
@@ -233,7 +235,11 @@
 				<button type="button" class="btn btn-ghost btn-sm" onclick={close}>Close</button>
 			</div>
 		</div>
-		<button type="button" class="modal-backdrop" aria-label="Close notifications" onclick={close}
+		<button
+			type="button"
+			class="modal-backdrop"
+			aria-label="Close notifications"
+			onclick={close}
 		></button>
 	</div>
 {/if}

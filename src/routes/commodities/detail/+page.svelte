@@ -368,7 +368,7 @@
 			/>
 		{/snippet}
 	</Toolbar>
-	<section class="flex-1 overflow-y-auto touch-pan-y p-4">
+	<section class="flex-1 touch-pan-y overflow-y-auto p-4">
 		{#if !dataLoaded}
 			<div class="flex h-full items-center justify-center">
 				<span class="loading loading-spinner loading-lg"></span>
@@ -390,7 +390,7 @@
 
 			<!-- Last price box -->
 			{#if lastPrice}
-				<div class="mx-auto max-w-2xl mt-4 overflow-hidden rounded-xl bg-base-100 shadow">
+				<div class="bg-base-100 mx-auto mt-4 max-w-2xl overflow-hidden rounded-xl shadow">
 					<div class="flex items-center justify-between px-4 py-3">
 						<span class="text-sm font-medium opacity-50">Last price</span>
 						<div class="text-right">
@@ -409,12 +409,12 @@
 
 			<!-- Yield (TTM) box — linked via isin/ticker metadata when declared -->
 			{#if securityYield}
-				<div class="mx-auto max-w-2xl mt-4 overflow-hidden rounded-xl bg-base-100 shadow">
+				<div class="bg-base-100 mx-auto mt-4 max-w-2xl overflow-hidden rounded-xl shadow">
 					<div class="flex items-center justify-between px-4 py-3">
 						<span class="text-sm font-medium opacity-50">Yield (TTM)</span>
 						<span class="font-mono font-semibold">{securityYield.yieldPct}</span>
 					</div>
-					<div class="flex items-center justify-between border-t border-base-content/10 px-4 py-2">
+					<div class="border-base-content/10 flex items-center justify-between border-t px-4 py-2">
 						<span class="text-xs opacity-40">Linked by</span>
 						<span class="text-xs opacity-60">
 							{securityYield.matchedBy === 'symbol'
@@ -427,14 +427,14 @@
 					</div>
 				</div>
 			{:else if yieldError}
-				<div class="mx-auto max-w-2xl mt-4 overflow-hidden rounded-xl bg-base-100 shadow px-4 py-3">
-					<span class="text-xs text-error">Yield unavailable: {yieldError}</span>
+				<div class="bg-base-100 mx-auto mt-4 max-w-2xl overflow-hidden rounded-xl px-4 py-3 shadow">
+					<span class="text-error text-xs">Yield unavailable: {yieldError}</span>
 				</div>
 			{/if}
 
 			<!-- Metadata table -->
 			{#if visibleMeta(commodity.meta).length > 0}
-				<div class="mx-auto max-w-2xl mt-4 overflow-hidden rounded-xl bg-base-100 shadow">
+				<div class="bg-base-100 mx-auto mt-4 max-w-2xl overflow-hidden rounded-xl shadow">
 					{#each visibleMeta(commodity.meta) as [key, value], i (key)}
 						<div
 							class="flex items-start justify-between px-4 py-3 {i > 0
@@ -450,14 +450,14 @@
 
 			<!-- Price history chart -->
 			{#if pricePoints.length > 0}
-				<div class="mx-auto max-w-2xl mt-6 overflow-hidden rounded-xl bg-base-100 shadow p-3">
-					<p class="text-xs font-medium opacity-50 mb-1 px-1">Price history</p>
+				<div class="bg-base-100 mx-auto mt-6 max-w-2xl overflow-hidden rounded-xl p-3 shadow">
+					<p class="mb-1 px-1 text-xs font-medium opacity-50">Price history</p>
 					<PriceHistoryChart points={pricePoints} priceCurrency={lastPrice?.priceCurrency ?? ''} />
 				</div>
 			{/if}
 
 			<!-- Accounts holding this commodity (live positions only) -->
-			<div class="mx-auto max-w-2xl mt-4 overflow-hidden rounded-xl bg-base-100 shadow">
+			<div class="bg-base-100 mx-auto mt-4 max-w-2xl overflow-hidden rounded-xl shadow">
 				<button
 					class="flex w-full items-center justify-between px-4 py-3"
 					onclick={toggleAccounts}
@@ -471,18 +471,18 @@
 					{/if}
 				</button>
 				{#if accountsOpen}
-					<div class="border-t border-base-content/10 px-4 py-3">
+					<div class="border-base-content/10 border-t px-4 py-3">
 						{#if accountsLoading}
 							<div class="flex justify-center py-2">
 								<span class="loading loading-spinner loading-sm"></span>
 							</div>
 						{:else if accountsError}
-							<span class="text-xs text-error">{accountsError}</span>
+							<span class="text-error text-xs">{accountsError}</span>
 						{:else if accountRows.length === 0}
 							<span class="text-xs opacity-50">No accounts currently hold this commodity</span>
 						{:else}
 							<div class="overflow-x-auto">
-								<table class="table table-sm">
+								<table class="table-sm table">
 									<thead>
 										<tr>
 											<th class="text-xs font-normal opacity-50">Account</th>
@@ -516,7 +516,7 @@
 			</div>
 
 			<!-- Lots (live positions only) -->
-			<div class="mx-auto max-w-2xl mt-4 overflow-hidden rounded-xl bg-base-100 shadow">
+			<div class="bg-base-100 mx-auto mt-4 max-w-2xl overflow-hidden rounded-xl shadow">
 				<button
 					class="flex w-full items-center justify-between px-4 py-3"
 					onclick={toggleLots}
@@ -530,18 +530,18 @@
 					{/if}
 				</button>
 				{#if lotsOpen}
-					<div class="border-t border-base-content/10 px-4 py-3">
+					<div class="border-base-content/10 border-t px-4 py-3">
 						{#if lotsLoading}
 							<div class="flex justify-center py-2">
 								<span class="loading loading-spinner loading-sm"></span>
 							</div>
 						{:else if lotsError}
-							<span class="text-xs text-error">{lotsError}</span>
+							<span class="text-error text-xs">{lotsError}</span>
 						{:else if lots.length === 0}
 							<span class="text-xs opacity-50">No live lots held</span>
 						{:else}
 							<div class="overflow-x-auto">
-								<table class="table table-sm">
+								<table class="table-sm table">
 									<thead>
 										<tr>
 											<th class="text-xs font-normal opacity-50">Date</th>
@@ -555,7 +555,7 @@
 									<tbody>
 										{#each lots as lot}
 											<tr>
-												<td class="whitespace-nowrap text-xs">{lot.date}</td>
+												<td class="text-xs whitespace-nowrap">{lot.date}</td>
 												<td class="text-xs break-all">{lot.account}</td>
 												<td class="text-right text-xs whitespace-nowrap">{lot.quantity}</td>
 												<td class="text-right text-xs whitespace-nowrap">{lot.price}</td>

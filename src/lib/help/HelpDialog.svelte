@@ -15,11 +15,22 @@
 	<div class="modal-box max-h-[80vh] overflow-y-auto">
 		<header class="flex items-center justify-between">
 			<h2 class="text-lg font-bold">Help</h2>
-			<button type="button" class="btn btn-ghost btn-circle btn-sm" onclick={() => (isOpen = false)}>✕</button>
+			<button
+				type="button"
+				class="btn btn-ghost btn-circle btn-sm"
+				onclick={() => (isOpen = false)}
+			>
+				✕
+			</button>
 		</header>
 		<article class="prose prose-sm max-w-none pt-2">
 			{@html html}
 		</article>
 	</div>
-	<button type="button" class="modal-backdrop" aria-label="Close" onclick={() => (isOpen = false)}></button>
+	<button
+		type="button"
+		class="modal-backdrop"
+		aria-label="Close"
+		onclick={() => (isOpen = false)}
+	></button>
 </dialog>

@@ -194,8 +194,8 @@
 
 {#snippet section(title: string, items: CategoryResult[])}
 	{#if items.length > 0}
-		<h3 class="mt-4 mb-1 text-sm font-semibold text-base-content/60">{title}</h3>
-		<div class="flex flex-col divide-y divide-base-200">
+		<h3 class="text-base-content/60 mt-4 mb-1 text-sm font-semibold">{title}</h3>
+		<div class="divide-base-200 flex flex-col divide-y">
 			{#each items as cat}
 				<details class="group">
 					<summary
@@ -204,7 +204,7 @@
 						<span class="text-sm">{cat.name}</span>
 						<span class="flex items-center gap-2">
 							<span class="font-mono text-sm tabular-nums">{fmt(cat.total)}</span>
-							<span class="text-xs text-base-content/40 transition-transform group-open:rotate-90">
+							<span class="text-base-content/40 text-xs transition-transform group-open:rotate-90">
 								▶
 							</span>
 						</span>
@@ -213,7 +213,7 @@
 						{#each cat.accounts as acc}
 							<a
 								href={txSearchUrl(acc.account)}
-								class="flex items-center justify-between rounded px-2 py-1 text-sm hover:bg-base-200"
+								class="hover:bg-base-200 flex items-center justify-between rounded px-2 py-1 text-sm"
 							>
 								<span
 									class="truncate {getAccountColour(acc.account)
@@ -225,7 +225,7 @@
 								<span class="font-mono tabular-nums">{fmt(acc.total)}</span>
 							</a>
 						{:else}
-							<span class="px-2 py-1 text-xs text-base-content/40">No postings.</span>
+							<span class="text-base-content/40 px-2 py-1 text-xs">No postings.</span>
 						{/each}
 					</div>
 				</details>
@@ -237,12 +237,12 @@
 <main class={['flex h-screen flex-col', { 'cursor-wait': isLoading }]}>
 	<Toolbar title="Tax Summary" />
 
-	<div class="flex flex-wrap items-center gap-3 border-b border-base-300 px-4 py-2">
-		<span class="text-sm font-medium text-base-content/60">Year:</span>
+	<div class="border-base-300 flex flex-wrap items-center gap-3 border-b px-4 py-2">
+		<span class="text-base-content/60 text-sm font-medium">Year:</span>
 		<div class="join">
 			<button
 				type="button"
-				class="join-item btn btn-ghost btn-sm border border-base-content/20 px-2"
+				class="join-item btn btn-ghost btn-sm border-base-content/20 border px-2"
 				aria-label="Earlier year"
 				disabled={isLoading}
 				onclick={() => stepYear(-1)}
@@ -261,7 +261,7 @@
 			</select>
 			<button
 				type="button"
-				class="join-item btn btn-ghost btn-sm border border-base-content/20 px-2"
+				class="join-item btn btn-ghost btn-sm border-base-content/20 border px-2"
 				aria-label="Later year"
 				disabled={isLoading || startYear >= latestYear}
 				onclick={() => stepYear(1)}
@@ -269,7 +269,7 @@
 				<ChevronRightIcon size={18} />
 			</button>
 		</div>
-		<span class="text-sm font-medium text-base-content/60">Currency:</span>
+		<span class="text-base-content/60 text-sm font-medium">Currency:</span>
 		<select
 			class="select select-bordered select-sm w-24"
 			bind:value={currency}
@@ -280,11 +280,11 @@
 				<option value={c}>{c}</option>
 			{/each}
 		</select>
-		<span class="text-xs text-base-content/50">{range.from} → {range.to}</span>
+		<span class="text-base-content/50 text-xs">{range.from} → {range.to}</span>
 	</div>
 
 	<section class="mx-auto w-full max-w-2xl grow touch-pan-y overflow-y-auto px-4 py-4">
-		<div class="text-xs text-base-content/50">
+		<div class="text-base-content/50 text-xs">
 			{config.name}
 		</div>
 
@@ -293,15 +293,15 @@
 				<span class="loading loading-spinner loading-md"></span>
 			</div>
 		{:else if error}
-			<div class="rounded-lg border border-error bg-error/10 p-3 font-mono text-sm text-error">
+			<div class="border-error bg-error/10 text-error rounded-lg border p-3 font-mono text-sm">
 				{error}
 			</div>
 		{:else if result}
 			{#if unconverted.length > 0}
-				<div class="mt-3 rounded-lg border border-warning bg-warning/10 p-3 text-sm">
+				<div class="border-warning bg-warning/10 mt-3 rounded-lg border p-3 text-sm">
 					No exchange rate to {currency} found for {unconverted.join(', ')}. Those amounts are shown
-					unconverted, so the totals mix currencies. Add price directives (e.g. {unconverted[0]}
-					→ {currency}) to the book.
+					unconverted, so the totals mix currencies. Add price directives (e.g. {unconverted[0]} →
+					{currency}) to the book.
 				</div>
 			{/if}
 			{@render section(
@@ -320,7 +320,7 @@
 			{/if}
 		{/if}
 
-		<div class="mt-8 border-t border-base-300 pt-4">
+		<div class="border-base-300 mt-8 border-t pt-4">
 			<div class="flex flex-wrap gap-2">
 				<button class="btn btn-sm" onclick={() => (showConfig = !showConfig)}>
 					{showConfig ? 'Hide' : 'Edit'} config
@@ -335,9 +335,10 @@
 			{#if showConfig}
 				<textarea
 					class="textarea textarea-bordered mt-3 h-72 w-full font-mono text-xs"
-					bind:value={configText}></textarea>
+					bind:value={configText}
+				></textarea>
 				{#if configError}
-					<div class="mt-2 text-sm text-error">{configError}</div>
+					<div class="text-error mt-2 text-sm">{configError}</div>
 				{/if}
 				<button class="btn btn-sm btn-primary mt-2" onclick={applyConfigText}>Save config</button>
 			{/if}

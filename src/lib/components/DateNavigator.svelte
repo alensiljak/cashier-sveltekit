@@ -23,14 +23,14 @@
 	}
 </script>
 
-<div class="flex items-center gap-2 border-b border-base-300 px-4 py-2">
+<div class="border-base-300 flex items-center gap-2 border-b px-4 py-2">
 	{#if label}
-		<label for="date-navigator-input" class="text-sm text-base-content/60">{label}</label>
+		<label for="date-navigator-input" class="text-base-content/60 text-sm">{label}</label>
 	{/if}
 	<div class="join">
 		<button
 			type="button"
-			class="join-item btn btn-ghost btn-sm border border-base-content/20 px-2"
+			class="join-item btn btn-ghost btn-sm border-base-content/20 border px-2"
 			{disabled}
 			aria-label="Previous day"
 			onclick={() => shiftDate(-1)}
@@ -47,7 +47,7 @@
 		/>
 		<button
 			type="button"
-			class="join-item btn btn-ghost btn-sm border border-base-content/20 px-2"
+			class="join-item btn btn-ghost btn-sm border-base-content/20 border px-2"
 			{disabled}
 			aria-label="Next day"
 			onclick={() => shiftDate(1)}

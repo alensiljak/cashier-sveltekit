@@ -75,7 +75,7 @@
 <div class="join">
 	<button
 		type="button"
-		class="join-item btn btn-ghost btn-sm border border-base-content/20 px-2"
+		class="join-item btn btn-ghost btn-sm border-base-content/20 border px-2"
 		disabled={!canGoOlder}
 		aria-label="Previous month"
 		onclick={goOlder}
@@ -89,7 +89,7 @@
 	</select>
 	<button
 		type="button"
-		class="join-item btn btn-ghost btn-sm border border-base-content/20 px-2"
+		class="join-item btn btn-ghost btn-sm border-base-content/20 border px-2"
 		disabled={!canGoNewer}
 		aria-label="Next month"
 		onclick={goNewer}

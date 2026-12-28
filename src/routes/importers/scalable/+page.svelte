@@ -175,11 +175,13 @@
 	function fmtDateTime(iso: string | undefined): string {
 		if (!iso) return '';
 		const d = new Date(iso);
-		return Number.isNaN(d.getTime()) ? iso : `${formatDate(d)} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+		return Number.isNaN(d.getTime())
+			? iso
+			: `${formatDate(d)} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 	}
 </script>
 
-<main class="h-screen flex flex-col overflow-hidden">
+<main class="flex h-screen flex-col overflow-hidden">
 	<Toolbar title="Scalable Capital">
 		{#snippet actions()}
 			{#if connected}
@@ -197,14 +199,14 @@
 		{/snippet}
 	</Toolbar>
 
-	<div class="flex-1 overflow-y-auto touch-pan-y p-4 flex flex-col gap-4">
+	<div class="flex flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
 		{#if !connected}
 			<div class="card bg-base-200">
-				<div class="card-body p-4 gap-3">
+				<div class="card-body gap-3 p-4">
 					<p class="text-sm">
 						Not connected to Scalable Capital on this device yet. Run
-						<code class="font-mono text-xs">scripts/scalable_token.py</code> on your computer and paste
-						the tokens on the Importers page first.
+						<code class="font-mono text-xs">scripts/scalable_token.py</code> on your computer and
+						paste the tokens on the Importers page first.
 					</p>
 					<a class="btn btn-primary btn-sm self-start" href="/importers">Go to Importers</a>
 				</div>
@@ -231,29 +233,37 @@
 			{/if}
 
 			{#if overview}
-				<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+				<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 					<div class="card bg-base-200">
-						<div class="card-body p-3 gap-0">
+						<div class="card-body gap-0 p-3">
 							<span class="text-xs opacity-70">Total value</span>
-							<span class="text-lg font-bold">{formatAmount(overview.valuation?.total ?? 0)} EUR</span>
+							<span class="text-lg font-bold">
+								{formatAmount(overview.valuation?.total ?? 0)} EUR
+							</span>
 						</div>
 					</div>
 					<div class="card bg-base-200">
-						<div class="card-body p-3 gap-0">
+						<div class="card-body gap-0 p-3">
 							<span class="text-xs opacity-70">Securities</span>
-							<span class="text-lg font-bold">{formatAmount(overview.valuation?.securities ?? 0)} EUR</span>
+							<span class="text-lg font-bold">
+								{formatAmount(overview.valuation?.securities ?? 0)} EUR
+							</span>
 						</div>
 					</div>
 					<div class="card bg-base-200">
-						<div class="card-body p-3 gap-0">
+						<div class="card-body gap-0 p-3">
 							<span class="text-xs opacity-70">Crypto</span>
-							<span class="text-lg font-bold">{formatAmount(overview.valuation?.crypto ?? 0)} EUR</span>
+							<span class="text-lg font-bold">
+								{formatAmount(overview.valuation?.crypto ?? 0)} EUR
+							</span>
 						</div>
 					</div>
 					<div class="card bg-base-200">
-						<div class="card-body p-3 gap-0">
+						<div class="card-body gap-0 p-3">
 							<span class="text-xs opacity-70">Cash</span>
-							<span class="text-lg font-bold">{formatAmount(cash?.cash?.cashBalance ?? 0)} EUR</span>
+							<span class="text-lg font-bold">
+								{formatAmount(cash?.cash?.cashBalance ?? 0)} EUR
+							</span>
 						</div>
 					</div>
 				</div>
@@ -263,12 +273,17 @@
 
 				{#if overview.performance?.length}
 					<div class="card bg-base-200">
-						<div class="card-body p-4 gap-2">
+						<div class="card-body gap-2 p-4">
 							<span class="font-medium">Performance (simple absolute return)</span>
 							<div class="flex flex-wrap gap-2">
 								{#each overview.performance as p (p.timeframe)}
-									<div class="badge badge-lg {p.simpleAbsoluteReturn >= 0 ? 'badge-success' : 'badge-error'}">
-										{p.timeframe.replaceAll('_', ' ').toLowerCase()}: {fmtPct(p.simpleAbsoluteReturn)}
+									<div
+										class="badge badge-lg {p.simpleAbsoluteReturn >= 0
+											? 'badge-success'
+											: 'badge-error'}"
+									>
+										{p.timeframe.replaceAll('_', ' ').toLowerCase()}:
+										{fmtPct(p.simpleAbsoluteReturn)}
 									</div>
 								{/each}
 							</div>
@@ -279,18 +294,45 @@
 
 			{#if cash}
 				<div class="card bg-base-200">
-					<div class="card-body p-4 gap-2">
+					<div class="card-body gap-2 p-4">
 						<span class="font-medium">Cash &amp; buying power</span>
 						<div class="overflow-x-auto">
-							<table class="table table-sm">
+							<table class="table-sm table">
 								<tbody>
-									<tr><td>Cash balance</td><td class="text-right">{formatAmount(cash.cash?.cashBalance ?? 0)} EUR</td></tr>
-									<tr><td>Buying power</td><td class="text-right">{formatAmount(cash.cash?.buyingPower ?? 0)} EUR</td></tr>
-									<tr><td>Buying power without credit</td><td class="text-right">{formatAmount(cash.cash?.buyingPowerWithoutCredit ?? 0)} EUR</td></tr>
-									<tr><td>Pending buy orders</td><td class="text-right">{formatAmount(cash.cash?.pendingBuyOrdersAmount ?? 0)} EUR</td></tr>
-									<tr><td>Estimated taxes</td><td class="text-right">{formatAmount(cash.cash?.estimatedTaxes ?? 0)} EUR</td></tr>
-									<tr><td>Credit line available</td><td class="text-right">{formatAmount(cash.credit?.availableCreditLine ?? 0)} EUR</td></tr>
-									<tr><td>Loaned</td><td class="text-right">{formatAmount(cash.credit?.loaned ?? 0)} EUR</td></tr>
+									<tr>
+										<td>Cash balance</td>
+										<td class="text-right">{formatAmount(cash.cash?.cashBalance ?? 0)} EUR</td>
+									</tr>
+									<tr>
+										<td>Buying power</td>
+										<td class="text-right">{formatAmount(cash.cash?.buyingPower ?? 0)} EUR</td>
+									</tr>
+									<tr>
+										<td>Buying power without credit</td>
+										<td class="text-right">
+											{formatAmount(cash.cash?.buyingPowerWithoutCredit ?? 0)} EUR
+										</td>
+									</tr>
+									<tr>
+										<td>Pending buy orders</td>
+										<td class="text-right">
+											{formatAmount(cash.cash?.pendingBuyOrdersAmount ?? 0)} EUR
+										</td>
+									</tr>
+									<tr>
+										<td>Estimated taxes</td>
+										<td class="text-right">{formatAmount(cash.cash?.estimatedTaxes ?? 0)} EUR</td>
+									</tr>
+									<tr>
+										<td>Credit line available</td>
+										<td class="text-right">
+											{formatAmount(cash.credit?.availableCreditLine ?? 0)} EUR
+										</td>
+									</tr>
+									<tr>
+										<td>Loaned</td>
+										<td class="text-right">{formatAmount(cash.credit?.loaned ?? 0)} EUR</td>
+									</tr>
 								</tbody>
 							</table>
 						</div>
@@ -300,10 +342,10 @@
 
 			{#if holdings.length}
 				<div class="card bg-base-200">
-					<div class="card-body p-4 gap-2">
+					<div class="card-body gap-2 p-4">
 						<span class="font-medium">Holdings ({holdings.length})</span>
 						<div class="overflow-x-auto">
-							<table class="table table-sm">
+							<table class="table-sm table">
 								<thead>
 									<tr>
 										<th>Name</th>
@@ -323,9 +365,15 @@
 											<td class="font-mono text-xs">{h.isin}</td>
 											<td class="text-right">{h.position?.filled ?? 0}</td>
 											<td class="text-right">{formatAmount(h.currentQuote?.midPrice ?? 0)}</td>
-											<td class="text-right">{formatAmount(h.valuation ?? 0)} {h.valuationCurrency ?? ''}</td>
+											<td class="text-right">
+												{formatAmount(h.valuation ?? 0)} {h.valuationCurrency ?? ''}
+											</td>
 											<td class="text-right">{formatAmount(h.fifoPrice ?? 0)}</td>
-											<td class="text-right {gain !== null && gain < 0 ? 'text-error' : 'text-success'}">
+											<td
+												class="text-right {gain !== null && gain < 0
+													? 'text-error'
+													: 'text-success'}"
+											>
 												{gain === null ? '' : formatAmount(gain)}
 											</td>
 										</tr>
@@ -338,10 +386,12 @@
 			{/if}
 
 			<div class="card bg-base-200">
-				<div class="card-body p-4 gap-2">
+				<div class="card-body gap-2 p-4">
 					<div class="flex flex-wrap items-center gap-2">
 						<span class="font-medium">Transactions</span>
-						<span class="text-xs opacity-60">{filteredTxs.length} of {totalCount || transactions.length}</span>
+						<span class="text-xs opacity-60">
+							{filteredTxs.length} of {totalCount || transactions.length}
+						</span>
 						<span class="flex-1"></span>
 						<select class="select select-bordered select-xs" bind:value={kindFilter}>
 							<option value="">All kinds</option>
@@ -360,23 +410,35 @@
 							{const amount = $derived(txAmount(t))}
 							<div>
 								<button
-									class="flex w-full items-center gap-2 py-2 text-left hover:bg-base-300 rounded px-1"
+									class="hover:bg-base-300 flex w-full items-center gap-2 rounded px-1 py-2 text-left"
 									onclick={() => toggleTx(t)}
 								>
-									<span class="text-xs opacity-60 w-24 shrink-0">{fmtDateTime(t.lastEventAt).split(' ')[0]}</span>
-									<span class="flex-1 min-w-0 truncate text-sm">{t.description}</span>
-									<span class="badge badge-sm badge-outline">{t.category.replaceAll('_', ' ').toLowerCase()}</span>
-									<span class="text-sm shrink-0 {amount !== null && amount < 0 ? 'text-error' : 'text-success'}">
-										{amount === null ? '' : `${amount >= 0 ? '+' : ''}${formatAmount(amount)} ${t.currency}`}
+									<span class="w-24 shrink-0 text-xs opacity-60">
+										{fmtDateTime(t.lastEventAt).split(' ')[0]}
+									</span>
+									<span class="min-w-0 flex-1 truncate text-sm">{t.description}</span>
+									<span class="badge badge-sm badge-outline">
+										{t.category.replaceAll('_', ' ').toLowerCase()}
+									</span>
+									<span
+										class="text-sm shrink-0 {amount !== null && amount < 0
+											? 'text-error'
+											: 'text-success'}"
+									>
+										{amount === null
+											? ''
+											: `${amount >= 0 ? '+' : ''}${formatAmount(amount)} ${t.currency}`}
 									</span>
 								</button>
 								{#if openTxId === t.id}
 									<div class="px-2 pb-2">
-										<div class="text-xs opacity-70 mb-1">
+										<div class="mb-1 text-xs opacity-70">
 											{t.status} · {t.id} · {t.kind}{t.isCancellation ? ' · cancellation' : ''}
 										</div>
 										{#if txDetails[t.id]}
-											<pre class="text-xs overflow-x-auto bg-base-300 rounded p-2 max-h-72 overflow-y-auto">{JSON.stringify(txDetails[t.id], null, 2)}</pre>
+											<pre
+												class="bg-base-300 max-h-72 overflow-x-auto overflow-y-auto rounded p-2 text-xs"
+												>{JSON.stringify(txDetails[t.id], null, 2)}</pre>
 										{:else}
 											<span class="loading loading-spinner loading-xs"></span>
 										{/if}
@@ -385,7 +447,7 @@
 							</div>
 						{/each}
 						{#if !filteredTxs.length}
-							<p class="text-sm opacity-60 py-2">No transactions loaded yet.</p>
+							<p class="py-2 text-sm opacity-60">No transactions loaded yet.</p>
 						{/if}
 					</div>
 					{#if nextCursor}

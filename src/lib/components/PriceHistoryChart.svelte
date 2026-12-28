@@ -30,7 +30,15 @@
 
 	let { points, priceCurrency }: Props = $props();
 
-	Chart.register(LineController, LineElement, PointElement, CategoryScale, LinearScale, Tooltip, Filler);
+	Chart.register(
+		LineController,
+		LineElement,
+		PointElement,
+		CategoryScale,
+		LinearScale,
+		Tooltip,
+		Filler
+	);
 
 	const SPANS: { label: string; days: number | null }[] = [
 		{ label: '1d', days: 1 },
@@ -140,7 +148,7 @@
 </script>
 
 <!-- Timespan selector -->
-<div class="flex justify-end gap-1 mb-2 px-1">
+<div class="mb-2 flex justify-end gap-1 px-1">
 	{#each SPANS as span, i (span.label)}
 		<button
 			class="btn btn-xs {i === selectedSpanIdx ? 'btn-primary' : 'btn-ghost opacity-50'}"
@@ -154,7 +162,7 @@
 <!-- Chart area -->
 <div class="relative w-full" style="height: 220px">
 	{#if filtered.length === 0}
-		<div class="flex h-full items-center justify-center opacity-40 text-sm">
+		<div class="flex h-full items-center justify-center text-sm opacity-40">
 			No price data for this period
 		</div>
 	{:else}

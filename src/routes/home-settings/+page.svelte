@@ -56,7 +56,7 @@
 	<DragReorderList
 		bind:items
 		getLabel={(item) => cardLabels[item.name] ?? item.name}
-		class="space-y-2 p-1 max-w-6xl mx-auto overflow-y-auto"
+		class="mx-auto max-w-6xl space-y-2 overflow-y-auto p-1"
 	>
 		{#snippet row(item)}
 			<span class="grow">{cardLabels[item.name] ?? item.name}</span>
