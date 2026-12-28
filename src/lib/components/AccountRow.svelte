@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Account } from '#lib/data/model';
 	import { getBarWidth } from '#lib/utils/barWidthCalculator';
+	import AccountNameLines from './AccountNameLines.svelte';
 	import MultiCurrencyBalance from './MultiCurrencyBalance.svelte';
 
 	type Props = {
@@ -12,8 +13,6 @@
 	};
 	let { account, balancesLoaded, maxBalance, compact = false, onclick }: Props = $props();
 
-	const namespace = $derived(account.getParentName());
-	const leafName = $derived(account.getAccountName());
 	const isGrayed = $derived(account.exists === false);
 	const quantity = $derived(account.balance?.quantity as number);
 
@@ -36,10 +35,7 @@
 	onkeydown={(e) => e.key === 'Enter' && onclick?.(account.name)}
 >
 	<div class="mr-1 flex min-w-0 grow flex-col">
-		{#if namespace && !compact}
-			<small class="text-base-content/50 truncate leading-tight">{namespace}</small>
-		{/if}
-		<span class={`truncate ${namespace && !compact ? 'ml-2' : ''}`}>{leafName}</span>
+		<AccountNameLines name={account.name} {compact} />
 	</div>
 	<MultiCurrencyBalance
 		balances={account.balances}

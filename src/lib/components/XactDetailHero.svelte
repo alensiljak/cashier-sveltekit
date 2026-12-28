@@ -8,6 +8,7 @@
 		getReadableDate
 	} from '#lib/utils/formatter';
 	import { DateFormatStore } from '#lib/data/mainStore';
+	import AccountNameLines from './AccountNameLines.svelte';
 	import WarningTriangleIcon from './WarningTriangleIcon.svelte';
 
 	interface Props {
@@ -25,7 +26,10 @@
      dominant element, narration sits on its own muted line below it, and
      account names remain tappable (matching the app-wide `link link-primary`
      convention) so this replaces the separate "Payee:"/"Accounts:" list
-     that used to duplicate this same information below the buttons. -->
+     that used to duplicate this same information below the buttons.
+     Postings follow the Account Groups convention (shared AccountNameLines
+     control): parent account small and muted above, main account on the same
+     line as the amount, which is anchored to the bottom of the row. -->
 <article class="bg-base-100 space-y-3 rounded-lg p-4">
 	<div>
 		<time class="font-mono text-sm tracking-wide opacity-60">
@@ -55,50 +59,34 @@
 	<div class="border-base-content/20 border-t"></div>
 
 	{#if xact.postings}
-		<div class="space-y-2.5 font-mono text-sm">
+		<div class="space-y-2.5 font-mono">
 			{#each xact.postings as posting (posting)}
 				{const cost = $derived(formatPostingCost(posting))}
 				{const price = $derived(formatPostingPrice(posting))}
-				{const sep = $derived(posting.account.lastIndexOf(':'))}
-				<div class="space-y-0.5">
-					<button
-						type="button"
-						class="flex w-full min-w-0 items-baseline text-left"
-						disabled={!onAccountClick}
-						onclick={() => onAccountClick?.(posting)}
-					>
-						{#if sep === -1}
-							<span class="underline decoration-current/50 {getAccountColour(posting.account)}">
-								{posting.account}
-							</span>
-						{:else}
-							<span
-								class="min-w-0 shrink overflow-hidden text-ellipsis whitespace-nowrap opacity-85 {getAccountColour(
-									posting.account
-								)}"
-							>
-								{posting.account.slice(0, sep + 1)}
-							</span><span
-								class="shrink-0 whitespace-nowrap underline decoration-current/50 {getAccountColour(
-									posting.account
-								)}"
-							>
-								{posting.account.slice(sep + 1)}
-							</span>
-						{/if}
-					</button>
-					<div class="flex flex-row items-baseline justify-end gap-3">
+				<button
+					type="button"
+					class="flex w-full min-w-0 items-end gap-2 text-left"
+					disabled={!onAccountClick}
+					onclick={() => onAccountClick?.(posting)}
+				>
+					<span class="mr-1 flex min-w-0 grow flex-col">
+						<AccountNameLines
+							name={posting.account}
+							leafClass="underline decoration-current/50 {getAccountColour(posting.account)}"
+						/>
+					</span>
+					<span class="flex shrink-0 flex-row items-baseline gap-3">
 						{#if cost}
 							<data class="font-mono text-xs opacity-45">{cost}</data>
 						{/if}
 						{#if price}
 							<data class="font-mono text-xs opacity-45">{price}</data>
 						{/if}
-						<data class={`text-base ${getAmountColour(posting.amount as number)}`}>
+						<data class="text-base {getAmountColour(posting.amount as number)}">
 							{posting.amount} {posting.currency}
 						</data>
-					</div>
-				</div>
+					</span>
+				</button>
 			{/each}
 		</div>
 	{/if}
