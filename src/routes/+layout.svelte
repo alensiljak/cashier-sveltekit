@@ -47,6 +47,13 @@
 		// Other tabs changed .bean files: show the stale indicator (see services/opfsChangeNotice.ts).
 		const stopOpfsWatch = markStaleOnOpfsChanges();
 
+		// Expose read-only page tools to browser AI agents via WebMCP (experimental;
+		// no-op in browsers without the API). The tools load the ledger on demand,
+		// so they do not wait for app initialization.
+		void import('#lib/services/webmcp')
+			.then(({ registerWebMcpTools }) => registerWebMcpTools())
+			.catch((err) => console.error('WebMCP tool registration failed:', err));
+
 		// Surface otherwise-silent failures (e.g. the sync/beancount redirect bug)
 		// loudly in the console instead of letting them fail invisibly.
 		window.addEventListener('error', (event) => {

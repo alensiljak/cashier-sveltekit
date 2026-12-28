@@ -554,7 +554,7 @@
 	</button>
 
 	<button
-		class="btn h-14 col-span-2 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn col-span-2 h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('0')}
 	>
 		0
