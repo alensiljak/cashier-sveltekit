@@ -56,7 +56,7 @@
 				<WarningTriangleIcon class="inline-block size-4 align-text-bottom" />
 			{/if}
 			{xact.payee || xact.note}{#if xact.payee && xact.note}
-				<span class="opacity-50"> · {xact.note}</span>
+				<span class="opacity-50">{' · '}{xact.note}</span>
 			{/if}
 			{#if badge}
 				<span

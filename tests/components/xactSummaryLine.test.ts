@@ -16,10 +16,7 @@ const props = {
 };
 
 const description = () =>
-	document
-		.querySelector('.min-w-0.pl-6')
-		?.textContent?.replace(/\s+/g, ' ')
-		.trim();
+	document.querySelector('.min-w-0.pl-6')?.textContent?.replace(/\s+/g, ' ').trim();
 
 describe('XactSummaryLine description separator', () => {
 	it('separates payee and narration with a spaced dot', () => {
