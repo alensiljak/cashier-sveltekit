@@ -98,10 +98,13 @@
 							{#if price}
 								<data class="font-mono text-xs opacity-45">{price}</data>
 							{/if}
-							<data class={getAmountColour(posting.amount as number)}>
-								{formatNumbers ? formatAmount(posting.amount as number) : posting.amount}
-								{posting.currency}
-							</data>
+							{#if posting.amount != null}
+								<data class={getAmountColour(posting.amount as number)}>
+									{formatNumbers ? formatAmount(posting.amount as number) : posting.amount}
+									{posting.currency}
+								</data>
+							{/if}
+							<!-- elided amount (auto-balance): account name only, as in the beancount source -->
 						</div>
 					</div>
 				{/each}

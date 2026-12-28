@@ -7,11 +7,13 @@
 ## Goals / Non-Goals
 
 **Goals:**
+
 - A single, revertible integration point on the `/journal` page.
 - A pure, synchronously testable shape classifier and shortening helper.
 - Compact templates that reuse existing formatting utilities (`formatAmount`, flag icon, badge markup patterns).
 
 **Non-Goals:**
+
 - Modifying `JournalXactRow.svelte` or any of its other consumers.
 - Resolving elided amounts through the ledger engine (WASM) — null amounts simply fall back.
 - Amount colouring semantics for compact rows, account aliases, currency-aware leaf shortening.
@@ -53,16 +55,28 @@ The compact templates reproduce the small header block (date, `!` flag icon, pay
 ### 5. Layout of the compact templates
 
 ```
-From → To (1:1)                    Split (1:n)
--------------------                -------------------
-2026-12-28  Payee · note           2026-12-28  Payee · note
-  From Bank:Checking                 From Salary
-  To Groceries:Milk    4.50 USD     To Bank:Checking   3100.00 USD
-                                    To Tax              400.00 USD
+Simple (1 From, 1 To)               Split (1 From, n To)
+---------------------               ---------------------
+2026-12-28  Payee · note  -4.50 USD  2026-12-28  Payee · note
+  Groceries:Milk                      Groceries      27.80 EUR  (green)
+  Bank:Checking                       Transport      14.50 EUR  (green)
+                                      Bank:Checking  -42.30 EUR  (red)
+
+Mirror (n From, 1 To)
+---------------------
+2026-12-28  Payee · note
+  Savings      70.00 EUR  (green)
+  Wallet      -50.00 EUR  (red)
+  Checking    -20.00 EUR  (red)
 ```
 
-- From → To: two indented lines (or one line if it fits); the amount appears once, right-aligned, absolute value, on the destination line. Mirror split lists sources with amounts and names the single destination without one.
-- Amounts use `formatAmount` and existing colour utilities where they apply unchanged; compact-row colour semantics are deferred (see Open Questions).
+- One rule for all compact rows: destination (To) accounts on top, source (From) accounts at the bottom, no labels or arrows.
+- Split and mirror rows: every line shows its amount, signed as stored and coloured by sign (`getAmountColour`: red negative, green positive), exactly as the full rendering shows each posting. No blank amount rows — blank rows were found confusing in review.
+- Simple rows (1x1): the lines stay account-only; the header carries the flow amount once, home-card style — `XactAugmenter.calculateXactAmount` + `getXactAmountColour` (signed; red money out, green money in, yellow transfers between own accounts). Keeping the amount out of the lines avoids the mirrored -X/+X redundancy. A one-line `Source --> Destination` form was tried and rejected: account names do not fit on one line on phone screens (verified at 390px viewport).
+- Amounts use `formatAmount` (line amounts up to 8 decimals, header 2 as on the home card).
+- Account names in the compact templates are coloured by account type via the existing `getAccountColour` scheme (the Accounts-list colours, also used in XactDetailHero).
+- The journal list's bottom padding (`pb-28`) clears the floating action button so the last row is never covered on phone screens.
+- Follow-up from review: the shared full row (`JournalXactRow`) renders elided (missing) posting amounts as account-name-only — no amount, no currency, as in the beancount source; the adaptive wrapper still delegates all fallback shapes to it.
 - Metadata block renders below, same markup as today.
 
 ## Risks / Trade-offs
@@ -77,5 +91,4 @@ No data or storage changes. Rollback = revert the one-line component swap in `sr
 
 ## Open Questions
 
-- Should the From → To amount carry a colour (e.g. red for money out, green for money in, as the home card does), or stay neutral in v1?
-- Exact spacing/alignment of the From/To lines vs. putting them on one line — settle during implementation with a visual check.
+None — the header-amount colour question was resolved in review: home-card style (signed, flow-coloured).

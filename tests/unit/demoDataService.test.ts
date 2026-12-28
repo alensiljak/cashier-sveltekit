@@ -12,6 +12,7 @@ vi.mock('#lib/services/ledgerReload', () => ({ reloadLedgerFromOpfs: vi.fn(async
 vi.mock('#lib/services/uploadQueue', () => ({ scheduleUpload: vi.fn() }));
 
 import demoDataService from '#lib/services/demoDataService';
+import { classifyXact } from '#lib/utils/xactShape';
 import {
 	DeviceSettingKeys,
 	SettingKeys,
@@ -88,13 +89,20 @@ describe('activateDemoData', () => {
 		expect(await settings.get<string[]>(SettingKeys.forecastAccounts)).toEqual(['Assets:Mine']);
 	});
 
-	it('seeds two local transactions and remembers their IDs', async () => {
+	it('seeds local transactions covering every journal row shape and remembers their IDs', async () => {
 		await demoDataService.activateDemoData();
 
 		const listed = await store.list();
-		expect(listed).toHaveLength(2);
+		expect(listed).toHaveLength(9);
 		const ids = await deviceSettings.get<string[]>(DeviceSettingKeys.demoXactIds);
 		expect(ids?.sort()).toEqual(listed.map((s) => s.id).sort());
+
+		// Every row shape the Device Journal can render appears at least once.
+		const shapes = new Set(listed.map((s) => classifyXact(s.xact)));
+		expect(shapes).toEqual(new Set(['from-to', 'split', 'split-mirror', 'full']));
+
+		// The elided-amount record stays elided (seeded via appendXact, not the booking append).
+		expect(listed.some((s) => s.xact.postings.some((p) => p.amount == null))).toBe(true);
 	});
 
 	it('seeds monthly scheduled transactions due in the next weeks and remembers their IDs', async () => {

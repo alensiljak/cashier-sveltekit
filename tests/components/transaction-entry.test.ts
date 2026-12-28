@@ -157,9 +157,10 @@ describe('transaction entry flow (/tx -> /accounts -> save -> /journal)', () => 
 			expect(rowArticle()?.textContent).toContain(note);
 		});
 		const entry = rowArticle()!;
-		// The account name is split across two spans (for text-truncation), so the
-		// rendered text has a space around the colon that the source name doesn't.
-		expect(entry.textContent).toMatch(/Expenses:\s*Groceries/);
-		expect(entry.textContent).toMatch(/Assets:\s*Bank:Checking/);
+		// the adaptive journal row shortens account names (strips the type prefix) and
+		// shows the home-card style signed flow amount in the header
+		expect(entry.textContent).toMatch(/Groceries/);
+		expect(entry.textContent).toMatch(/Bank:Checking/);
+		expect(entry.textContent).toMatch(/-45\.50/);
 	});
 });

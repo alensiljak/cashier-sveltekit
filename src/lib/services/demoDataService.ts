@@ -54,7 +54,14 @@ const DEMO_FAVOURITE_ACCOUNTS = ['Assets:Bank:Checking', 'Liabilities:CreditCard
 /** Demo accounts included in the financial forecast. */
 const DEMO_FORECAST_ACCOUNTS = ['Assets:Cash:Wallet'];
 
-/** Two recent local (unarchived) transactions, so the Device Journal isn't empty. */
+/**
+ * Recent local (unarchived) transactions, so the Device Journal isn't empty and
+ * every row shape it can render appears at least once: simple one-source /
+ * one-destination rows (payment, transfer, income), splits and mirrored splits,
+ * and the full-detail fallbacks (cost annotation, several currencies, several
+ * sources and destinations). The elided-amount fallback is seeded separately
+ * (see demoElidedXact), because store.append() books text and fills elided amounts in.
+ */
 function demoLocalXacts(): string[] {
 	const day = (offset: number) => {
 		const d = new Date();
@@ -62,9 +69,48 @@ function demoLocalXacts(): string[] {
 		return d.toISOString().slice(0, 10);
 	};
 	return [
-		`${day(1)} * "Corner Cafe" "Coffee"\n  Expenses:Dining    4.50 EUR\n  Assets:Cash:Wallet`,
-		`${day(0)} * "Supermarket" "Groceries"\n  Expenses:Groceries    27.80 EUR\n  Liabilities:CreditCard`
+		// Full detail: several sources and several destinations (all amounts shown, as usual).
+		`${day(8)} * "Daily Errands" "Paid from two accounts"\n  Assets:Bank:Checking    -50.00 EUR\n  Assets:Cash:Wallet    -10.00 EUR\n  Expenses:Groceries    35.00 EUR\n  Expenses:Transport    25.00 EUR`,
+		// Full detail: several currencies in one transaction (each balances separately).
+		`${day(7)} * "Travel" "Trip expenses"\n  Assets:Cash:Travel    -25.00 USD\n  Expenses:Dining    25.00 USD\n  Assets:Bank:Checking    -12.00 EUR\n  Expenses:Transport    12.00 EUR`,
+		// Full detail: cost annotation (investment purchase).
+		`${day(6)} * "Brokerage" "Buy VTI"\n  Assets:Investments:Brokerage:VTI    10 VTI {170.00 EUR}\n  Assets:Investments:Brokerage:Cash-EUR    -1700.00 EUR`,
+		// Mirrored split: several sources, one destination.
+		`${day(4)} * "Cash Consolidation" "Into savings"\n  Assets:Cash:Wallet    -50.00 EUR\n  Assets:Bank:Checking    -20.00 EUR\n  Assets:Bank:Savings    70.00 EUR`,
+		// Split: one payment, several categories.
+		`${day(3)} * "Supermarket" "Weekly shop"\n  Assets:Bank:Checking    -42.30 EUR\n  Expenses:Groceries    27.80 EUR\n  Expenses:Transport    14.50 EUR`,
+		// Simple row: income, money coming in.
+		`${day(2)} * "Employer" "Salary"\n  Income:Salary    -3500.00 EUR\n  Assets:Bank:Checking    3500.00 EUR`,
+		// Simple row: transfer between own accounts.
+		`${day(1)} * "Savings Deposit" "Monthly savings"\n  Assets:Bank:Savings    200.00 EUR\n  Assets:Bank:Checking    -200.00 EUR`,
+		// Simple row: everyday payment, both amounts filled in.
+		`${day(0)} * "Spar" "Groceries"\n  Expenses:Groceries    27.80 EUR\n  Liabilities:CreditCard    -27.80 EUR`
 	];
+}
+
+/**
+ * One record with a truly elided posting amount, seeded via appendXact (as-is):
+ * store.append() parses and books the text, which fills elided amounts in, so the
+ * text route cannot produce this shape. Exercises the journal's full-detail
+ * fallback for missing amounts.
+ */
+function demoElidedXact(): Xact {
+	const d = new Date();
+	d.setDate(d.getDate() - 5);
+	const xact = new Xact();
+	xact.date = d.toISOString().slice(0, 10);
+	xact.payee = 'Corner Cafe';
+	xact.note = 'Coffee';
+	const expense = new Posting();
+	expense.account = 'Expenses:Dining';
+	expense.amount = 4.5;
+	expense.currency = 'EUR';
+	const asset = new Posting();
+	asset.account = 'Assets:Cash:Wallet';
+	asset.currency = 'EUR';
+	// amount deliberately left undefined — elided
+	xact.postings = [expense, asset];
+	return xact;
 }
 
 /** Monthly scheduled transactions, due over the next few weeks, so the scheduled views aren't empty. */
@@ -192,6 +238,8 @@ class DemoDataService {
 		for (const text of demoLocalXacts()) {
 			ids.push((await store.append(text)).id);
 		}
+		// As-is, so the elided amount stays elided (append() would fill it in).
+		ids.push((await store.appendXact(demoElidedXact())).id);
 		await deviceSettings.set(DeviceSettingKeys.demoXactIds, ids);
 	}
 

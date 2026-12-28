@@ -98,15 +98,22 @@ describe('home overview data (demo book)', () => {
 		expect(amount.currency).toBe('EUR');
 	});
 
-	it('the expenses card query returns the current month’s expenses, Groceries included', () => {
+	it('the expenses card query returns the current month’s expenses, Groceries included', async () => {
 		// the ExpensesCard query for the current month
 		const bql = `SELECT account, NUMBER(CONVERT(units(position), "EUR")) AS number WHERE account ~ "^Expenses" AND date >= ${monthStart()} AND date <= ${today()}`;
 		const result = query(bql);
 		const rows = result.rows as [string, number][];
-		const groceries = rows.find((r) => r[0] === 'Expenses:Groceries');
-		expect(groceries, 'Expenses:Groceries row for this month').toBeTruthy();
-		// the seeded Supermarket entry (today) is 27.80 EUR
-		expect(groceries![1]).toBeCloseTo(27.8, 2);
+		const groceries = rows.filter((r) => r[0] === 'Expenses:Groceries');
+		expect(groceries.length, 'Expenses:Groceries rows for this month').toBeGreaterThan(0);
+		// the demo seeds several Groceries entries at day offsets that can cross month
+		// boundaries, so compare against the seeded in-month postings, not a constant
+		const expected = (await store.list())
+			.filter((s) => s.xact.date! >= monthStart() && s.xact.date! <= today())
+			.flatMap((s) => s.xact.postings)
+			.filter((p) => p.account === 'Expenses:Groceries')
+			.reduce((sum, p) => sum + (p.amount ?? 0), 0);
+		const actual = groceries.reduce((sum, r) => sum + Number(r[1]), 0);
+		expect(actual).toBeCloseTo(expected, 2);
 	});
 
 	it('the forecast card has accounts selected (no empty-state)', async () => {

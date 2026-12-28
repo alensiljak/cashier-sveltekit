@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { tick } from 'svelte';
 	import Fab from '#lib/components/FAB.svelte';
-	import JournalXactRow from '#lib/components/JournalXactRow.svelte';
+	import JournalXactRowAdaptive from '#lib/components/JournalXactRowAdaptive.svelte';
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import ToolbarMenuItem from '#lib/components/ToolbarMenuItem.svelte';
 	import { Xact } from '#lib/data/model';
@@ -122,7 +122,7 @@
 	</Toolbar>
 
 	<section
-		class="mx-auto w-full max-w-2xl grow touch-pan-y space-y-2 overflow-y-auto p-1 pb-3"
+		class="mx-auto w-full max-w-2xl grow touch-pan-y space-y-2 overflow-y-auto p-1 pb-28"
 		bind:this={listContainer}
 	>
 		{#if storedXacts.length === 0}
@@ -131,7 +131,7 @@
 			{#each storedXacts as item, i (item.id)}
 				{const from = $derived(foreignOrigin(item.origin))}
 				<div class="px-1 py-1 {i % 2 === 1 ? 'bg-base-200' : ''}">
-					<JournalXactRow
+					<JournalXactRowAdaptive
 						xact={item.xact}
 						badge={from}
 						badgeTitle="Created on another device"
