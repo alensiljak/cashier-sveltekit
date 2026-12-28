@@ -143,7 +143,7 @@
 			onconfirm={onConfirm}
 			oninvalid={() => Notifier.error('The value is not a number!')}
 		/>
-		<div class="my-3 flex gap-2">
+		<div class="mt-5 mb-1 flex gap-2">
 			<button type="button" bind:this={cancelBtn} class="btn btn-outline flex-1" onclick={onCancel}>
 				<XIcon class="h-4 w-4" />
 				Cancel
