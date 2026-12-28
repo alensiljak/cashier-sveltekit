@@ -15,6 +15,7 @@ import { USER_BOOK_FILENAME } from '#lib/constants';
 import { ensureInitialized, createParsedLedger } from './rustledger';
 import { mapDirectiveSpans } from '#lib/rledger/sourceEditor';
 import { getXactStore } from '#lib/storage/xactStoreRegistry';
+import { reloadLedgerFromOpfs } from './ledgerReload';
 
 // interface AccountIndex {
 // 	[key: string]: Account;
@@ -455,7 +456,14 @@ class AppService {
 	 * Stores the user-selected book filename in settings.
 	 */
 	async writeBookFilename(filename: string) {
+		const previous = await settings.get<string>(USER_BOOK_FILENAME);
 		await settings.set(USER_BOOK_FILENAME, filename);
+		// The ledger cache freshness check keys on .bean mtimes and the
+		// working-set hash, not on the book filename — so a changed book must
+		// force a re-parse. Otherwise ensure-loaded keeps serving the cache
+		// built from the previous book and every page silently shows empty
+		// results (no error anywhere).
+		if (previous !== filename) await reloadLedgerFromOpfs();
 	}
 
 	/** The device working set (from the active store) as Beancount text, for export. */

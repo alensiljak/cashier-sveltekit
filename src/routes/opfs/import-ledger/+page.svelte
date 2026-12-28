@@ -7,6 +7,7 @@
 	import ChevronUpIcon from '@lucide/svelte/icons/chevron-up';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import { settings, SettingKeys, deviceSettings, DeviceSettingKeys } from '#lib/settings';
+	import { USER_BOOK_FILENAME } from '#lib/constants';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import FolderApiNotice from '#lib/components/FolderApiNotice.svelte';
 	import {
@@ -402,7 +403,11 @@
 			statusMsg = `Done — ${progress.done} of ${progress.total} file(s) synced.`;
 			logLines = [...logLines, statusMsg];
 
-			if (autoReload) {
+			// Without a linked book the ledger entry point is the working set,
+			// which this sync did not change — reloading would only parse and
+			// cache a book-less ledger, and the cache key does not include the
+			// book filename, so it could be served stale once a book is linked.
+			if (autoReload && (await settings.get<string>(USER_BOOK_FILENAME))) {
 				await reloadLedger();
 			}
 		} catch (e) {

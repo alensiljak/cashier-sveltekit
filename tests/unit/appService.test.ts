@@ -4,7 +4,10 @@
 
 import { Posting, Xact } from '#lib/data/model';
 import appService from '#lib/services/appService';
-import { assert, test } from 'vitest';
+import { reloadLedgerFromOpfs } from '#lib/services/ledgerReload';
+import { assert, expect, test, vi } from 'vitest';
+
+vi.mock('#lib/services/ledgerReload', () => ({ reloadLedgerFromOpfs: vi.fn() }));
 
 test('duplicating xact', () => {
 	const existing = new Xact();
@@ -30,4 +33,21 @@ test('duplicating xact', () => {
 	assert.equal(actual.payee, existing.payee);
 	assert.equal(actual.note, existing.note);
 	assert.deepEqual(actual.postings, existing.postings);
+});
+
+test('writeBookFilename reloads the ledger only when the book changes', async () => {
+	vi.mocked(reloadLedgerFromOpfs).mockClear();
+
+	// First link: no previous book → reload.
+	await appService.writeBookFilename('book-a.bean');
+	expect(reloadLedgerFromOpfs).toHaveBeenCalledTimes(1);
+
+	// Re-saving the same book → no reload.
+	await appService.writeBookFilename('book-a.bean');
+	expect(reloadLedgerFromOpfs).toHaveBeenCalledTimes(1);
+
+	// Changing the book → reload (the cache key does not include the book
+	// filename, so without this the old book's cache would be served stale).
+	await appService.writeBookFilename('book-b.bean');
+	expect(reloadLedgerFromOpfs).toHaveBeenCalledTimes(2);
 });
