@@ -32,6 +32,7 @@
 	 * rounded to DIVISION_DP decimal places; +, - and × are exact.
 	 */
 	import { Big } from 'big.js';
+	import DeleteIcon from '@lucide/svelte/icons/delete';
 
 	/** Decimal places kept for division results (10÷3 → 3.333333). */
 	const DIVISION_DP = 6;
@@ -416,55 +417,58 @@
 <!-- Calculator Buttons -->
 <div class="grid grid-cols-4 gap-2">
 	<button
-		class="btn btn-lg rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
+		class="btn h-14 rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
 		onclick={clear}
 		aria-label="Clear"
 	>
 		AC
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
+		class="btn h-14 rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
 		onclick={() => inputParenthesis('(')}
 		aria-label="Left parenthesis"
 	>
 		(
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
+		class="btn h-14 rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
 		onclick={() => inputParenthesis(')')}
 		aria-label="Right parenthesis"
 	>
 		)
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
+		class="btn h-14 rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
 		onclick={backspace}
 		aria-label="Backspace"
 	>
-		⌫
+		<DeleteIcon class="h-6 w-6" />
 	</button>
 
-	<button
-		class="btn btn-lg bg-primary flex items-center justify-center rounded-lg border border-gray-900 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
+	<!-- Branding only — deliberately not a button: it has no action, so it must
+	     not look tappable, take focus, or join the keyboard focus trap. -->
+	<div
+		class="bg-primary flex h-14 items-center justify-center rounded-lg border border-gray-900 shadow-md"
+		aria-hidden="true"
 	>
-		<img src="/icons/cashier-logo.svg" alt="Cashier Logo" width="32" height="32" />
-	</button>
+		<img src="/icons/cashier-logo.svg" alt="" width="32" height="32" />
+	</div>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
+		class="btn h-14 rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
 		onclick={toggleSign}
 		aria-label="Toggle sign"
 	>
 		+/-
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
+		class="btn h-14 rounded-lg border border-gray-500 bg-gray-300 text-lg font-bold text-gray-800 shadow-md hover:bg-gray-400"
 		onclick={inputPercent}
 		aria-label="Percent"
 	>
 		%
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-orange-600 bg-orange-500 text-xl font-bold text-white shadow-md hover:bg-orange-600"
+		class="btn h-14 rounded-lg border border-orange-600 bg-orange-500 text-xl font-bold text-white shadow-md hover:bg-orange-600"
 		onclick={() => inputOperator('÷')}
 		aria-label="Divide"
 	>
@@ -472,25 +476,25 @@
 	</button>
 
 	<button
-		class="btn btn-lg rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('7')}
 	>
 		7
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('8')}
 	>
 		8
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('9')}
 	>
 		9
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-orange-600 bg-orange-500 text-xl font-bold text-white shadow-md hover:bg-orange-600"
+		class="btn h-14 rounded-lg border border-orange-600 bg-orange-500 text-xl font-bold text-white shadow-md hover:bg-orange-600"
 		onclick={() => inputOperator('×')}
 		aria-label="Multiply"
 	>
@@ -498,25 +502,25 @@
 	</button>
 
 	<button
-		class="btn btn-lg rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('4')}
 	>
 		4
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('5')}
 	>
 		5
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('6')}
 	>
 		6
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-orange-600 bg-orange-500 text-xl font-bold text-white shadow-md hover:bg-orange-600"
+		class="btn h-14 rounded-lg border border-orange-600 bg-orange-500 text-xl font-bold text-white shadow-md hover:bg-orange-600"
 		onclick={() => inputOperator('+')}
 		aria-label="Add"
 	>
@@ -524,25 +528,25 @@
 	</button>
 
 	<button
-		class="btn btn-lg rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('1')}
 	>
 		1
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('2')}
 	>
 		2
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('3')}
 	>
 		3
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-orange-600 bg-orange-500 text-xl font-bold text-white shadow-md hover:bg-orange-600"
+		class="btn h-14 rounded-lg border border-orange-600 bg-orange-500 text-xl font-bold text-white shadow-md hover:bg-orange-600"
 		onclick={() => inputOperator('-')}
 		aria-label="Subtract"
 	>
@@ -550,21 +554,21 @@
 	</button>
 
 	<button
-		class="btn btn-lg col-span-2 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 col-span-2 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={() => inputNumber('0')}
 	>
 		0
 	</button>
 
 	<button
-		class="btn btn-lg rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
+		class="btn h-14 rounded-lg border border-gray-400 bg-gray-200 text-xl font-bold text-gray-800 shadow-md hover:bg-gray-300"
 		onclick={inputDecimal}
 		aria-label="Decimal point"
 	>
 		.
 	</button>
 	<button
-		class="btn btn-lg rounded-lg border border-gray-900 bg-gray-900 text-xl font-bold text-gray-200 shadow-md hover:bg-gray-700"
+		class="btn h-14 rounded-lg border border-gray-900 bg-gray-900 text-xl font-bold text-gray-200 shadow-md hover:bg-gray-700"
 		onclick={handleEquals}
 		aria-label="Equals"
 	>
