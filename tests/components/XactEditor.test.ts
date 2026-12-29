@@ -46,6 +46,7 @@ import XactEditor from '#lib/components/XactEditor.svelte';
 import { selectionMetadata, xact } from '#lib/data/mainStore';
 import { SelectionModeMetadata } from '#lib/settings';
 import { Account } from '#lib/data/model';
+import { loadAccount } from '#lib/services/accountsService';
 import { makeXact } from '../helpers/factories';
 import { navigationMock, resetAppMocks } from '../helpers/renderRoute';
 
@@ -121,6 +122,45 @@ describe('XactEditor', () => {
 		await vi.waitFor(() => {
 			expect(get(selectionMetadata)).toBeUndefined();
 		});
+	});
+
+	it('still applies the picked account when loading it fails (broken-ledger deadlock)', async () => {
+		// A working-set transaction with unopened accounts used to make
+		// loadAccount throw on the ledger's validation errors, dropping the
+		// user's account change. The selection must survive that failure.
+		xact.set(
+			makeXact({
+				postings: [
+					{ account: 'Assets:Investments:Scalable:Cash-EUR', amount: 100, currency: 'EUR' },
+					{ account: 'Income:Investments:Dividend:Scalable:XYZZ', amount: -100, currency: 'EUR' }
+				]
+			})
+		);
+		vi.mocked(loadAccount).mockRejectedValueOnce(
+			new Error('Account Assets:Investments:Scalable:Cash-EUR was never opened')
+		);
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+		const meta = new SelectionModeMetadata();
+		meta.selectionType = 'account';
+		meta.postingIndex = 0;
+		meta.selectedId = 'Assets:Bank:Checking';
+		selectionMetadata.set(meta);
+
+		render(XactEditor);
+
+		await vi.waitFor(() => {
+			expect(get(xact).postings[0].account).toBe('Assets:Bank:Checking');
+		});
+		// falls back to the posting's own currency
+		expect(get(xact).postings[0].currency).toBe('EUR');
+		// the other posting is untouched
+		expect(get(xact).postings[1].account).toBe('Income:Investments:Dividend:Scalable:XYZZ');
+		// the selection mode is reset even on the failure path
+		await vi.waitFor(() => {
+			expect(get(selectionMetadata)).toBeUndefined();
+		});
+		warn.mockRestore();
 	});
 
 	it('adds an empty posting via the add-posting button', async () => {

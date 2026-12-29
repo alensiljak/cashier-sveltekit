@@ -252,13 +252,22 @@ export async function populateAccountBalances(accounts: Account[]) {
 	accounts.forEach((acct) => (acct.balance = getAccountBalance(acct, currency)));
 }
 
-export async function loadAccount(name: string): Promise<Account> {
-	const result = await fullLedgerService.query(`SELECT * FROM accounts WHERE account = '${name}'`);
+export async function loadAccount(
+	name: string,
+	queryFn: QueryFn = async (bql) => fullLedgerService.query(bql)
+): Promise<Account> {
+	const result = await queryFn(`SELECT * FROM accounts WHERE account = '${name}'`);
 
-	// validation
-
-	if (result.errors.length > 0) {
-		throw new Error(result.errors.map((e: any) => e.message).join('; '));
+	// Only genuine query errors (BQL syntax, unknown table/column — these carry no
+	// source file) are fatal here. Ledger-wide validation errors ride along in every
+	// query result (phase "validate"/"parse", with a file and line) — e.g. E1001
+	// "Account ... was never opened" raised by a working-set transaction whose
+	// accounts are not opened in the book. Those must not block reading an account:
+	// the transaction editor relies on this to let the user fix exactly such
+	// transactions by picking a different account.
+	const queryErrors = result.errors.filter((e: any) => !e?.file);
+	if (queryErrors.length > 0) {
+		throw new Error(queryErrors.map((e: any) => e.message).join('; '));
 	}
 	if (result.rows.length === 0) {
 		const account = new Account(name);

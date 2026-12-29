@@ -209,13 +209,23 @@
 					index = getEmptyPostingIndex($xact);
 				}
 
-				// load the account
-				const account = await loadAccount(id);
-				// get the first currency
-				const acctBalance = getAccountBalance(account, defaultCurrency);
+				// The chosen name is known up front; loading the account only adds its
+				// currency. A failure there must not drop the user's selection — e.g.
+				// the ledger carries validation errors from a working-set transaction
+				// whose accounts are not opened in the book. Fall back to the picked
+				// name and the posting's own currency.
+				let accountName = id;
+				let currency = $xact.postings[index].currency ?? defaultCurrency;
+				try {
+					const account = await loadAccount(id);
+					accountName = account.name;
+					currency = getAccountBalance(account, defaultCurrency).currency;
+				} catch (e) {
+					console.warn(`Could not load account "${id}": ${e instanceof Error ? e.message : e}`);
+				}
 
-				$xact.postings[index].account = account.name;
-				$xact.postings[index].currency = acctBalance.currency;
+				$xact.postings[index].account = accountName;
+				$xact.postings[index].currency = currency;
 
 				// todo: validateCurrencies();
 				break;

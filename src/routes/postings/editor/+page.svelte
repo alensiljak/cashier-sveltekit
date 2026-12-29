@@ -31,11 +31,25 @@
 
 			if ($xact.postings[postingIndex]) {
 				const defaultCurrency = await appService.getDefaultCurrency();
-				const account = await loadAccount(accountName);
-				const acctBalance = getAccountBalance(account, defaultCurrency);
+				// The chosen name is known up front; loading the account only adds its
+				// currency. A failure there must not drop the user's selection — e.g.
+				// the ledger carries validation errors from a working-set transaction
+				// whose accounts are not opened in the book. Fall back to the picked
+				// name and the posting's own currency.
+				let name = accountName;
+				let currency = $xact.postings[postingIndex].currency ?? defaultCurrency;
+				try {
+					const account = await loadAccount(accountName);
+					name = account.name;
+					currency = getAccountBalance(account, defaultCurrency).currency;
+				} catch (e) {
+					console.warn(
+						`Could not load account "${accountName}": ${e instanceof Error ? e.message : e}`
+					);
+				}
 
-				$xact.postings[postingIndex].account = account.name;
-				$xact.postings[postingIndex].currency = acctBalance.currency;
+				$xact.postings[postingIndex].account = name;
+				$xact.postings[postingIndex].currency = currency;
 			}
 		}
 	});
