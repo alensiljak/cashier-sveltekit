@@ -90,6 +90,7 @@
 	let diffLoading = $state(false);
 	let diffError = $state('');
 	let diffContainerEl = $state<HTMLElement | null>(null);
+	let scrollContainerEl = $state<HTMLDivElement | null>(null);
 	let currentHunk = $state(0);
 
 	// Index of the first line of each contiguous run of added/removed lines.
@@ -139,6 +140,18 @@
 	$effect(() => {
 		if (diffContainerEl && hunkStarts.length > 0) {
 			scrollToHunk(0);
+		}
+	});
+
+	// The progress indicators and Close button render below the Import button,
+	// possibly outside the visible area — scroll them into view when an import
+	// starts and again when the Close button appears.
+	$effect(() => {
+		const importActive = phase === 'copying' || phase === 'done';
+		const closeShown =
+			phase === 'done' && (autoReload ? reloadPhase === 'done' || reloadPhase === 'error' : true);
+		if ((importActive || closeShown) && scrollContainerEl) {
+			scrollContainerEl.scrollTo({ top: scrollContainerEl.scrollHeight, behavior: 'smooth' });
 		}
 	});
 
@@ -430,7 +443,10 @@
 		{/snippet}
 	</Toolbar>
 
-	<div class="mx-auto flex w-full max-w-2xl flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4">
+	<div
+		bind:this={scrollContainerEl}
+		class="mx-auto flex w-full max-w-2xl flex-1 touch-pan-y flex-col gap-4 overflow-y-auto p-4"
+	>
 		<!-- Folder access API in use; known only after mount -->
 		{#if handleChecked}
 			<FolderApiNotice
