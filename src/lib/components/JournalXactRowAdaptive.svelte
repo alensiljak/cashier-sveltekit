@@ -3,33 +3,47 @@
 	import type { Posting } from '#lib/data/model';
 	import {
 		formatAmount,
+		formatPostingCost,
+		formatPostingPrice,
 		getAccountColour,
 		getAmountColour,
 		getXactAmountColour
 	} from '#lib/utils/formatter';
-	import { classifyXact, shortenAccountName } from '#lib/utils/xactShape';
+	import { classifyXact, hasAnnotation, shortenAccountName } from '#lib/utils/xactShape';
 	import { XactAugmenter } from '#lib/utils/xactAugmenter';
 	import JournalXactRow from './JournalXactRow.svelte';
 	import WarningTriangleIcon from './WarningTriangleIcon.svelte';
 
 	/**
-	 * A journal row drawn with the simplest template that fits the transaction: simple rows
-	 * carry the home-card style flow amount in the header; split and mirror rows list every
-	 * posting with its signed, sign-coloured amount — destinations on top, sources at the
-	 * bottom. Account names are shortened and type-coloured. Every other shape is left to
-	 * `JournalXactRow`.
+	 * A journal row drawn with the simplest template that fits the transaction: clean
+	 * single-currency one-to-one rows carry the home-card style flow amount in the header;
+	 * split and mirror rows — and multi-currency or annotated one-to-one rows, split-style —
+	 * list every posting with its signed, sign-coloured amount and any cost/price annotation
+	 * inline in gray — destinations on top, sources at the bottom. Account names are shortened
+	 * and type-coloured. Every other shape is left to `JournalXactRow`.
 	 */
 	let props: ComponentProps<typeof JournalXactRow> = $props();
 
 	const xact = $derived(props.xact);
 	const linksEnabled = $derived(props.linksEnabled ?? true);
 	const shape = $derived(classifyXact(xact));
+	// A one-to-one row is clean when all postings share one currency and none carries a
+	// cost/price annotation. Clean rows keep the header flow amount and account-only lines;
+	// multi-currency or annotated rows render split-style with both amounts visible.
+	const isClean = $derived.by(() => {
+		const postings = xact.postings ?? [];
+		return (
+			new Set(postings.map((p) => p.currency)).size <= 1 && postings.every((p) => !hasAnnotation(p))
+		);
+	});
+	// Line amounts show on split/mirror rows and on non-clean one-to-one rows.
+	const showLineAmounts = $derived(shape !== 'from-to' || !isClean);
 	const sources = $derived((xact.postings ?? []).filter((p) => p.amount! < 0));
 	const destinations = $derived((xact.postings ?? []).filter((p) => p.amount! > 0));
-	// Home-card style flow amount for simple rows: signed, coloured by direction
+	// Home-card style flow amount for clean simple rows: signed, coloured by direction
 	// (red money out, green money in, yellow transfers between own accounts).
 	const flow = $derived.by(() => {
-		if (shape !== 'from-to') return null;
+		if (shape !== 'from-to' || !isClean) return null;
 		const money = XactAugmenter.calculateXactAmount(xact);
 		return money.quantity != null ? money : null;
 	});
@@ -41,10 +55,20 @@
 </script>
 
 {#snippet amount(posting: Posting)}
-	<data class="ml-auto shrink-0 {getAmountColour(posting.amount!)}">
-		{formatAmount(posting.amount!, 8)}
-		{posting.currency}
-	</data>
+	{const cost = $derived(formatPostingCost(posting))}
+	{const price = $derived(formatPostingPrice(posting))}
+	<div class="ml-auto flex shrink-0 flex-row items-baseline gap-4">
+		{#if cost}
+			<data class="font-mono text-xs opacity-45">{cost}</data>
+		{/if}
+		{#if price}
+			<data class="font-mono text-xs opacity-45">{price}</data>
+		{/if}
+		<data class={getAmountColour(posting.amount!)}>
+			{formatAmount(posting.amount!, 8)}
+			{posting.currency}
+		</data>
+	</div>
 {/snippet}
 
 {#snippet account(posting: Posting)}
@@ -58,8 +82,9 @@
 	</span>
 {/snippet}
 
-<!-- Simple-row lines stay account-only (the header carries the amount); split and mirror
-     lines all show their signed, sign-coloured amount. -->
+<!-- Clean simple-row lines stay account-only (the header carries the amount); split,
+     mirror and non-clean one-to-one lines all show their signed, sign-coloured amount,
+     with any cost/price annotation inline in gray. -->
 {#snippet line(posting: Posting, showAmount: boolean)}
 	<div class="flex items-baseline gap-4 opacity-85">
 		<div class="flex min-w-0 flex-auto text-sm">
@@ -107,10 +132,10 @@
 
 		<div class="pl-6 leading-4">
 			{#each destinations as posting (posting)}
-				{@render line(posting, shape !== 'from-to')}
+				{@render line(posting, showLineAmounts)}
 			{/each}
 			{#each sources as posting (posting)}
-				{@render line(posting, shape !== 'from-to')}
+				{@render line(posting, showLineAmounts)}
 			{/each}
 		</div>
 

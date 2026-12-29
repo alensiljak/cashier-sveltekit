@@ -58,13 +58,18 @@ describe('parseDefinition', () => {
 		expect(classes.map((c) => [c.fullname, c.allocation])).toEqual([
 			['Allocation', 100],
 			['Allocation:Equity', 60],
+			['Allocation:Equity:US', 30],
+			['Allocation:Equity:EU', 30],
 			['Allocation:Bonds', 27],
 			['Allocation:Cash', 3],
 			['Allocation:Real', 10],
 			['Allocation:Real:Gold', 10]
 		]);
 		expect(classes.find((c) => c.name === 'Gold')?.symbols).toEqual(['RING', 'UBUD.DE']);
-		expect(classes.find((c) => c.name === 'Equity')?.symbols).toEqual(['VTI']);
+		expect(classes.find((c) => c.fullname === 'Allocation:Equity:US')?.symbols).toEqual(['VTI']);
+		expect(classes.find((c) => c.fullname === 'Allocation:Equity:EU')?.symbols).toEqual([
+			'VEUR.AS'
+		]);
 	});
 
 	it('rejects an empty definition with a ValidationError', () => {
@@ -97,6 +102,8 @@ describe('indices', () => {
 		expect(Object.keys(engine.assetClassIndex)).toEqual([
 			'Allocation',
 			'Allocation:Equity',
+			'Allocation:Equity:US',
+			'Allocation:Equity:EU',
 			'Allocation:Bonds',
 			'Allocation:Cash',
 			'Allocation:Real',
@@ -106,7 +113,8 @@ describe('indices', () => {
 
 	it('maps each symbol to its asset class', () => {
 		expect(engine.stockIndex).toEqual({
-			VTI: 'Allocation:Equity',
+			VTI: 'Allocation:Equity:US',
+			'VEUR.AS': 'Allocation:Equity:EU',
 			BND: 'Allocation:Bonds',
 			EUR: 'Allocation:Cash',
 			RING: 'Allocation:Real:Gold',
@@ -121,6 +129,7 @@ describe('indices', () => {
 			'Cash',
 			'Real'
 		]);
+		expect(engine.childrenIndex.get('Allocation:Equity')?.map((c) => c.name)).toEqual(['US', 'EU']);
 		expect(engine.childrenIndex.get('Allocation:Real')?.map((c) => c.name)).toEqual(['Gold']);
 	});
 });
@@ -138,7 +147,7 @@ describe('loadCurrentValues', () => {
 		const warnings = await engine.loadCurrentValues();
 
 		expect(warnings).toEqual([]);
-		expect(engine.assetClassIndex['Allocation:Equity'].currentValue.toNumber()).toBe(7000);
+		expect(engine.assetClassIndex['Allocation:Equity:US'].currentValue.toNumber()).toBe(7000);
 		expect(engine.assetClassIndex['Allocation:Cash'].currentValue.toNumber()).toBe(300);
 		expect(mocks.ensureLoaded).toHaveBeenCalled();
 	});
@@ -168,7 +177,7 @@ describe('loadCurrentValues', () => {
 		]);
 
 		expect(await engine.loadCurrentValues()).toEqual([]);
-		expect(engine.assetClassIndex['Allocation:Equity'].currentValue.toNumber()).toBe(0);
+		expect(engine.assetClassIndex['Allocation:Equity:US'].currentValue.toNumber()).toBe(0);
 	});
 
 	it('resets warnings on every load', async () => {
@@ -198,6 +207,11 @@ describe('loadFullAssetAllocation', () => {
 		expect(rows['Allocation'].currentValue.toNumber()).toBe(10000);
 		expect(rows['Allocation:Real'].currentValue.toNumber()).toBe(1000);
 		expect(rows['Allocation:Real:Gold'].currentValue.toNumber()).toBe(1000);
+
+		// VTI rolls into the US sleeve, which rolls up into Equity; EU is unheld.
+		expect(rows['Allocation:Equity:US'].currentValue.toNumber()).toBe(6000);
+		expect(rows['Allocation:Equity:EU'].currentValue.toNumber()).toBe(0);
+		expect(rows['Allocation:Equity'].currentValue.toNumber()).toBe(6000);
 
 		// Exactly on target for Equity (60%), Bonds (27%), Cash (3%), Real (10%).
 		for (const [name, target] of [
@@ -279,7 +293,9 @@ describe('formatAllocationRowsForTxtExport', () => {
 		expect(lines[2]).toMatch(
 			/^ {2}Equity\s+60\.00\s+80\.00\s+20\.00\s+33\.33\s+6,000\.00\s+8,000\.00\s+2,000\.00$/
 		);
-		expect(lines[6]).toMatch(/^ {4}Gold\s+10\.00/);
+		expect(lines[3]).toMatch(/^ {4}US\s+30\.00\s+80\.00/);
+		expect(lines[4]).toMatch(/^ {4}EU\s+30\.00\s+0\.00/);
+		expect(lines[8]).toMatch(/^ {4}Gold\s+10\.00/);
 	});
 });
 

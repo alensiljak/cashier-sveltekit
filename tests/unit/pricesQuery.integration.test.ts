@@ -19,7 +19,7 @@ const BOOK = `
 2026-01-01 price VTI 100.00 USD
 2026-01-01 price VTI 101.00 USD
 2026-01-02 price VTI 102.50 USD
-2026-01-03 price BND 70.00 EUR
+2026-01-03 price BND 70.00 USD
 2026-01-03 price RING 32.00 AUD
 2026-01-04 price VTI 103.00 USD
 `;
@@ -61,7 +61,7 @@ describe('prices page against the WASM engine', () => {
 		expect(keys(all)).toEqual([
 			'2026-01-04|VTI|103|USD',
 			'2026-01-03|RING|32|AUD',
-			'2026-01-03|BND|70|EUR',
+			'2026-01-03|BND|70|USD',
 			'2026-01-02|VTI|102.5|USD',
 			'2026-01-01|VTI|101|USD',
 			'2026-01-01|VTI|100|USD'

@@ -18,6 +18,16 @@
   name: "Vanguard Total Bond Market ETF"
   isin: "US9219378356"
   ticker: "BND"
+  ; A USD fund — priced in USD (prices.bean), bought once in book.bean with EUR
+  ; cash via a @@ total price, and pays USD distributions converted at @@.
+  ; Also seeded as USD working-set records by demoDataService.
+
+; The book's historical EUR fund, renamed from BND (which is really USD).
+; Accounts use dashes (VEUR-AS) — beancount account names cannot contain dots;
+; the legacy Income…:<symbol> regex still matches (the dot is a wildcard).
+2020-01-01 commodity VEUR.AS
+  name: "Vanguard FTSE Developed Europe UCITS ETF"
+  ticker: "VEUR.AS"
 
 2020-01-01 commodity USD
   name: "US Dollar"

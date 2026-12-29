@@ -1,5 +1,11 @@
 ; Demo account tree — everyday accounts plus a small brokerage sub-tree that
 ; matches DEMO_ROOT_INVESTMENT_ACCOUNT and the symbols in asset-allocation.toml.
+;
+; BND is a USD fund: its income account is opened in USD, book.bean holds a
+; purchase (EUR cash via @@) and two USD distributions, and demoDataService
+; seeds further USD working-set records.
+; The book's historical EUR fund is VEUR.AS (accounts use dashes —
+; beancount account names cannot contain dots), opened in EUR.
 
 2020-01-01 open Assets:Cash:Wallet                    EUR
 2020-01-01 open Assets:Cash:Travel                    USD
@@ -9,13 +15,15 @@
 2020-01-01 open Assets:Investments:Brokerage:Cash-AUD  AUD
 2020-01-01 open Assets:Investments:Brokerage:VTI      VTI
 2020-01-01 open Assets:Investments:Brokerage:BND      BND
+2020-01-01 open Assets:Investments:Brokerage:VEUR-AS  VEUR.AS
 2020-01-01 open Assets:Investments:Brokerage:RING  RING
 2020-01-01 open Assets:Investments:Brokerage:UBUD-DE  UBUD.DE
 2020-01-01 open Liabilities:CreditCard                EUR
 2020-01-01 open Income:Salary                         EUR
 2020-01-01 open Income:Interest                       EUR
 2020-01-01 open Income:Dividends                      EUR
-2020-01-01 open Income:Dividends:BND                  EUR
+2020-01-01 open Income:Dividends:BND                  USD
+2020-01-01 open Income:Dividends:VEUR-AS              EUR
 2020-01-01 open Expenses:Groceries                    EUR
 2020-01-01 open Expenses:Rent                         EUR
 2020-01-01 open Expenses:Utilities                    EUR

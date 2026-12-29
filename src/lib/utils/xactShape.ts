@@ -8,7 +8,11 @@ export type XactShape = 'from-to' | 'split' | 'split-mirror' | 'full';
 
 const ACCOUNT_TYPES = ['Assets', 'Liabilities', 'Equity', 'Income', 'Expenses'];
 
-function hasAnnotation(posting: Posting): boolean {
+/**
+ * Whether a posting carries any cost or price annotation (amount, currency, or date).
+ * Exported for the journal row component's cleanliness check.
+ */
+export function hasAnnotation(posting: Posting): boolean {
 	return (
 		posting.costAmount != null ||
 		posting.priceAmount != null ||
@@ -17,14 +21,15 @@ function hasAnnotation(posting: Posting): boolean {
 }
 
 /**
- * Classify a transaction by the signs of its posting amounts: negative postings are
- * sources, positive ones are destinations. Anything unclear is `full`.
+ * Classify a transaction by the signs of its posting amounts alone: negative postings are
+ * sources, positive ones are destinations. Cost/price annotations and multiple currencies
+ * do not affect the shape — compact templates render them inline. Anything unclear is `full`.
  */
 export function classifyXact(xact: Xact): XactShape {
 	const postings = xact.postings ?? [];
 	if (xact.balanceAssertion || postings.length === 0) return 'full';
-	if (postings.some((p) => p.amount == null || hasAnnotation(p))) return 'full';
-	if (new Set(postings.map((p) => p.currency)).size > 1) return 'full';
+	// Missing amounts and amounts without a currency are not displayable compactly.
+	if (postings.some((p) => p.amount == null || !p.currency)) return 'full';
 
 	const sources = postings.filter((p) => p.amount! < 0).length;
 	const destinations = postings.filter((p) => p.amount! > 0).length;

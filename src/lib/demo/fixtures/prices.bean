@@ -2,6 +2,10 @@
 ; matching the purchase dates in book.bean. RING is deliberately AUD-only
 ; (no AUD→EUR price series) to exercise the Portfolio Returns / Asset Class
 ; Detail "conversion gap" path.
+;
+; BND is a USD fund, priced in USD and valued in EUR through the USD→EUR
+; series below (rledger chains the two: BND→USD→EUR). The USD→EUR series also
+; gives the winter-trip USD leftovers a market value in EUR reports.
 
 2025-08-01 price VTI 200.00 EUR
 2025-09-01 price VTI 202.50 EUR
@@ -16,18 +20,18 @@
 2026-06-01 price VTI 218.60 EUR
 2026-07-01 price VTI 221.00 EUR
 
-2025-08-01 price BND 70.00 EUR
-2025-09-01 price BND 70.20 EUR
-2025-10-01 price BND 70.50 EUR
-2025-11-01 price BND 70.35 EUR
-2025-12-01 price BND 70.60 EUR
-2026-01-01 price BND 70.85 EUR
-2026-02-01 price BND 71.00 EUR
-2026-03-01 price BND 70.75 EUR
-2026-04-01 price BND 71.10 EUR
-2026-05-01 price BND 71.35 EUR
-2026-06-01 price BND 71.20 EUR
-2026-07-01 price BND 71.45 EUR
+2025-08-01 price VEUR.AS 70.00 EUR
+2025-09-01 price VEUR.AS 70.20 EUR
+2025-10-01 price VEUR.AS 70.50 EUR
+2025-11-01 price VEUR.AS 70.35 EUR
+2025-12-01 price VEUR.AS 70.60 EUR
+2026-01-01 price VEUR.AS 70.85 EUR
+2026-02-01 price VEUR.AS 71.00 EUR
+2026-03-01 price VEUR.AS 70.75 EUR
+2026-04-01 price VEUR.AS 71.10 EUR
+2026-05-01 price VEUR.AS 71.35 EUR
+2026-06-01 price VEUR.AS 71.20 EUR
+2026-07-01 price VEUR.AS 71.45 EUR
 
 2025-08-01 price RING 32.00 AUD
 2025-09-01 price RING 33.00 AUD
@@ -44,3 +48,33 @@
 
 2026-06-01 price UBUD.DE 170.00 EUR
 2026-07-01 price UBUD.DE 191.00 EUR
+
+; BND (Vanguard Total Bond Market ETF) — USD prices, valued in EUR through the
+; USD→EUR series below. The 2025-09-06 purchase in book.bean converts at @@.
+2025-08-01 price BND 76.20 USD
+2025-09-01 price BND 76.80 USD
+2025-10-01 price BND 77.10 USD
+2025-11-01 price BND 76.50 USD
+2025-12-01 price BND 77.40 USD
+2026-01-01 price BND 77.90 USD
+2026-02-01 price BND 77.20 USD
+2026-03-01 price BND 78.10 USD
+2026-04-01 price BND 77.60 USD
+2026-05-01 price BND 78.30 USD
+2026-06-01 price BND 78.70 USD
+2026-07-01 price BND 78.20 USD
+
+; USD→EUR reference rates (1 USD = x EUR). December's 0.92 matches the
+; winter-trip exchange (@ 0.92 EUR on 2025-12-06).
+2025-08-01 price USD 0.92 EUR
+2025-09-01 price USD 0.93 EUR
+2025-10-01 price USD 0.94 EUR
+2025-11-01 price USD 0.93 EUR
+2025-12-01 price USD 0.92 EUR
+2026-01-01 price USD 0.91 EUR
+2026-02-01 price USD 0.90 EUR
+2026-03-01 price USD 0.89 EUR
+2026-04-01 price USD 0.90 EUR
+2026-05-01 price USD 0.91 EUR
+2026-06-01 price USD 0.92 EUR
+2026-07-01 price USD 0.93 EUR

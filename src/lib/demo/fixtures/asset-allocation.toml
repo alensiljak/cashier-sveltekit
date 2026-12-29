@@ -1,15 +1,22 @@
 # Demo asset allocation target — Equity/Bonds/Cash/Gold split matching the
-# brokerage holdings and cash balance opened in accounts.bean. Real.Gold has
-# two securities (RING, UBUD.DE) across two different brokers/currencies, to
-# demonstrate the Asset Class Detail drill-down with more than one security
-# per asset class.
+# brokerage holdings and cash balance opened in accounts.bean. Equity is split
+# into US and EU sleeves (30/30). Real.Gold has two securities (RING, UBUD.DE)
+# across two different brokers/currencies, to demonstrate the Asset Class
+# Detail drill-down with more than one security per asset class.
 
 [Allocation]
 allocation = 100
 
 [Allocation.Equity]
 allocation = 60
+
+[Allocation.Equity.US]
+allocation = 30
 symbols = ["VTI"]
+
+[Allocation.Equity.EU]
+allocation = 30
+symbols = ["VEUR.AS"]
 
 [Allocation.Bonds]
 allocation = 27

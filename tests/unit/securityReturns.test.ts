@@ -16,7 +16,7 @@ function mockQueryFn(): QueryFn {
 				columns: ['date', 'currency', 'amount'],
 				rows: [
 					['2026-07-01', 'VTI', { number: '221.00', currency: 'EUR' }],
-					['2026-07-01', 'BND', { number: '71.45', currency: 'EUR' }],
+					['2026-07-01', 'BND', { number: '71.45', currency: 'USD' }],
 					['2026-07-01', 'GLD', { number: '195.00', currency: 'EUR' }]
 				],
 				errors: []

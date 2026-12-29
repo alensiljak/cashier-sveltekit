@@ -57,9 +57,10 @@ const DEMO_FORECAST_ACCOUNTS = ['Assets:Cash:Wallet'];
 /**
  * Recent local (unarchived) transactions, so the Device Journal isn't empty and
  * every row shape it can render appears at least once: simple one-source /
- * one-destination rows (payment, transfer, income), splits and mirrored splits,
- * and the full-detail fallbacks (cost annotation, several currencies, several
- * sources and destinations). The elided-amount fallback is seeded separately
+ * one-destination rows (payment, transfer, income), multi-currency and annotated
+ * one-to-one rows (rendered split-style), splits and mirrored splits (including a
+ * priced multi-currency split), and the full-detail fallbacks (several sources and
+ * destinations, elided amounts). The elided-amount fallback is seeded separately
  * (see demoElidedXact), because store.append() books text and fills elided amounts in.
  */
 function demoLocalXacts(): string[] {
@@ -71,9 +72,11 @@ function demoLocalXacts(): string[] {
 	return [
 		// Full detail: several sources and several destinations (all amounts shown, as usual).
 		`${day(8)} * "Daily Errands" "Paid from two accounts"\n  Assets:Bank:Checking    -50.00 EUR\n  Assets:Cash:Wallet    -10.00 EUR\n  Expenses:Groceries    35.00 EUR\n  Expenses:Transport    25.00 EUR`,
-		// Full detail: several currencies in one transaction (each balances separately).
+		// Full detail: several currencies, but only because it is also n:n (two sources,
+		// two destinations) — multi-currency alone no longer forces the fallback.
 		`${day(7)} * "Travel" "Trip expenses"\n  Assets:Cash:Travel    -25.00 USD\n  Expenses:Dining    25.00 USD\n  Assets:Bank:Checking    -12.00 EUR\n  Expenses:Transport    12.00 EUR`,
-		// Full detail: cost annotation (investment purchase).
+		// Compact multi-currency one-to-one with a cost annotation (investment purchase):
+		// no header amount, both lines show their amount, the cost inline in gray.
 		`${day(6)} * "Brokerage" "Buy VTI"\n  Assets:Investments:Brokerage:VTI    10 VTI {170.00 EUR}\n  Assets:Investments:Brokerage:Cash-EUR    -1700.00 EUR`,
 		// Mirrored split: several sources, one destination.
 		`${day(4)} * "Cash Consolidation" "Into savings"\n  Assets:Cash:Wallet    -50.00 EUR\n  Assets:Bank:Checking    -20.00 EUR\n  Assets:Bank:Savings    70.00 EUR`,
@@ -84,7 +87,16 @@ function demoLocalXacts(): string[] {
 		// Simple row: transfer between own accounts.
 		`${day(1)} * "Savings Deposit" "Monthly savings"\n  Assets:Bank:Savings    200.00 EUR\n  Assets:Bank:Checking    -200.00 EUR`,
 		// Simple row: everyday payment, both amounts filled in.
-		`${day(0)} * "Spar" "Groceries"\n  Expenses:Groceries    27.80 EUR\n  Liabilities:CreditCard    -27.80 EUR`
+		`${day(0)} * "Spar" "Groceries"\n  Expenses:Groceries    27.80 EUR\n  Liabilities:CreditCard    -27.80 EUR`,
+		// Compact multi-currency one-to-one (FX payment): no header amount, both lines
+		// show their amount, the @@ price inline in gray.
+		`${day(9)} * "Restaurant" "Dinner (paid in USD)"\n  Expenses:Dining    92.55 EUR\n  Assets:Cash:Travel    -100.00 USD @@ 92.55 EUR`,
+		// Compact multi-currency split with a @@-priced source: every line shows its
+		// amount in its own currency, the price annotation inline in gray.
+		`${day(10)} * "Vanguard" "BND distribution"\n  Assets:Investments:Brokerage:Cash-EUR    1.83 EUR\n  Assets:Bank:Savings    0.69 EUR\n  Income:Dividends:BND    -2.69 USD @@ 2.52 EUR`,
+		// Compact multi-currency one-to-one (USD fund buy, BND is a USD fund): no
+		// header amount, both lines show their amount, the @@ total price inline.
+		`${day(11)} * "Vanguard" "Buy BND shares"\n  Assets:Investments:Brokerage:BND    4 BND @@ 285.80 EUR\n  Assets:Investments:Brokerage:Cash-EUR    -285.80 EUR`
 	];
 }
 

@@ -93,7 +93,7 @@ describe('activateDemoData', () => {
 		await demoDataService.activateDemoData();
 
 		const listed = await store.list();
-		expect(listed).toHaveLength(9);
+		expect(listed).toHaveLength(12);
 		const ids = await deviceSettings.get<string[]>(DeviceSettingKeys.demoXactIds);
 		expect(ids?.sort()).toEqual(listed.map((s) => s.id).sort());
 

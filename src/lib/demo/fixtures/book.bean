@@ -9,6 +9,10 @@
 ; "conversion gap" path in Portfolio Returns / Asset Class Detail) and
 ; UBUD.DE (Trade Republic, EUR, bought only ~3 weeks before the book's end
 ; date — exercises a short-holding-period XIRR annualizing to a large %).
+;
+; BND (USD bond fund) is bought once with EUR cash via a @@ total price and
+; pays two USD distributions converted at @@ — with the USD→EUR series in
+; prices.bean this exercises multi-currency income and chained USD valuation.
 
 option "title" "Demo Book"
 option "operating_currency" "EUR"
@@ -119,9 +123,15 @@ include "prices.bean"
   Assets:Investments:Brokerage:Cash-EUR    300.00 EUR
   Assets:Bank:Checking
 
-2025-09-05 * "Vanguard" "Buy BND shares"
-  Assets:Investments:Brokerage:BND    4 BND {70.20 EUR}
+2025-09-05 * "Vanguard" "Buy VEUR.AS shares"
+  Assets:Investments:Brokerage:VEUR-AS    4 VEUR.AS {70.20 EUR}
   Assets:Investments:Brokerage:Cash-EUR
+
+; BND is a USD fund bought with EUR cash via a @@ total price, converted at
+; the month's USD→EUR rate (prices.bean).
+2025-09-06 * "Vanguard" "Buy BND shares"
+  Assets:Investments:Brokerage:BND    4 BND @@ 285.80 EUR
+  Assets:Investments:Brokerage:Cash-EUR    -285.80 EUR
 
 2025-09-07 * "City Utilities" "Electricity & water"
   Expenses:Utilities    89.40 EUR
@@ -171,8 +181,8 @@ include "prices.bean"
   Assets:Bank:Savings    6.82 EUR
   Income:Interest
 
-2025-09-30 * "Vanguard" "BND distribution (legacy account-name convention, no isin tag)"
-  Income:Dividends:BND                  -2.25 EUR
+2025-09-30 * "Vanguard" "VEUR.AS distribution (legacy account-name convention, no isin tag)"
+  Income:Dividends:VEUR-AS              -2.25 EUR
   Assets:Investments:Brokerage:Cash-EUR      2.25 EUR
 
 ;; ── October 2025 ─────────────────────────────────────────────────────────
@@ -260,8 +270,8 @@ include "prices.bean"
   Assets:Investments:Brokerage:Cash-EUR    300.00 EUR
   Assets:Bank:Checking
 
-2025-11-05 * "Vanguard" "Buy BND shares"
-  Assets:Investments:Brokerage:BND    4 BND {70.35 EUR}
+2025-11-05 * "Vanguard" "Buy VEUR.AS shares"
+  Assets:Investments:Brokerage:VEUR-AS    4 VEUR.AS {70.35 EUR}
   Assets:Investments:Brokerage:Cash-EUR
 
 2025-11-06 * "IB Australia" "Buy RING shares"
@@ -316,9 +326,14 @@ include "prices.bean"
   Assets:Bank:Savings    7.46 EUR
   Income:Interest
 
-2025-11-30 * "Vanguard" "BND distribution (legacy account-name convention, no isin tag)"
-  Income:Dividends:BND                  -2.55 EUR
+2025-11-30 * "Vanguard" "VEUR.AS distribution (legacy account-name convention, no isin tag)"
+  Income:Dividends:VEUR-AS              -2.55 EUR
   Assets:Investments:Brokerage:Cash-EUR      2.55 EUR
+
+; BND pays USD income, converted to EUR at @@ (the month's USD→EUR rate).
+2025-11-30 * "Vanguard" "BND distribution"
+  Income:Dividends:BND              -1.12 USD @@ 1.04 EUR
+  Assets:Investments:Brokerage:Cash-EUR      1.04 EUR
 
 ;; ── December 2025 ────────────────────────────────────────────────────────
 
@@ -421,8 +436,8 @@ include "prices.bean"
   Assets:Investments:Brokerage:Cash-EUR    300.00 EUR
   Assets:Bank:Checking
 
-2026-01-05 * "Vanguard" "Buy BND shares"
-  Assets:Investments:Brokerage:BND    4 BND {70.85 EUR}
+2026-01-05 * "Vanguard" "Buy VEUR.AS shares"
+  Assets:Investments:Brokerage:VEUR-AS    4 VEUR.AS {70.85 EUR}
   Assets:Investments:Brokerage:Cash-EUR
 
 2026-01-07 * "City Utilities" "Electricity & water"
@@ -473,9 +488,14 @@ include "prices.bean"
   Assets:Bank:Savings    8.10 EUR
   Income:Interest
 
-2026-01-31 * "Vanguard" "BND distribution (legacy account-name convention, no isin tag)"
-  Income:Dividends:BND                  -2.85 EUR
+2026-01-31 * "Vanguard" "VEUR.AS distribution (legacy account-name convention, no isin tag)"
+  Income:Dividends:VEUR-AS              -2.85 EUR
   Assets:Investments:Brokerage:Cash-EUR      2.85 EUR
+
+; Second BND distribution, converted at @@ (January's USD→EUR rate).
+2026-01-31 * "Vanguard" "BND distribution"
+  Income:Dividends:BND              -1.15 USD @@ 1.05 EUR
+  Assets:Investments:Brokerage:Cash-EUR      1.05 EUR
 
 ;; ── February 2026 ────────────────────────────────────────────────────────
 
@@ -566,8 +586,8 @@ include "prices.bean"
   Assets:Investments:Brokerage:Cash-EUR    300.00 EUR
   Assets:Bank:Checking
 
-2026-03-05 * "Vanguard" "Buy BND shares"
-  Assets:Investments:Brokerage:BND    4 BND {70.75 EUR}
+2026-03-05 * "Vanguard" "Buy VEUR.AS shares"
+  Assets:Investments:Brokerage:VEUR-AS    4 VEUR.AS {70.75 EUR}
   Assets:Investments:Brokerage:Cash-EUR
 
 2026-03-07 * "City Utilities" "Electricity & water"
@@ -618,8 +638,8 @@ include "prices.bean"
   Assets:Bank:Savings    8.74 EUR
   Income:Interest
 
-2026-03-31 * "Vanguard" "BND distribution (legacy account-name convention, no isin tag)"
-  Income:Dividends:BND                  -3.15 EUR
+2026-03-31 * "Vanguard" "VEUR.AS distribution (legacy account-name convention, no isin tag)"
+  Income:Dividends:VEUR-AS              -3.15 EUR
   Assets:Investments:Brokerage:Cash-EUR      3.15 EUR
 
 ;; ── April 2026 ───────────────────────────────────────────────────────────
@@ -707,8 +727,8 @@ include "prices.bean"
   Assets:Investments:Brokerage:Cash-EUR    300.00 EUR
   Assets:Bank:Checking
 
-2026-05-05 * "Vanguard" "Buy BND shares"
-  Assets:Investments:Brokerage:BND    4 BND {71.35 EUR}
+2026-05-05 * "Vanguard" "Buy VEUR.AS shares"
+  Assets:Investments:Brokerage:VEUR-AS    4 VEUR.AS {71.35 EUR}
   Assets:Investments:Brokerage:Cash-EUR
 
 2026-05-07 * "City Utilities" "Electricity & water"
@@ -759,8 +779,8 @@ include "prices.bean"
   Assets:Bank:Savings    9.38 EUR
   Income:Interest
 
-2026-05-31 * "Vanguard" "BND distribution (legacy account-name convention, no isin tag)"
-  Income:Dividends:BND                  -3.45 EUR
+2026-05-31 * "Vanguard" "VEUR.AS distribution (legacy account-name convention, no isin tag)"
+  Income:Dividends:VEUR-AS              -3.45 EUR
   Assets:Investments:Brokerage:Cash-EUR      3.45 EUR
 
 ;; ── June 2026 ────────────────────────────────────────────────────────────
@@ -856,8 +876,8 @@ include "prices.bean"
   Assets:Investments:Brokerage:Cash-EUR    300.00 EUR
   Assets:Bank:Checking
 
-2026-07-05 * "Vanguard" "Buy BND shares"
-  Assets:Investments:Brokerage:BND    4 BND {71.45 EUR}
+2026-07-05 * "Vanguard" "Buy VEUR.AS shares"
+  Assets:Investments:Brokerage:VEUR-AS    4 VEUR.AS {71.45 EUR}
   Assets:Investments:Brokerage:Cash-EUR
 
 2026-07-07 * "City Utilities" "Electricity & water"
