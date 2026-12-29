@@ -11,7 +11,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { SelectionModeMetadata } from '#lib/settings';
-	import { getAccountBalance, loadAccount } from '#lib/services/accountsService';
+	import { resolveAccountSelection } from '#lib/services/accountsService';
 	import appService from '#lib/services/appService';
 
 	onMount(async () => {
@@ -32,24 +32,17 @@
 			if ($xact.postings[postingIndex]) {
 				const defaultCurrency = await appService.getDefaultCurrency();
 				// The chosen name is known up front; loading the account only adds its
-				// currency. A failure there must not drop the user's selection — e.g.
-				// the ledger carries validation errors from a working-set transaction
-				// whose accounts are not opened in the book. Fall back to the picked
-				// name and the posting's own currency.
-				let name = accountName;
-				let currency = $xact.postings[postingIndex].currency ?? defaultCurrency;
-				try {
-					const account = await loadAccount(accountName);
-					name = account.name;
-					currency = getAccountBalance(account, defaultCurrency).currency;
-				} catch (e) {
-					console.warn(
-						`Could not load account "${accountName}": ${e instanceof Error ? e.message : e}`
-					);
-				}
+				// currency, and only when the account exists in the ledger. A missing
+				// account or a failed lookup keeps the posting's existing currency
+				// (falling back to the default when blank) — see resolveAccountSelection.
+				const resolved = await resolveAccountSelection(
+					accountName,
+					$xact.postings[postingIndex].currency,
+					defaultCurrency
+				);
 
-				$xact.postings[postingIndex].account = name;
-				$xact.postings[postingIndex].currency = currency;
+				$xact.postings[postingIndex].account = resolved.accountName;
+				$xact.postings[postingIndex].currency = resolved.currency;
 			}
 		}
 	});

@@ -291,3 +291,36 @@ export async function loadAccount(
 
 	return account;
 }
+
+/**
+ * Resolves the account name and posting currency after an account pick.
+ *
+ * The chosen name is known up front; loading the account only adds its
+ * currency. The currency comes from the account's declared balance currency
+ * only when the account exists in the ledger AND declares at least one
+ * currency — loadAccount reports `exists = false` rather than throwing for a
+ * missing account, and an account with no declared currencies has no balance
+ * currency to take. Otherwise the posting keeps its existing non-empty
+ * currency and falls back to the book's default currency when blank: `||`,
+ * not `??`, so an empty string never wins over the default, and a missing
+ * account never overwrites an existing currency with it.
+ */
+export async function resolveAccountSelection(
+	name: string,
+	existingCurrency: string | undefined,
+	defaultCurrency: string,
+	load: (name: string) => Promise<Account> = loadAccount
+): Promise<{ accountName: string; currency: string }> {
+	let accountName = name;
+	let currency = existingCurrency || defaultCurrency;
+	try {
+		const account = await load(name);
+		accountName = account.name;
+		if (account.exists && Object.keys(account.balances ?? {}).length > 0) {
+			currency = getAccountBalance(account, defaultCurrency).currency;
+		}
+	} catch (e) {
+		console.warn(`Could not load account "${name}": ${e instanceof Error ? e.message : e}`);
+	}
+	return { accountName, currency };
+}

@@ -9,11 +9,13 @@ The compact templates today: the header flow amount for `from-to` rows comes fro
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Classification depends only on posting amounts and their signs.
 - Compact rows never hide a cost/price annotation or an amount.
 - Multi-currency/annotated one-to-one rows show both amounts and no header total.
 
 **Non-Goals:**
+
 - Changing `XactAugmenter.calculateXactAmount` or any other view (home card, scheduled transactions, search) — they keep current behavior.
 - Currency conversion or netting of displayed amounts.
 - New templates beyond the existing simple/split/full set.
@@ -22,7 +24,7 @@ The compact templates today: the header flow amount for `from-to` rows comes fro
 
 ### 1. Relax `classifyXact` to structure only
 
-Delete the `hasAnnotation` check and the multi-currency check from `classifyXact`, but keep and export the `hasAnnotation` helper itself (unchanged semantics: any cost/price field set — amount, currency, or date) so the component can reuse it (decision 5) instead of re-implementing it with different edge-case behavior. `full` remains for: balance assertions, no postings, missing (`null`) amounts, zero/NaN amounts, postings with an amount but no currency, and multiple sources *and* multiple destinations. Rationale: the compact templates need only a clear source/destination structure; annotations are displayable inline (decision 2). Alternative considered: keep cost annotations forcing `full` — rejected (user chose to include costs).
+Delete the `hasAnnotation` check and the multi-currency check from `classifyXact`, but keep and export the `hasAnnotation` helper itself (unchanged semantics: any cost/price field set — amount, currency, or date) so the component can reuse it (decision 5) instead of re-implementing it with different edge-case behavior. `full` remains for: balance assertions, no postings, missing (`null`) amounts, zero/NaN amounts, postings with an amount but no currency, and multiple sources _and_ multiple destinations. Rationale: the compact templates need only a clear source/destination structure; annotations are displayable inline (decision 2). Alternative considered: keep cost annotations forcing `full` — rejected (user chose to include costs).
 
 ### 2. Render annotations inline in the compact amount snippet
 
@@ -30,7 +32,8 @@ Reuse `formatPostingCost` / `formatPostingPrice` with the same gray monospace st
 
 ### 3. Split one-to-one presentation by "cleanliness"
 
-Define a one-to-one row as *clean* when all postings share one currency and none carries a cost/price annotation.
+Define a one-to-one row as _clean_ when all postings share one currency and none carries a cost/price annotation.
+
 - Clean → unchanged: header flow amount (via `calculateXactAmount`, untouched), account-only lines.
 - Not clean → no header flow amount; both lines show their amounts as stored (destination first, source last), reusing the split line rendering. The two visible amounts make the multi-currency nature apparent.
 

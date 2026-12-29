@@ -29,7 +29,7 @@ Above the posting list:
 
 Each posting row has:
 
-- **Account** — read-only; tapping it opens [Accounts](/help/accounts) in selection mode.
+- **Account** — read-only; tapping it opens [Accounts](/help/accounts) in selection mode. The posting's currency is set from the account's balance currency when the account exists in your ledger; when the account is missing (or the lookup fails), the posting keeps its existing currency, falling back to the book's default currency when blank.
 - A pencil button that opens an advanced editor for cost and price/lot details.
 - A sign-toggle button (+/-) that flips the amount's sign.
 - **Amount** — read-only; tapping it (or pressing Enter/Space while it is focused) opens an in-app keypad overlay to enter or compute the value. Confirm with OK or Enter to commit; cancel with Escape, the Cancel button, or by tapping outside. Confirming an empty entry clears the amount back to blank (auto-balance).

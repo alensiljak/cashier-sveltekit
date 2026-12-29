@@ -39,22 +39,23 @@ The menu (⋮) has a **Voice mode** switch. When on, a microphone button appears
 
 ## Search
 
-Type at least 2 characters to search payee, narration, and account text (partial matches count). Matching transactions appear below the suggestion, most recent first, deduplicated by payee/narration/accounts — up to 15 results.
+Type at least 2 characters to search payee, narration, and account text (partial matches count). Matching transactions appear below the suggestion, most recent first, deduplicated by payee/narration/accounts — 10 at a time, with **Show More** for further results.
 
-Tap a result to use it as a template: a new transaction opens in the editor with today's date and the same payee, narration, and postings, ready to adjust and save.
+Tap a result to use it as a template: a new transaction opens in the editor with today's date and the same payee, narration, flag, and postings, ready to adjust and save. The clone preserves the original's postings in detail:
 
-## Filters
+- each posting keeps its own **amount and currency** (a mixed-currency transaction stays mixed),
+- **`@` price and `{}` cost annotations are carried over**, and the postings stay in their original order,
+- exactly one amount is left **blank so the ledger auto-balances it**: the last plain posting (one without a price or cost annotation). An annotated posting never loses its amount; when every posting is annotated, nothing is blanked.
 
-Expand **Filters** above the results to narrow a search:
+Known limitations of cloning: a `@@` total price clones as the equivalent per-unit `@` price (the total flag is not recoverable), and cost dates are not cloned. A source leg whose amount was elided and absorbs several currencies (the engine splits it into one row per currency) clones back as a single blank posting that re-balances the same way. If the full posting fetch fails, the clone falls back to the postings shown in the search result and warns that annotations may be missing.
 
-- **Date range** — From/To dates limit results to transactions posted in that range.
-- **Account type** — restrict results to transactions touching an account of one type (Assets, Liabilities, Income, Expenses, Equity), or leave on **All**.
+## Starting from scratch
 
-Filters only apply once you've typed a search; changing a filter re-runs the current search automatically.
+When the search box is empty, three buttons appear under the examples:
 
-## Starting blank
-
-Tap the **+** button (bottom-right) at any time to skip the search and open a blank transaction in the editor instead.
+- **Blank transaction** — opens an empty transaction in the editor.
+- **Buy** — opens the guided [Buy trade form](/help/tx-buy) for entering a security purchase.
+- **Note** — opens a quick note entry.
 
 ## Show Query
 

@@ -8,6 +8,8 @@
 	import { xact as xactStore, xactId } from '#lib/data/mainStore';
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import { parseEntitySearchTerms } from '#lib/utils/entitySearch';
+	import { cloneFetchQuery, resolveClonePostings, buildClone } from '#lib/utils/xactClone';
+	import Notifier from '#lib/utils/notifier';
 	import { buildLooseTransactionConditions } from '#lib/services/entitySearchService';
 	import { resolveAgainstLedger } from '#lib/services/entityResolutionService';
 	import { applyAlternative } from '#lib/utils/entityResolution';
@@ -26,8 +28,11 @@
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import FilePlusIcon from '@lucide/svelte/icons/file-plus';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
+	import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import HelpButton from '#lib/help/HelpButton.svelte';
+
+	Notifier.init();
 
 	function focusOnMount(el: HTMLElement) {
 		el.focus();
@@ -48,6 +53,11 @@
 
 	async function onNote() {
 		await goto('/note');
+	}
+
+	async function onBuy() {
+		// Replace quick-entry in history so Back after save skips both it and the form.
+		await goto('/tx/buy', { replace: true });
 	}
 
 	const MAX_RESULTS = 10;
@@ -194,13 +204,24 @@
 		}
 	});
 
+	/** Genuine query errors only: ledger-wide validation errors (which carry a
+	 *  source file, e.g. an unrelated account never opened) ride along in every
+	 *  query result and must not abort the search — same convention as
+	 *  loadAccount in accountsService. */
+	function fatalErrors(errors: unknown[]): Array<{ message: string }> {
+		return (errors ?? []).filter((e) => !(e as { file?: unknown } | null)?.file) as Array<{
+			message: string;
+		}>;
+	}
+
 	/** Runs a single "any posting/payee/narration in this transaction satisfies `clause`" query,
 	 *  returning its matching transaction ids in date-descending row order (deduped). */
 	async function idsMatchingClause(clause: string): Promise<number[]> {
 		const query = `SELECT id WHERE ${clause} ORDER BY date DESC`;
 		const result = await fullLedgerService.query(query);
-		if (result.errors?.length) {
-			throw new Error((result.errors[0] as { message: string }).message);
+		const fatal = fatalErrors(result.errors ?? []);
+		if (fatal.length) {
+			throw new Error(fatal[0].message);
 		}
 		const idIdx = (result.columns ?? []).indexOf('id');
 		if (idIdx === -1) return [];
@@ -267,13 +288,14 @@
 				// Fetch every posting for those exact transactions, unfiltered by the original
 				// clauses, so siblings that didn't themselves match a term still show up.
 				const detailQuery =
-					`SELECT id, date, payee, narration, account, number, currency` +
+					`SELECT id, date, payee, narration, flag, account, number, currency` +
 					` WHERE id IN (${ids.join(', ')})` +
 					` ORDER BY date DESC`;
 				lastQuery = detailQuery;
 				const detailResult = await fullLedgerService.query(detailQuery);
-				if (detailResult.errors?.length > 0) {
-					error = (detailResult.errors[0] as { message: string }).message;
+				const fatal = fatalErrors(detailResult.errors ?? []);
+				if (fatal.length > 0) {
+					error = fatal[0].message;
 					templates = [];
 				} else {
 					templates = buildTemplates(
@@ -298,6 +320,7 @@
 		const dateIdx = columns.indexOf('date');
 		const payeeIdx = columns.indexOf('payee');
 		const narrationIdx = columns.indexOf('narration');
+		const flagIdx = columns.indexOf('flag');
 		const accountIdx = columns.indexOf('account');
 		const numberIdx = columns.indexOf('number');
 		const currencyIdx = columns.indexOf('currency');
@@ -311,6 +334,7 @@
 				date: string;
 				payee: string;
 				narration: string;
+				flag: string;
 				accounts: string[];
 				postings: Posting[];
 			}
@@ -321,12 +345,13 @@
 			const date = String(row[dateIdx] ?? '');
 			const payee = String(row[payeeIdx] ?? '');
 			const narration = String(row[narrationIdx] ?? '');
+			const flag = String(row[flagIdx] ?? '');
 			const account = String(row[accountIdx] ?? '');
 			const numVal = row[numberIdx];
 			const currency = String(row[currencyIdx] ?? '');
 
 			if (!txMap.has(id)) {
-				txMap.set(id, { id: Number(id), date, payee, narration, accounts: [], postings: [] });
+				txMap.set(id, { id: Number(id), date, payee, narration, flag, accounts: [], postings: [] });
 				txKeyOrder.push(id);
 			}
 
@@ -355,6 +380,7 @@
 			xact.date = tx.date;
 			xact.payee = tx.payee;
 			xact.note = tx.narration;
+			if (tx.flag) xact.flag = tx.flag;
 			xact.postings = tx.postings;
 			result.push(xact);
 		}
@@ -371,51 +397,26 @@
 	async function selectTemplate(template: Xact) {
 		isSelecting = true;
 		try {
-			const origPayee = template.payee ?? '';
-			const origNarration = template.note ?? '';
-
-			// Fetch ALL postings for this exact transaction by id. date/payee/narration
-			// alone aren't unique — same-day transactions with a generic narration
-			// (e.g. "Transfer") would otherwise merge postings from multiple transactions.
-			const fetchQuery = `SELECT account, number, currency WHERE id = ${template.id}`;
-			const result = template.id !== undefined ? await fullLedgerService.query(fetchQuery) : null;
-
-			let postings: Posting[];
-			if (result && !result.errors?.length && (result.rows as unknown[][])?.length) {
-				const cols = result.columns ?? [];
-				const accountIdx = cols.indexOf('account');
-				const numberIdx = cols.indexOf('number');
-				const currencyIdx = cols.indexOf('currency');
-				postings = (result.rows as unknown[][]).map((row) => {
-					const p = new Posting();
-					p.account = String(row[accountIdx] ?? '');
-					const numVal = row[numberIdx];
-					p.amount = typeof numVal === 'number' ? numVal : parseFloat(String(numVal));
-					p.currency = String(row[currencyIdx] ?? '');
-					return p;
-				});
-			} else {
-				postings = template.postings;
+			// Fetch ALL postings for this exact transaction by id, with the price/cost
+			// annotation columns, in source order. date/payee/narration alone aren't
+			// unique — same-day transactions with a generic narration (e.g. "Transfer")
+			// would otherwise merge postings from multiple transactions.
+			let result = null;
+			if (template.id !== undefined) {
+				try {
+					result = await fullLedgerService.query(cloneFetchQuery(template.id));
+				} catch (e) {
+					// A rejected fetch (e.g. worker error) falls back to the
+					// search-result postings, with the warning below.
+					console.warn(`Clone fetch failed: ${e instanceof Error ? e.message : e}`);
+				}
 			}
 
-			const clone = new Xact();
-			clone.date = new Date().toISOString().substring(0, 10);
-			clone.payee = origPayee;
-			clone.note = origNarration;
-			clone.flag = template.flag ?? '*';
-			// Leave the last posting's amount elided (auto-balance) instead of
-			// carrying over its historical number. Otherwise, changing the amount
-			// on any other posting leaves this one stale and unbalanced, forcing
-			// the user to also clear it manually.
-			clone.postings = postings.map((p, idx) => {
-				const posting = new Posting();
-				posting.account = p.account;
-				posting.currency = p.currency;
-				if (idx < postings.length - 1) {
-					posting.amount = p.amount;
-				}
-				return posting;
-			});
+			const { postings, usedFallback } = resolveClonePostings(result, template.postings);
+			const clone = buildClone(template, postings, new Date().toISOString().substring(0, 10));
+			if (usedFallback) {
+				Notifier.warning('Cloned from search results — price/cost annotations may be missing');
+			}
 
 			xactStore.set(clone);
 			xactId.set(undefined);
@@ -507,9 +508,12 @@
 						{/each}
 					</ul>
 					<div class="divider text-base-content/50 my-1 text-xs">or start from scratch</div>
-					<div class="flex gap-4">
+					<div class="flex flex-wrap gap-4">
 						<button type="button" class="btn btn-outline h-14 flex-1" onclick={onBlankXact}>
 							<FilePlusIcon class="size-4" /> Blank transaction
+						</button>
+						<button type="button" class="btn btn-outline h-14 flex-1" onclick={onBuy}>
+							<TrendingUpIcon class="size-4" /> Buy
 						</button>
 						<button type="button" class="btn btn-outline h-14 flex-1" onclick={onNote}>
 							<FileTextIcon class="size-4" /> Note

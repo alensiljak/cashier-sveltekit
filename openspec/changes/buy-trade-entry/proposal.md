@@ -2,7 +2,7 @@
 
 ## Why
 
-Manually entering a security Buy trade in the transaction editor is error-prone: the cash leg must carry the *price* currency (e.g. EUR), not the security's currency (e.g. VGEB.DE), and nothing in the free-form posting editor enforces that — the live validator then correctly reports "Transaction does not balance". Cloning a past trade from quick entry doesn't fully help either, because the clone silently drops `@`/`{}` price and cost annotations, forcing manual re-entry. A guided Buy template constructs the postings correctly by design, and fixing the clone makes past trades reliable starting points.
+Manually entering a security Buy trade in the transaction editor is error-prone: the cash leg must carry the _price_ currency (e.g. EUR), not the security's currency (e.g. VGEB.DE), and nothing in the free-form posting editor enforces that — the live validator then correctly reports "Transaction does not balance". Cloning a past trade from quick entry doesn't fully help either, because the clone silently drops `@`/`{}` price and cost annotations, forcing manual re-entry. A guided Buy template constructs the postings correctly by design, and fixing the clone makes past trades reliable starting points.
 
 ## What Changes
 

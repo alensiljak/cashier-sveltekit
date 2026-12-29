@@ -14,11 +14,13 @@ See proposal.md for motivation and the spec deltas for required behavior. Curren
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Clone past transactions with posting fidelity via dedicated BQL annotation columns, within the documented `@@`/cost-date limitations.
 - Add a guided Buy trade form that produces a balanced draft without any hand-computed cash amount, supporting both `@` and `{cost}` annotation styles.
 - Make the account-selection currency fallback correct for empty strings and missing accounts in both editor entry points.
 
 **Non-Goals:**
+
 - No Sell template, no lot/cost-basis selection, no tax legs (proposal scope).
 - The automated trade flow (broker + commodity → holdings-derived accounts, fee inferred from history) — future work, see Open Questions.
 - No change to how the working-set store serializes transactions.
@@ -28,11 +30,12 @@ See proposal.md for motivation and the spec deltas for required behavior. Curren
 
 ### 1. Clone fix: dedicated BQL annotation columns with `ORDER BY lineno`
 
-`selectTemplate` replaces its `SELECT account, number, currency …` fetch with `SELECT account, number, currency, price, cost_number, cost_currency, cost_date, lineno WHERE id = <id> ORDER BY lineno`, and a pure mapping module (extracted from the `.svelte` file for unit testing) builds the `Posting`s: `@` price from the `price` column, cost amount/currency from the `cost_*` columns, cost date **dropped** (see Context), per-posting currency from `currency`. The elision step then blanks the amount of the last *plain* (un-annotated) posting only — never an annotated one; if every posting is annotated, nothing is elided. `@@` total prices clone as the equivalent per-unit `@` (accepted). When the fetch fails, the clone falls back to the search-result postings with a user-visible warning.
+`selectTemplate` replaces its `SELECT account, number, currency …` fetch with `SELECT account, number, currency, price, cost_number, cost_currency, cost_date, lineno WHERE id = <id> ORDER BY lineno`, and a pure mapping module (extracted from the `.svelte` file for unit testing) builds the `Posting`s: `@` price from the `price` column, cost amount/currency from the `cost_*` columns, cost date **dropped** (see Context), per-posting currency from `currency`. The elision step then blanks the amount of the last _plain_ (un-annotated) posting only — never an annotated one; if every posting is annotated, nothing is elided. `@@` total prices clone as the equivalent per-unit `@` (accepted). When the fetch fails, the clone falls back to the search-result postings with a user-visible warning.
 
-*Rationale:* the columns are verified to exist and rows arrive in source order, so `ORDER BY lineno` makes ordering deterministic; a pure module keeps the mapping testable without component tests.
+_Rationale:_ the columns are verified to exist and rows arrive in source order, so `ORDER BY lineno` makes ordering deterministic; a pure module keeps the mapping testable without component tests.
 
-*Alternatives considered:*
+_Alternatives considered:_
+
 - BQL `entry` column + `directiveToXact` — rejected: `entry` carries no postings (verified).
 - Raw-source read via `filename`/`lineno` + `extractPriceFromSource` to recover exact `@@` and cost dates — rejected for v1: fragile OPFS file locating for acceptable-fidelity gains; revisit if users miss the total flag.
 
@@ -40,7 +43,7 @@ See proposal.md for motivation and the spec deltas for required behavior. Curren
 
 A new route with the app's standard `Toolbar`/`Fab` layout, opened by a "Buy" button on quick-entry next to "Blank transaction" / "Note"; both navigations use `replace: true` so Back after save does not return to the form.
 
-*Rationale:* matches the app's route-per-screen convention; pickers and the keypad overlay stay full-screen and thumb-friendly. *Alternative:* a modal inside quick-entry — rejected: nested overlays inside a modal are cramped on mobile.
+_Rationale:_ matches the app's route-per-screen convention; pickers and the keypad overlay stay full-screen and thumb-friendly. _Alternative:_ a modal inside quick-entry — rejected: nested overlays inside a modal are cramped on mobile.
 
 ### 3. Account and commodity sources
 
@@ -48,9 +51,9 @@ Security account choices come from `getAllAccounts` filtered by the configured r
 
 ### 4. Cash leg elided; the builder computes no amounts; fee leg is positive
 
-The generated draft stores: shares leg `+qty SECURITY` with either `priceAmount/priceCurrency` (`@`) or `costAmount/costCurrency` (`{}`) per the chosen annotation style (default `{}`), an optional fee leg `+fee CCY` explicit (positive — expenses are debits; a negative fee would under-charge the cash leg and can trip `xactToBeancountText`'s force-to-zero path), and a cash leg with `amount == null` and `currency = CCY`. Beancount auto-balances the cash leg to `-(qty × price + fee)`, so the builder never multiplies. The form shows a read-only total preview (`qty × price + fee`) computed with `Dec` (`#lib/utils/decimal`) for display only. The fee currency is the annotation currency (a stated limit; a cash account that does not allow that currency surfaces through live validation, which filters the ledger-context error E5002).
+The generated draft stores: shares leg `+qty SECURITY` with either `priceAmount/priceCurrency` (`@`) or `costAmount/costCurrency` (`{}`) per the chosen annotation style (default `{}`), an optional fee leg `+fee CCY` explicit (positive — expenses are debits; a negative fee would under-charge the cash leg and can trip `xactToBeancountText`'s force-to-zero path), and a cash leg with `amount == null` and `currency = CCY`. Beancount auto-balances the cash leg to `-(qty × price + fee)`, so the builder never multiplies. The form shows a read-only total preview (`qty × price + fee`) computed with `Dec` (`#lib/utils/decimal`) for display only. The fee currency is the annotation currency (a stated limit; a cash account that does not allow that currency is NOT surfaced by the editor's live validation — E5002 is filtered as ledger-context — and is only caught by full-ledger validation).
 
-*Rationale:* the ledger engine stays the single source of truth for balancing — same philosophy as `elideMirroredAmount`.
+_Rationale:_ the ledger engine stays the single source of truth for balancing — same philosophy as `elideMirroredAmount`.
 
 ### 5. Currency fallback: existence-aware, empty-string-aware
 
@@ -62,10 +65,11 @@ Quantity, price, and fee fields are read-only displays that open the existing ke
 
 ## Risks / Trade-offs
 
+- [Spike outcome 2026-12-29 (task 1.1): GO for Decision 1] Verified against the installed `@rustledger/wasm` 0.25.0 via a throwaway test querying `SELECT account, number, currency, price, cost_number, cost_currency, cost_date, lineno WHERE id = <id> ORDER BY lineno`: all columns exist; rows arrive in source order (lineno ascending); `@` price reads back as a `price` object `{number, currency}`; `@@ 99 EUR` on 3 units reads back as per-unit `{number: "33", currency: "EUR"}` with no total flag; a `{}` cost **without** an explicit date comes back with `cost_date` back-filled to the transaction date — confirming cost dates cannot be trusted and are dropped in clones. Also noted for the mapping: `number`, `cost_number` arrive as strings and `price` as an object (or null), not flat columns.
 - [`@@` total prices clone as per-unit `@`] → Accepted by the user; semantically equivalent and balances identically. Revisit via raw-source reading only if users miss the flag.
 - [Cost dates are dropped in clones] → Mitigation: documented in the spec; the alternative (trusting BQL dates) risks carrying stale back-filled lot dates.
 - [Fee currency is always the annotation currency] → Stated limit in the spec; multi-currency fees are out of scope.
-- [Cash account may not allow the annotation currency] → Surfaced by live validation (E5002 is filtered as ledger-context); the user sees the residual and can change the account.
+- [Cash account may not allow the annotation currency] → Not caught by the editor's live validation (E5002 is filtered as ledger-context); caught only by full-ledger validation. Accepted for v1.
 - [Full ledger not loaded] → Spec requirement: notice + disabled confirm; check `fullLedgerService.isLoaded` explicitly (its `query` returns empty rows without an error).
 - [First purchase has no holdings to derive the commodity from] → Explicit commodity picker fallback (spec requirement).
 
