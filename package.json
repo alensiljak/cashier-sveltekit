@@ -91,13 +91,12 @@
 		"node": ">=26"
 	},
 	"allowScripts": {
-		"@parcel/watcher@2.5.6": true,
-		"sharp@0.34.5": true,
-		"sharp@0.33.5": true,
-		"unix-dgram@2.0.7": true,
-		"core-js@3.50.0": true,
-		"esbuild@0.28.2": true,
-		"agent-browser@0.45.1": true,
-		"workerd@1.20261217.1": true
+		"@parcel/watcher": true,
+		"sharp": true,
+		"unix-dgram": true,
+		"core-js": true,
+		"esbuild": true,
+		"agent-browser": true,
+		"workerd": true
 	}
 }
