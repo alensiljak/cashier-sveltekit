@@ -10,6 +10,7 @@ The Device Journal's compact row templates refuse any transaction whose postings
 - **Annotations stay visible in compact rows.** A posting's cost (`{…}`) or price (`@`/`@@`) annotation is rendered inline in gray next to its amount, as the full rendering does — no information is hidden by the compact templates.
 - **Multi-currency and annotated one-to-one rows render split-style.** A two-posting transaction whose postings differ in currency or carry an annotation shows no header flow amount; instead both lines show their amounts as stored (destination first, source last), so the user sees both values and can tell the transaction is multi-currency. Clean single-currency one-to-one rows keep the existing header flow amount.
 - **Split and mirror-split rows** show each posting's amount in its own currency, with any annotation inline in gray — previously these shapes fell back to full whenever currencies mixed or annotations were present.
+- **Demo data is extended** so every newly compact shape appears in the Device Journal demo (a priced multi-currency split and an FX payment), and stale "full detail" comments in `demoLocalXacts` are updated.
 
 Out of scope: adopting the compact templates in any view other than the Device Journal list, currency conversion of displayed amounts, and changes to how the home card or scheduled-transaction cards compute their amounts.
 
@@ -25,7 +26,8 @@ None.
 
 ## Impact
 
-- `src/lib/utils/xactShape.ts` — classification rules relaxed; annotation/multi-currency checks removed.
+- `src/lib/utils/xactShape.ts` — classification rules relaxed; annotation/multi-currency checks removed; `hasAnnotation` kept and exported for reuse.
 - `src/lib/components/JournalXactRowAdaptive.svelte` — inline annotation rendering; split-style display for multi-currency/annotated one-to-one rows; header flow only for clean one-to-one rows.
+- `src/lib/services/demoDataService.ts` and `tests/unit/demoDataService.test.ts` — demo records and comments updated for the newly compact shapes.
 - `tests/unit/xactShape.test.ts` — updated classification expectations; new cases for annotated/multi-currency shapes.
 - No API, dependency, storage, or sync changes. `JournalXactRow.svelte` (the full rendering and all other views) is untouched.
