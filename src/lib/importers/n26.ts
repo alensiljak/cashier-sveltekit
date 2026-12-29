@@ -1,7 +1,15 @@
 import { Posting, Xact } from '#lib/data/model';
 import { PLACEHOLDER_ACCOUNT } from '#lib/utils/xactUtils';
 import { parseCsv } from './csv';
+import {
+	distributionPayee,
+	META_ISIN,
+	resolveBookSymbol,
+	type DistributionEnv
+} from './distribution';
 import { allRules, compileRules, describeRule, evaluateRules, type RuleConfig } from './rules';
+import { buildSymbolMap } from './symbols';
+import { fillTemplate } from './templates';
 import type { ImportedXact, Importer } from './types';
 
 const HEADER_START = '"Booking Date","Value Date","Partner Name"';
@@ -59,7 +67,13 @@ export const n26Importer: Importer<N26Config> = {
 	extract(text, config, ctx = {}) {
 		const currency = config.currency ?? 'EUR';
 		const rules = ctx.applyRules === false ? [] : compileRules(allRules(config));
-		const isinToSymbol = { ...ctx.isinToSymbol, ...config.isinToSymbol };
+		// Book pairs first, config overrides win per ISIN. Callers that pass no pairs
+		// (only the ISIN -> symbol map) are supported as well.
+		const bookPairs: [string, string][] =
+			ctx.symbolIsins ??
+			Object.entries(ctx.isinToSymbol ?? {}).map(([isin, symbol]) => [symbol, isin]);
+		const symbols = buildSymbolMap(bookPairs, [], config.isinToSymbol);
+		const env: DistributionEnv = { symbols };
 
 		return parseCsv(text).map((row): ImportedXact => {
 			const amount = Number(row['Amount (EUR)']);
@@ -87,19 +101,16 @@ export const n26Importer: Importer<N26Config> = {
 					? (config.defaultExpense ?? PLACEHOLDER_ACCOUNT)
 					: (config.defaultIncome ?? PLACEHOLDER_ACCOUNT);
 			if (isin) {
-				const symbol = isinToSymbol[isin] ?? isin;
-				defaultPayee = (config.dividendPayee ?? '{symbol} distribution').replace(
-					'{symbol}',
+				// Unknown securities fall back to the ISIN itself, silently.
+				const symbol = resolveBookSymbol({ isin }, env) ?? isin;
+				defaultPayee = distributionPayee(symbol, config.dividendPayee);
+				defaultAccount = fillTemplate(config.dividendAccount ?? 'Income:Dividends:{symbol}', {
 					symbol
-				);
-				defaultAccount = (config.dividendAccount ?? 'Income:Dividends:{symbol}').replace(
-					'{symbol}',
-					symbol
-				);
+				});
 				xact.note = '';
 				// Reports link distributions to a security by this tag, so unlike other
 				// extras it is saved on the transaction.
-				xact.meta.isin = isin;
+				xact.meta[META_ISIN] = isin;
 				details.push(['ISIN', isin]);
 				// The symbol first, so a new rule is prefilled with something readable.
 				matchText.unshift(symbol);

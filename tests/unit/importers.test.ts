@@ -63,6 +63,24 @@ describe('n26 importer', () => {
 		]);
 	});
 
+	it('falls back to the ISIN for a dual-listed security', () => {
+		const [, dividend] = n26Importer.extract(
+			csv,
+			{ account: ACCOUNT },
+			{
+				symbolIsins: [
+					['VWRL', 'IE00BZ163M45'],
+					['VWRL.DE', 'IE00BZ163M45']
+				]
+			}
+		);
+		expect(dividend.xact.payee).toBe('IE00BZ163M45 distribution');
+		expect(dividend.xact.postings.map((p) => p.account)).toEqual([
+			ACCOUNT,
+			'Income:Dividends:IE00BZ163M45'
+		]);
+	});
+
 	it('reads the older payeeRenames / categories lists as rules', () => {
 		const [purchase] = n26Importer.extract(csv, {
 			account: ACCOUNT,

@@ -13,10 +13,10 @@
 import { Posting, Xact } from '#lib/data/model';
 import { Dec } from '#lib/utils/decimal';
 import type { ImportedXact } from '../types';
-import { fillTemplate } from './config';
+import { fillTemplate } from '../templates';
 import type { CashEnv } from './cashTransactions';
 import { isoDate, type TradeRow } from './flexXml';
-import { accountSymbol } from './symbols';
+import { accountSymbol } from '../templates';
 
 const FOREX_RE = /^(\w{3})\.(\w{3})$/;
 

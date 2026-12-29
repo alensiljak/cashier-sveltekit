@@ -2,6 +2,8 @@ import { Posting, Xact } from '#lib/data/model';
 import fullLedgerService from '#lib/services/ledgerWorkerClient';
 import { metaFromBqlEntry } from '#lib/utils/transactionParser';
 import { commoditiesFromDirectives } from '#lib/assetAllocation/commodityYield';
+import { DEFAULT_DATE_WINDOW_DAYS } from './dedup';
+import { META_ISIN } from './distribution';
 
 /**
  * The full journal already contains both the archived books and the working set,
@@ -138,4 +140,106 @@ export async function loadIsinSymbols(): Promise<Record<string, string>> {
 	const map: Record<string, string> = {};
 	for (const [symbol, isin] of await loadSymbolIsins()) map[isin] = symbol;
 	return map;
+}
+
+/** A recorded transaction found by the meta-keyed lookups, with the metadata it matched on. */
+export interface RecordedMatch {
+	xact: Xact;
+	meta: Record<string, string>;
+}
+
+/** ISO date `days` before/after `iso` (UTC arithmetic, no timezone surprises). */
+function shiftIsoDate(iso: string, days: number): string {
+	const d = new Date(`${iso}T00:00:00Z`);
+	d.setUTCDate(d.getUTCDate() + days);
+	return d.toISOString().substring(0, 10);
+}
+
+function summaryXact(row: unknown[], idx: (name: string) => number): Xact {
+	const x = new Xact();
+	x.id = Number(row[idx('id')]);
+	x.date = String(row[idx('date')]);
+	x.payee = (row[idx('payee')] as string | null) ?? '';
+	x.note = (row[idx('narration')] as string | null) ?? '';
+	return x;
+}
+
+/**
+ * Recorded transactions (book files and working set) carrying `meta[key] = value`,
+ * dated between `from` and `to` (ISO dates). The exact-match half of duplicate
+ * detection for API importers: a transaction created from a provider record stamps
+ * the provider's id into its metadata, and re-importing finds it here.
+ */
+export async function findRecordedByMeta(
+	key: string,
+	value: string,
+	from: string,
+	to: string
+): Promise<RecordedMatch[]> {
+	await fullLedgerService.ensureLoaded();
+	const bql = `SELECT id, date, payee, narration, entry WHERE date >= ${from} AND date <= ${to}`;
+	const { columns, rows } = await fullLedgerService.query(bql);
+	const idx = (name: string) => columns.indexOf(name);
+	const found: RecordedMatch[] = [];
+	const seen = new Set<number>();
+	for (const row of rows) {
+		const id = Number(row[idx('id')]);
+		if (seen.has(id)) continue;
+		const meta = metaFromBqlEntry(row[idx('entry')]);
+		if (meta[key] !== value) continue;
+		seen.add(id);
+		found.push({ xact: summaryXact(row, idx), meta });
+	}
+	return found;
+}
+
+/**
+ * The fallback half of duplicate detection for distributions: recorded transactions
+ * with the same ISIN metadata, the same amount and currency on `account`, dated
+ * within `windowDays` of `date`. Catches distributions recorded by hand or by an
+ * importer that does not stamp a provider id.
+ *
+ * Two exclusions keep matching one-to-one:
+ * - `providerIdKey`/`providerId`: a candidate stamped with a provider record id
+ *   belongs to that record alone — candidates stamped with a different id are
+ *   skipped (a cancel-and-rebook or an equal payout must not cross-match).
+ * - `excludeIds`: recorded transaction ids another row already claimed.
+ */
+export async function findRecordedDistribution(match: {
+	isin: string;
+	account: string;
+	amount: number;
+	currency: string;
+	date: string;
+	windowDays?: number;
+	providerIdKey?: string;
+	providerId?: string;
+	excludeIds?: Set<number>;
+}): Promise<RecordedMatch[]> {
+	const windowDays = match.windowDays ?? DEFAULT_DATE_WINDOW_DAYS;
+	const from = shiftIsoDate(match.date, -windowDays);
+	const to = shiftIsoDate(match.date, windowDays);
+	await fullLedgerService.ensureLoaded();
+	const quoted = match.account.replace(/'/g, "\\'");
+	const bql = `SELECT id, date, payee, narration, number, currency, entry WHERE account = '${quoted}' AND date >= ${from} AND date <= ${to}`;
+	const { columns, rows } = await fullLedgerService.query(bql);
+	const idx = (name: string) => columns.indexOf(name);
+	const found: RecordedMatch[] = [];
+	const seen = new Set<number>();
+	for (const row of rows) {
+		const id = Number(row[idx('id')]);
+		if (seen.has(id) || match.excludeIds?.has(id)) continue;
+		const meta = metaFromBqlEntry(row[idx('entry')]);
+		if (meta[META_ISIN] !== match.isin) continue;
+		if (match.providerIdKey) {
+			const stamped = meta[match.providerIdKey];
+			if (stamped !== undefined && stamped !== match.providerId) continue;
+		}
+		if (String(row[idx('currency')]) !== match.currency) continue;
+		const amount = parseFloat(String(row[idx('number')]));
+		if (Math.round(amount * 100) !== Math.round(match.amount * 100)) continue;
+		seen.add(id);
+		found.push({ xact: summaryXact(row, idx), meta });
+	}
+	return found;
 }

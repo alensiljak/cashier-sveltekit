@@ -42,7 +42,14 @@ const FIELDS: Record<string, Record<string, true>> = {
 		payeeRenames: true,
 		categories: true
 	} satisfies Fields<N26Config>,
-	scalable: { portfolioId: true } satisfies Fields<ScalableConfig>,
+	scalable: {
+		portfolioId: true,
+		cashAccount: true,
+		distributionAccount: true,
+		interestAccount: true,
+		distributionPayee: true,
+		symbols: true
+	} satisfies Fields<ScalableConfig>,
 	enablebanking: {
 		selectedAccount: true,
 		daysBack: true,

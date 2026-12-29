@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { balances } from '../../src/lib/importers/ibkr/balances';
 import type { IbkrConfig } from '../../src/lib/importers/ibkr/config';
 import { parseFlexQuery } from '../../src/lib/importers/ibkr/flexXml';
-import { SymbolMap } from '../../src/lib/importers/ibkr/symbols';
+import { SymbolMap } from '../../src/lib/importers/symbols';
 import { canonicalize, readExpected, readFixture } from '../helpers/beancountExpected';
 
 const CONFIG: IbkrConfig = {

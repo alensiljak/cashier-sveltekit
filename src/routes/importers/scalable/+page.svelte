@@ -19,10 +19,23 @@
 		type ScHolding,
 		type ScOverview,
 		type ScPortfolio,
-		type ScTransaction
+		type ScTransaction,
+		type ScTransactionDetails
 	} from '#lib/importers/scalable/api';
 	import { formatAmount } from '#lib/utils/formatter';
 	import { formatDate } from '#lib/utils/dates';
+	import { goto } from '$app/navigation';
+	import type { Xact } from '#lib/data/model';
+	import { xact as stagedXact, xactId as stagedXactId } from '#lib/data/mainStore';
+	import { loadDistributionKinds, loadFullXact, loadSymbolIsins } from '#lib/importers/existing';
+	import { matchDistribution, type MatchResult } from '#lib/importers/scalable/match';
+	import {
+		isImportableDistribution,
+		mapDistribution,
+		scalableSymbolMap,
+		type ScalableMappingEnv
+	} from '#lib/importers/scalable/records';
+	import Notifier from '#lib/utils/notifier';
 
 	const PAGE_SIZE = 20;
 
@@ -42,14 +55,21 @@
 	let kindFilter = $state('');
 	let search = $state('');
 	let openTxId = $state<string | null>(null);
-	let txDetails = $state<Record<string, unknown>>({});
+	let txDetails = $state<Record<string, ScTransactionDetails | { error: string }>>({});
+	let config = $state<ScalableConfig>({});
+	let mappingEnv = $state<ScalableMappingEnv | null>(null);
+	let bookContextFailed = $state(false);
+	let matchResults = $state<Record<string, MatchResult>>({});
+	let matchBusy = $state<string | null>(null);
+	let matchViews = $state<Record<string, Xact>>({});
+	let actionError = $state('');
 
 	let client: McpClient | null = null;
 
 	onMount(async () => {
 		connected = (await loadAuth()) !== null;
 		if (!connected) return; // The template below points at the Importers page.
-		const config = await loadImporterConfig<ScalableConfig>('scalable');
+		config = (await loadImporterConfig<ScalableConfig>('scalable')) ?? {};
 		client = new McpClient({ tokenSource: new ScalableAuth() });
 		try {
 			loading = true;
@@ -62,8 +82,8 @@
 				[profile.profile?.firstName, profile.profile?.lastName].filter(Boolean).join(' ');
 			portfolios = ps.portfolios ?? [];
 			portfolioId =
-				config?.portfolioId ?? ps.resolution?.autoResolvedPortfolioId ?? portfolios[0]?.portfolioId;
-			await loadData();
+				config.portfolioId ?? ps.resolution?.autoResolvedPortfolioId ?? portfolios[0]?.portfolioId;
+			await Promise.all([loadData(), loadBookContext()]);
 		} catch (e) {
 			error = e instanceof McpError || e instanceof Error ? e.message : String(e);
 		} finally {
@@ -87,6 +107,9 @@
 		totalCount = t.page?.totalCount ?? transactions.length;
 		openTxId = null;
 		txDetails = {};
+		matchResults = {};
+		matchViews = {};
+		actionError = '';
 	}
 
 	async function refresh() {
@@ -94,7 +117,7 @@
 		loading = true;
 		error = '';
 		try {
-			await loadData();
+			await Promise.all([loadData(), loadBookContext()]);
 		} catch (e) {
 			error = e instanceof McpError || e instanceof Error ? e.message : String(e);
 		} finally {
@@ -127,6 +150,7 @@
 			return;
 		}
 		openTxId = tx.id;
+		actionError = '';
 		if (!(tx.id in txDetails) && client) {
 			try {
 				txDetails[tx.id] = await getTransactionDetails(client, tx.id, portfolioId);
@@ -136,9 +160,139 @@
 		}
 	}
 
+	/** Book context for mapping and matching: symbol pairs and distribution kinds. */
+	async function loadBookContext() {
+		try {
+			const [pairs, kinds] = await Promise.all([loadSymbolIsins(), loadDistributionKinds()]);
+			mappingEnv = {
+				config,
+				symbols: scalableSymbolMap(pairs, config),
+				distributionKinds: kinds,
+				warnings: []
+			};
+			bookContextFailed = false;
+		} catch (e) {
+			mappingEnv = null;
+			bookContextFailed = true;
+			Notifier.warning(
+				`Could not read the book context (${e instanceof Error ? e.message : e}); distribution actions are unavailable until the next refresh.`
+			);
+		}
+	}
+
+	function detailsOf(id: string): ScTransactionDetails | undefined {
+		const d = txDetails[id];
+		return d && !('error' in d) ? d : undefined;
+	}
+
+	/** Whether the row's details record is an importable distribution. */
+	function importable(id: string): boolean {
+		const d = detailsOf(id);
+		return d !== undefined && isImportableDistribution(d);
+	}
+
+	function isMatched(id: string): boolean {
+		const r = matchResults[id];
+		return r !== undefined && r.status !== 'none';
+	}
+
+	function matchBadge(id: string): string {
+		const r = matchResults[id];
+		if (!r || r.status === 'none') return '';
+		return r.status === 'fallback' ? 'Already recorded (loose match)' : 'Already recorded';
+	}
+
+	/** Label/value pairs of the recorded transaction a row matched. */
+	function matchViewRows(id: string): [string, string][] {
+		const mv = matchViews[id];
+		if (!mv) return [];
+		const rows: [string, string][] = [['Recorded', `${mv.date} ${mv.payee}`.trim()]];
+		for (const p of mv.postings) {
+			rows.push(['', `${p.account} ${p.amount ?? ''} ${p.currency}`.trim()]);
+		}
+		return rows;
+	}
+
+	/** Recorded transaction ids other rows already matched; kept one-to-one. */
+	function claimedIds(exceptId: string): Set<number> {
+		const ids = new Set<number>();
+		for (const [id, r] of Object.entries(matchResults)) {
+			if (id !== exceptId && r.status !== 'none' && r.match.xact.id !== undefined) {
+				ids.add(r.match.xact.id);
+			}
+		}
+		return ids;
+	}
+
+	async function runMatch(tx: ScTransaction) {
+		const d = detailsOf(tx.id);
+		if (!d || !mappingEnv) return;
+		matchBusy = tx.id;
+		actionError = '';
+		try {
+			matchResults[tx.id] = await matchDistribution(d, mappingEnv.config, {
+				excludeIds: claimedIds(tx.id)
+			});
+		} catch (e) {
+			actionError = e instanceof Error ? e.message : String(e);
+		} finally {
+			matchBusy = null;
+		}
+	}
+
+	async function viewMatch(tx: ScTransaction) {
+		const result = matchResults[tx.id];
+		if (!result || result.status === 'none') return;
+		matchViews[tx.id] = await loadFullXact(result.match.xact);
+	}
+
+	/**
+	 * Maps the row's record and stages it in the transaction editor; nothing is
+	 * written yet. The match guard runs first: an exact match blocks the create
+	 * (no double booking), a loose match warns but proceeds — the editor is the
+	 * override.
+	 */
+	async function createFrom(tx: ScTransaction) {
+		const d = detailsOf(tx.id);
+		if (!d || !mappingEnv) return;
+		actionError = '';
+		matchBusy = tx.id;
+		try {
+			const result = await matchDistribution(d, mappingEnv.config, {
+				excludeIds: claimedIds(tx.id)
+			});
+			matchResults[tx.id] = result;
+			if (result.status === 'exact') {
+				actionError = 'Already recorded — Create cancelled. Tap the matched badge to see it.';
+				return;
+			}
+			if (result.status === 'fallback') {
+				Notifier.warning('Possible duplicate (loose match) — check the editor before confirming.');
+			}
+		} catch (e) {
+			actionError = e instanceof Error ? e.message : String(e);
+			return;
+		} finally {
+			matchBusy = null;
+		}
+		const warnings: string[] = [];
+		const mapped = mapDistribution(d, { ...mappingEnv, warnings });
+		if (!mapped) {
+			actionError = warnings.length > 0 ? warnings.join(' ') : 'This record could not be mapped.';
+			for (const w of warnings) Notifier.warning(w);
+			return;
+		}
+		for (const w of warnings) Notifier.warning(w);
+		stagedXact.set(mapped);
+		stagedXactId.set(undefined);
+		goto('/tx');
+	}
+
 	async function choosePortfolio(id: string) {
 		portfolioId = id || undefined;
-		await saveImporterConfig('scalable', { portfolioId: portfolioId } satisfies ScalableConfig);
+		config = { ...config, portfolioId: portfolioId };
+		await saveImporterConfig('scalable', config);
+		if (mappingEnv) mappingEnv.config = config;
 		error = '';
 		try {
 			await loadData();
@@ -179,6 +333,27 @@
 			? iso
 			: `${formatDate(d)} ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 	}
+
+	/** Label/value pairs summarizing a transaction's details record. */
+	function detailRows(d: ScTransactionDetails): [string, string][] {
+		const t = d.transaction;
+		if (!t) return [['Record', 'no transaction in the response']];
+		const rows: [string, string][] = [];
+		if (t.security?.name) rows.push(['Security', t.security.name]);
+		if (t.security?.isin) rows.push(['ISIN', t.security.isin]);
+		if (t.cash?.transactionType) rows.push(['Type', t.cash.transactionType]);
+		if (t.cash?.amount) rows.push(['Amount', `${t.cash.amount} ${t.currency ?? ''}`.trim()]);
+		if (t.cash?.description) rows.push(['Description', t.cash.description]);
+		const states = (t.history ?? []).map((h) => h.state).filter(Boolean) as string[];
+		if (states.length) rows.push(['History', states.join(', ')]);
+		if (t.isPending) rows.push(['Status', 'pending']);
+		if (t.isCancellation) rows.push(['Status', 'cancellation']);
+		for (const doc of t.documents ?? []) {
+			if (doc.label) rows.push(['Document', doc.label]);
+		}
+		if (t.cash?.taxDetails) rows.push(['Tax details', 'present (not booked)']);
+		return rows;
+	}
 </script>
 
 <main class="flex h-screen flex-col overflow-hidden">
@@ -205,8 +380,8 @@
 				<div class="card-body gap-3 p-4">
 					<p class="text-sm">
 						Not connected to Scalable Capital on this device yet. Run
-						<code class="font-mono text-xs">scripts/scalable_token.py</code> on your computer and
-						paste the tokens on the Importers page first.
+						<code class="font-mono text-xs">scripts/scalable_token.py</code> on your computer and paste
+						the tokens on the Importers page first.
 					</p>
 					<a class="btn btn-primary btn-sm self-start" href="/importers">Go to Importers</a>
 				</div>
@@ -366,7 +541,8 @@
 											<td class="text-right">{h.position?.filled ?? 0}</td>
 											<td class="text-right">{formatAmount(h.currentQuote?.midPrice ?? 0)}</td>
 											<td class="text-right">
-												{formatAmount(h.valuation ?? 0)} {h.valuationCurrency ?? ''}
+												{formatAmount(h.valuation ?? 0)}
+												{h.valuationCurrency ?? ''}
 											</td>
 											<td class="text-right">{formatAmount(h.fifoPrice ?? 0)}</td>
 											<td
@@ -436,11 +612,76 @@
 											{t.status} · {t.id} · {t.kind}{t.isCancellation ? ' · cancellation' : ''}
 										</div>
 										{#if txDetails[t.id]}
-											<pre
-												class="bg-base-300 max-h-72 overflow-x-auto overflow-y-auto rounded p-2 text-xs"
-												>{JSON.stringify(txDetails[t.id], null, 2)}</pre>
+											{const d = $derived(txDetails[t.id])}
+											{#if 'error' in d}
+												<p class="text-error text-xs">{d.error}</p>
+											{:else}
+												<dl class="bg-base-300 flex flex-col gap-1 rounded p-2 text-xs">
+													{#each detailRows(d) as row}
+														<div class="flex gap-2">
+															<dt class="w-24 shrink-0 opacity-60">{row[0]}</dt>
+															<dd class="min-w-0 flex-1 break-words">{row[1]}</dd>
+														</div>
+													{/each}
+												</dl>
+											{/if}
 										{:else}
 											<span class="loading loading-spinner loading-xs"></span>
+										{/if}
+										{#if importable(t.id)}
+											{#if mappingEnv}
+												<div class="mt-2 flex flex-wrap items-center gap-2">
+													{#if isMatched(t.id)}
+														<button
+															type="button"
+															class="badge badge-success badge-sm cursor-pointer"
+															title="Show the recorded transaction"
+															onclick={() => viewMatch(t)}
+														>
+															{matchBadge(t.id)}
+														</button>
+													{:else}
+														<button
+															type="button"
+															class="btn btn-outline btn-xs"
+															disabled={matchBusy === t.id}
+															onclick={() => runMatch(t)}
+														>
+															{matchBusy === t.id ? 'Matching…' : 'Match'}
+														</button>
+														<button
+															type="button"
+															class="btn btn-primary btn-xs"
+															disabled={matchBusy === t.id}
+															onclick={() => createFrom(t)}
+														>
+															Create
+														</button>
+														{#if matchResults[t.id]?.status === 'none'}
+															<span class="text-xs opacity-60">No recorded match</span>
+														{/if}
+													{/if}
+												</div>
+											{:else}
+												<p class="mt-2 text-xs opacity-60">
+													{bookContextFailed
+														? 'Book context unavailable — Match and Create are disabled until the next refresh.'
+														: 'Loading book context…'}
+												</p>
+											{/if}
+											{#if matchViewRows(t.id).length > 0}
+												<dl class="bg-base-300 mt-2 flex flex-col gap-1 rounded p-2 text-xs">
+													{#each matchViewRows(t.id) as row}
+														<div class="flex gap-2">
+															<dt class="w-24 shrink-0 opacity-60">{row[0]}</dt>
+															<dd class="min-w-0 flex-1 break-words">{row[1]}</dd>
+														</div>
+													{/each}
+												</dl>
+											{/if}
+										{/if}
+										{#if actionError}
+											<p class="text-error mt-1 text-xs">{actionError}</p>
 										{/if}
 									</div>
 								{/if}

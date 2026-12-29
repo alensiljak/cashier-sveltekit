@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { IbkrConfig } from './config';
-	import type { SymbolEntry } from './symbols';
+	import type { SymbolEntry } from '../symbols';
 
 	interface Props {
 		value: IbkrConfig;

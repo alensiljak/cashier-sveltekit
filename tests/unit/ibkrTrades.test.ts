@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IbkrConfig } from '../../src/lib/importers/ibkr/config';
 import { parseFlexQuery } from '../../src/lib/importers/ibkr/flexXml';
-import { SymbolMap, type SymbolEntry } from '../../src/lib/importers/ibkr/symbols';
+import { SymbolMap, type SymbolEntry } from '../../src/lib/importers/symbols';
 import { trades } from '../../src/lib/importers/ibkr/trades';
 import { canonicalize, readExpected, readFixture } from '../helpers/beancountExpected';
 

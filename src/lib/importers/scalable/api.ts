@@ -164,10 +164,56 @@ export function listPortfolioTransactions(
 	);
 }
 
+/**
+ * The full record behind one transaction, as `get_transaction_details` returns
+ * it. Fields the mapping relies on are required; the rest optional, so an
+ * endpoint change degrades gracefully (a shape the mapping does not recognize
+ * simply fails the importability predicate and stays view-only).
+ */
+export interface ScTransactionDetails {
+	portfolioId?: string;
+	transaction?: {
+		id?: string;
+		kind?: string;
+		category?: string;
+		currency?: string;
+		transactionReference?: string;
+		lastEventAt?: string;
+		isPending?: boolean;
+		isCancellation?: boolean;
+		security?: {
+			isin?: string;
+			name?: string;
+			securityType?: string;
+		} | null;
+		documents?: { id?: string; label?: string; url?: string }[];
+		linkedTransactionIds?: string[];
+		history?: {
+			state?: string;
+			timestamp?: string;
+			numberOfShares?: string | null;
+			executionPrice?: string | null;
+			amount?: string | null;
+		}[];
+		cash?: {
+			transactionType?: string;
+			amount?: string;
+			description?: string;
+			taxDetails?: unknown;
+			sddiDetails?: unknown;
+		} | null;
+		securityTrade?: unknown;
+		nonTradeSecurity?: unknown;
+	};
+}
+
 export function getTransactionDetails(
 	client: McpClient,
 	transactionId: string,
 	portfolioId?: string
-): Promise<unknown> {
-	return client.callTool('get_transaction_details', withPortfolio(portfolioId, { transactionId }));
+): Promise<ScTransactionDetails> {
+	return client.callTool<ScTransactionDetails>(
+		'get_transaction_details',
+		withPortfolio(portfolioId, { transactionId })
+	);
 }

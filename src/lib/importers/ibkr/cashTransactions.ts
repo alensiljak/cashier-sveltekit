@@ -12,10 +12,18 @@
 import { Posting, Xact } from '#lib/data/model';
 import { Dec } from '#lib/utils/decimal';
 import { PLACEHOLDER_ACCOUNT } from '#lib/utils/xactUtils';
+import {
+	distributionPayee,
+	incomeAccountTemplate,
+	isInterestDistribution,
+	resolveBookSymbol
+} from '../distribution';
 import type { ImportedXact } from '../types';
-import { fillTemplate, type IbkrConfig } from './config';
+import { fillTemplate } from '../templates';
+import type { IbkrConfig } from './config';
 import { isoDate, type CashTransactionRow } from './flexXml';
-import { accountSymbol, type SymbolMap } from './symbols';
+import { accountSymbol } from '../templates';
+import type { SymbolMap } from '../symbols';
 
 const TYPE = {
 	deposit: 'Deposits/Withdrawals',
@@ -145,33 +153,29 @@ function distribution(row: CashTransactionRow, env: CashEnv): Draft {
 	const amount = Dec.parse(row.amount);
 	const isTax = row.type === TYPE.withholdingTax;
 
-	let symbol = env.symbols.resolve(row);
-	const unknown = symbol === undefined;
+	const resolved = resolveBookSymbol(row, env);
+	const unknown = resolved === undefined;
 	if (unknown) {
-		symbol = row.symbol ?? row.isin ?? 'UNKNOWN';
 		env.warnings.push(
 			`Unknown symbol ${row.symbol ?? '?'} (ISIN ${row.isin ?? '?'}) on ${row.reportDate}: add the ISIN to the commodity in the book, or to the importer's symbols.`
 		);
 	}
-	const bookSymbol = symbol as string;
+	const bookSymbol = resolved ?? row.symbol ?? row.isin ?? 'UNKNOWN';
 	const draft = baseDraft(
 		row,
-		(env.config.distributionPayee ?? '{symbol} distribution').replace('{symbol}', bookSymbol),
+		distributionPayee(bookSymbol, env.config.distributionPayee),
 		groomDividendDescription(row.description)
 	);
 	if (unknown) draft.flag = '!';
 	if (row.isin) draft.details.push(['ISIN', row.isin]);
 	draft.matchText.unshift(bookSymbol);
 
-	const isInterest = env.distributionKinds?.[bookSymbol] === 'interest';
+	const isInterest = isInterestDistribution(bookSymbol, env);
 	if (isInterest && !isTax && !env.config.interestAccount) {
 		const message = `${bookSymbol} is tagged distribution: interest, but the config has no interest account; booked on the distribution account.`;
 		if (!env.warnings.includes(message)) env.warnings.push(message);
 	}
-	const incomeTemplate =
-		isInterest && env.config.interestAccount
-			? env.config.interestAccount
-			: env.config.distributionAccount;
+	const incomeTemplate = incomeAccountTemplate(bookSymbol, env.config, env);
 	const account = isTax
 		? fillTemplate(env.config.withholdingTaxAccount, {
 				currency: row.currency,

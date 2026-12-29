@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import type { ScalableConfig } from './config';
+	import { onMount, untrack } from 'svelte';
+	import { accountTemplates, type ScalableConfig } from './config';
 	import { clearAuth, loadAuth, savePastedTokens, ScalableAuth } from './auth';
 	import { McpClient, McpError } from './mcp';
 	import { SCALABLE_TOKEN_SCRIPT, SCALABLE_TOKEN_SCRIPT_NAME } from './tokenScript';
@@ -18,6 +18,44 @@
 		onchange: (config: ScalableConfig) => void;
 	}
 	let { value, onchange }: Props = $props();
+
+	/** Account template fields: label, key, hint. */
+	const ACCOUNT_FIELDS: [
+		string,
+		'cashAccount' | 'distributionAccount' | 'interestAccount' | 'distributionPayee',
+		string
+	][] = [
+		['Cash account', 'cashAccount', '{currency}'],
+		['Distribution (dividend) account', 'distributionAccount', '{symbol}'],
+		[
+			'Interest account (commodities tagged distribution: "interest")',
+			'interestAccount',
+			'{symbol}'
+		],
+		['Distribution payee', 'distributionPayee', '{symbol}']
+	];
+
+	// Edited locally (a key being typed must not snap back to the default when
+	// cleared); the parent gets the config rebuilt from them. The form is
+	// remounted if the JSON is edited, which re-reads the saved values.
+	type AccountField =
+		'cashAccount' | 'distributionAccount' | 'interestAccount' | 'distributionPayee';
+	let drafts = $state<Record<AccountField, string>>(
+		untrack(() => {
+			const t = accountTemplates(value);
+			return {
+				cashAccount: t.cashAccount,
+				distributionAccount: t.distributionAccount,
+				interestAccount: t.interestAccount ?? '',
+				distributionPayee: t.distributionPayee
+			};
+		})
+	);
+
+	function setField(key: AccountField, text: string) {
+		drafts[key] = text;
+		onchange({ ...value, [key]: text.trim() || undefined });
+	}
 
 	let connected = $state(false);
 	let checking = $state(false);
@@ -131,8 +169,7 @@
 						class="textarea textarea-bordered h-48 w-full font-mono text-xs"
 						readonly
 						bind:this={scriptArea}
-						value={SCALABLE_TOKEN_SCRIPT}
-					></textarea>
+						value={SCALABLE_TOKEN_SCRIPT}></textarea>
 					<p class="text-xs opacity-70">
 						Save it as <code class="font-mono">{SCALABLE_TOKEN_SCRIPT_NAME}</code> and run it on
 						your computer: <code class="font-mono">python3 {SCALABLE_TOKEN_SCRIPT_NAME}</code> (or
@@ -142,12 +179,9 @@
 				{/if}
 				<textarea
 					class="textarea textarea-bordered h-28 w-full font-mono text-xs"
-					placeholder={
-						'{\n  "client_id": "…",\n  "access_token": "…",\n  "refresh_token": "…",\n  "expires_in": 3600\n}'
-					}
+					placeholder={'{\n  "client_id": "…",\n  "access_token": "…",\n  "refresh_token": "…",\n  "expires_in": 3600\n}'}
 					spellcheck="false"
-					bind:value={tokenJson}
-				></textarea>
+					bind:value={tokenJson}></textarea>
 				<div class="flex flex-wrap gap-2">
 					<button
 						class="btn btn-primary btn-sm"
@@ -175,10 +209,11 @@
 				{profile.profile?.displayName ??
 					[profile.profile?.firstName, profile.profile?.lastName].filter(Boolean).join(' ') ??
 					'the account holder'}
-				({portfolios.length} {portfolios.length === 1 ? 'portfolio' : 'portfolios'}).
+				({portfolios.length}
+				{portfolios.length === 1 ? 'portfolio' : 'portfolios'}).
 				{#if expiresAt}
-					Access token expires {new Date(expiresAt).toLocaleString('en-GB')} — refreshed
-					automatically while the refresh token is valid.
+					Access token expires {new Date(expiresAt).toLocaleString('en-GB')} — refreshed automatically
+					while the refresh token is valid.
 				{/if}
 			</span>
 		</div>
@@ -206,4 +241,24 @@
 			</select>
 		</label>
 	{/if}
+
+	<div class="flex flex-col gap-2">
+		<span class="text-sm">
+			Accounts
+			<span class="text-xs opacity-50">
+				templates used when booking a distribution; {'{currency}'} and {'{symbol}'} are filled in
+			</span>
+		</span>
+		{#each ACCOUNT_FIELDS as [label, key, hint] (key)}
+			<label class="form-control w-full">
+				<span class="text-sm">{label} <span class="text-xs opacity-50">{hint}</span></span>
+				<input
+					class="input input-bordered input-sm w-full font-mono"
+					type="text"
+					value={drafts[key]}
+					oninput={(e) => setField(key, e.currentTarget.value)}
+				/>
+			</label>
+		{/each}
+	</div>
 </div>

@@ -1,11 +1,12 @@
 import type { ImportedXact, Importer } from '../types';
-import { fillTemplate, type IbkrConfig } from './config';
+import { fillTemplate } from '../templates';
+import type { IbkrConfig } from './config';
 import { cashTransactions } from './cashTransactions';
 import { isFlexQuery, parseFlexQuery } from './flexXml';
 import { balances } from './balances';
 import { matchIbkr } from './dedup';
 import { trades } from './trades';
-import { SymbolMap, type SymbolEntry } from './symbols';
+import { SymbolMap, type SymbolEntry } from '../symbols';
 
 /**
  * Interactive Brokers Flex Query (XML). Work in progress: so far only cash transactions are

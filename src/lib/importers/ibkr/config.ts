@@ -1,4 +1,4 @@
-import type { SymbolEntry } from './symbols';
+import type { SymbolEntry } from '../symbols';
 
 /**
  * JSON-serializable, so it can live in Settings or OPFS.
@@ -44,12 +44,4 @@ export interface IbkrConfig {
 export interface IbkrSections {
 	/** Balance assertions (cash and open positions). */
 	assertions?: boolean;
-}
-
-/** Fills `{currency}` and `{symbol}` in an account template. */
-export function fillTemplate(template: string, values: { currency?: string; symbol?: string }) {
-	let result = template;
-	if (values.currency !== undefined) result = result.replaceAll('{currency}', values.currency);
-	if (values.symbol !== undefined) result = result.replaceAll('{symbol}', values.symbol);
-	return result;
 }

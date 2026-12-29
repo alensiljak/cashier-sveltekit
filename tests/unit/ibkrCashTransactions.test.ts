@@ -6,7 +6,7 @@ import {
 } from '../../src/lib/importers/ibkr/cashTransactions';
 import type { IbkrConfig } from '../../src/lib/importers/ibkr/config';
 import { parseFlexQuery } from '../../src/lib/importers/ibkr/flexXml';
-import { SymbolMap, type SymbolEntry } from '../../src/lib/importers/ibkr/symbols';
+import { SymbolMap, type SymbolEntry } from '../../src/lib/importers/symbols';
 import { canonicalize, readExpected, readFixture } from '../helpers/beancountExpected';
 
 /** The same book as the Python tests: [symbol, ISIN] pairs. */

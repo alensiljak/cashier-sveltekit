@@ -8,10 +8,10 @@
 import { Xact } from '#lib/data/model';
 import { Dec } from '#lib/utils/decimal';
 import type { ImportedXact } from '../types';
-import { fillTemplate } from './config';
+import { fillTemplate } from '../templates';
 import type { CashEnv } from './cashTransactions';
 import { addDays, type FlexStatement } from './flexXml';
-import { accountSymbol } from './symbols';
+import { accountSymbol } from '../templates';
 
 function assertion(
 	date: string,
