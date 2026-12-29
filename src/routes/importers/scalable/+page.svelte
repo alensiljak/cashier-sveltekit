@@ -3,6 +3,11 @@
 	import Toolbar from '#lib/components/Toolbar.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
+	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
+	import CircleXIcon from '@lucide/svelte/icons/circle-x';
+	import CirclePlusIcon from '@lucide/svelte/icons/circle-plus';
+	import ScanSearchIcon from '@lucide/svelte/icons/scan-search';
+	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import { loadImporterConfig, saveImporterConfig } from '#lib/importers/config';
 	import type { ScalableConfig } from '#lib/importers/scalable/config';
 	import { loadAuth, ScalableAuth } from '#lib/importers/scalable/auth';
@@ -62,7 +67,8 @@
 	let loadingMore = $state(false);
 	let kindFilter = $state('');
 	let search = $state('');
-	let openTxId = $state<string | null>(null);
+	let openTxIds = $state<Record<string, boolean>>({});
+	let prefetching = $state(false);
 	let txDetails = $state<Record<string, ScTransactionDetails | { error: string }>>({});
 	let config = $state<ScalableConfig>({});
 	let mappingEnv = $state<ScalableMappingEnv | null>(null);
@@ -92,6 +98,7 @@
 			portfolioId =
 				config.portfolioId ?? ps.resolution?.autoResolvedPortfolioId ?? portfolios[0]?.portfolioId;
 			await Promise.all([loadData(), loadBookContext()]);
+			prefetchDetails();
 		} catch (e) {
 			error = e instanceof McpError || e instanceof Error ? e.message : String(e);
 		} finally {
@@ -113,7 +120,7 @@
 		transactions = t.transactions ?? [];
 		nextCursor = t.page?.nextCursor ?? null;
 		totalCount = t.page?.totalCount ?? transactions.length;
-		openTxId = null;
+		openTxIds = {};
 		txDetails = {};
 		matchResults = {};
 		matchViews = {};
@@ -126,6 +133,7 @@
 		error = '';
 		try {
 			await Promise.all([loadData(), loadBookContext()]);
+			prefetchDetails();
 		} catch (e) {
 			error = e instanceof McpError || e instanceof Error ? e.message : String(e);
 		} finally {
@@ -145,6 +153,7 @@
 			transactions = [...transactions, ...(t.transactions ?? [])];
 			nextCursor = t.page?.nextCursor ?? null;
 			totalCount = t.page?.totalCount ?? totalCount;
+			prefetchDetails();
 		} catch (e) {
 			error = e instanceof McpError || e instanceof Error ? e.message : String(e);
 		} finally {
@@ -152,12 +161,47 @@
 		}
 	}
 
+	/**
+	 * Loads details for all listed transactions in the background and runs the
+	 * duplicate match for importable ones, so the row icons show match status
+	 * without expanding each row.
+	 */
+	async function prefetchDetails() {
+		if (!client || !portfolioId || prefetching) return;
+		prefetching = true;
+		try {
+			for (const t of transactions) {
+				if (t.id in txDetails) continue;
+				try {
+					txDetails[t.id] = await getTransactionDetails(client, t.id, portfolioId);
+				} catch (e) {
+					txDetails[t.id] = { error: e instanceof Error ? e.message : String(e) };
+				}
+			}
+			if (!mappingEnv) return;
+			for (const t of transactions) {
+				if (matchResults[t.id]) continue;
+				const d = detailsOf(t.id);
+				if (!d || !isImportableDistribution(d)) continue;
+				try {
+					matchResults[t.id] = await matchDistribution(d, mappingEnv.config, {
+						excludeIds: claimedIds(t.id)
+					});
+				} catch {
+					// Leave unmatched; the user can retry from the row icon.
+				}
+			}
+		} finally {
+			prefetching = false;
+		}
+	}
+
 	async function toggleTx(tx: ScTransaction) {
-		if (openTxId === tx.id) {
-			openTxId = null;
+		if (openTxIds[tx.id]) {
+			delete openTxIds[tx.id];
 			return;
 		}
-		openTxId = tx.id;
+		openTxIds[tx.id] = true;
 		actionError = '';
 		if (!(tx.id in txDetails) && client) {
 			try {
@@ -260,6 +304,7 @@
 	async function viewMatch(tx: ScTransaction) {
 		const result = matchResults[tx.id];
 		if (!result || result.status === 'none') return;
+		openTxIds[tx.id] = true;
 		matchViews[tx.id] = await loadFullXact(result.match.xact);
 	}
 
@@ -330,6 +375,7 @@
 		error = '';
 		try {
 			await loadData();
+			prefetchDetails();
 		} catch (e) {
 			error = e instanceof McpError || e instanceof Error ? e.message : String(e);
 		}
@@ -618,29 +664,85 @@
 					<div class="flex flex-col">
 						{#each filteredTxs as t (t.id)}
 							{const amount = $derived(txAmount(t))}
+							{const matchResult = $derived(matchResults[t.id])}
+							{const isImp = $derived(importable(t.id))}
 							<div>
-								<button
-									class="hover:bg-base-300 flex w-full items-center gap-2 rounded px-1 py-2 text-left"
-									onclick={() => toggleTx(t)}
-								>
-									<span class="w-24 shrink-0 text-xs opacity-60">
-										{fmtDateTime(t.lastEventAt).split(' ')[0]}
-									</span>
-									<span class="min-w-0 flex-1 truncate text-sm">{t.description}</span>
-									<span class="badge badge-sm badge-outline">
-										{t.category.replaceAll('_', ' ').toLowerCase()}
-									</span>
-									<span
-										class="text-sm shrink-0 {amount !== null && amount < 0
-											? 'text-error'
-											: 'text-success'}"
+								<div class="hover:bg-base-300 flex items-center gap-1 rounded px-1 py-2">
+									<button
+										class="flex min-w-0 flex-1 items-center gap-2 text-left"
+										onclick={() => toggleTx(t)}
 									>
-										{amount === null
-											? ''
-											: `${amount >= 0 ? '+' : ''}${formatAmount(amount)} ${t.currency}`}
-									</span>
-								</button>
-								{#if openTxId === t.id}
+										<span class="w-24 shrink-0 text-xs opacity-60">
+											{fmtDateTime(t.lastEventAt).split(' ')[0]}
+										</span>
+										<span class="min-w-0 flex-1 truncate text-sm">{t.description}</span>
+										<span class="badge badge-sm badge-outline">
+											{t.category.split('_')[0].toLowerCase()}
+										</span>
+										<span
+											class="text-sm shrink-0 {amount !== null && amount < 0
+												? 'text-error'
+												: 'text-success'}"
+										>
+											{amount === null
+												? ''
+												: `${amount >= 0 ? '+' : ''}${formatAmount(amount)} ${t.currency}`}
+										</span>
+									</button>
+									{#if isImp && mappingEnv}
+										{#if matchBusy === t.id}
+											<span class="loading loading-spinner loading-xs mx-1"></span>
+										{:else if matchResult?.status === 'exact'}
+											<button
+												type="button"
+												title="Already recorded — tap to view"
+												class="px-1"
+												onclick={() => viewMatch(t)}
+											>
+												<CircleCheckIcon size={18} class="text-success" />
+											</button>
+										{:else if matchResult?.status === 'fallback'}
+											<button
+												type="button"
+												title="Possible duplicate (loose match) — tap to view"
+												class="px-1"
+												onclick={() => viewMatch(t)}
+											>
+												<CircleAlertIcon size={18} class="text-warning" />
+											</button>
+										{:else if matchResult?.status === 'none'}
+											<button
+												type="button"
+												title="No recorded match — tap to re-check"
+												class="px-1"
+												onclick={() => runMatch(t)}
+											>
+												<CircleXIcon size={18} class="opacity-40" />
+											</button>
+										{:else}
+											<button
+												type="button"
+												title="Check for existing record"
+												class="px-1"
+												onclick={() => runMatch(t)}
+											>
+												<ScanSearchIcon size={18} class="opacity-40" />
+											</button>
+										{/if}
+										{#if matchResult?.status !== 'exact'}
+											<button
+												type="button"
+												title="Create transaction"
+												class="px-1"
+												disabled={matchBusy === t.id}
+												onclick={() => createFrom(t)}
+											>
+												<CirclePlusIcon size={18} class="text-primary" />
+											</button>
+										{/if}
+									{/if}
+								</div>
+								{#if openTxIds[t.id]}
 									<div class="px-2 pb-2">
 										<div class="mb-1 text-xs opacity-70">
 											{t.status} · {t.id} · {t.kind}{t.isCancellation ? ' · cancellation' : ''}
