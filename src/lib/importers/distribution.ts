@@ -48,10 +48,7 @@ function lastLeg(account: string): string {
  * 3. held anywhere.
  * Returns undefined when no tier decides uniquely (or no positions are known).
  */
-export function resolveHeldSymbol(
-	candidates: string[],
-	env: DistributionEnv
-): string | undefined {
+export function resolveHeldSymbol(candidates: string[], env: DistributionEnv): string | undefined {
 	const positions = env.openPositions;
 	if (!positions || candidates.length < 2) return undefined;
 	const held = candidates.filter((c) => (positions.get(c)?.length ?? 0) > 0);
@@ -67,9 +64,7 @@ export function resolveHeldSymbol(
 		const pick = unique(under);
 		if (pick) return pick;
 	}
-	const named = held.filter((c) =>
-		positions.get(c)!.some((a) => lastLeg(a) === accountSymbol(c))
-	);
+	const named = held.filter((c) => positions.get(c)!.some((a) => lastLeg(a) === accountSymbol(c)));
 	const pick = unique(named);
 	if (pick) return pick;
 	return unique(held);
