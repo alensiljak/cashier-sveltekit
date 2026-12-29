@@ -123,8 +123,10 @@
 	}
 </script>
 
+<!-- z-[60]: above the page FABs (z-50) regardless of DOM order — this modal
+     must cover them; toasts (z-[1000]) still stack on top. -->
 <div
-	class="fixed inset-0 z-50 flex items-end justify-center"
+	class="fixed inset-0 z-[60] flex items-end justify-center"
 	role="dialog"
 	aria-modal="true"
 	aria-label="Amount keypad"
