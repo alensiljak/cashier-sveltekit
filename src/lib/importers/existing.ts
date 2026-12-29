@@ -183,6 +183,31 @@ export async function loadOpenPositions(): Promise<Map<string, string[]>> {
 	return openPositionsFromRows(columns, rows, new Set(pairs.map(([symbol]) => symbol)));
 }
 
+/**
+ * The names of all accounts open in the book (close is null). Working-set
+ * transactions never open accounts, so an account used only there counts as
+ * missing — booking to it would surface as a ledger validation error (E1001).
+ */
+export async function loadOpenAccountNames(): Promise<Set<string>> {
+	await fullLedgerService.ensureLoaded();
+	const accounts = await fullLedgerService.getAllAccounts();
+	return new Set(accounts.map((a) => a.name));
+}
+
+/**
+ * The posting accounts of `xact` that are not open in the book, each once.
+ * Importers check this before staging an auto-generated transaction: a missing
+ * account points out a wrong account template (or an account that still needs
+ * opening) now, instead of an unopenable transaction later.
+ */
+export function missingAccounts(xact: Xact, openAccounts: ReadonlySet<string>): string[] {
+	const missing = new Set<string>();
+	for (const p of xact.postings) {
+		if (p.account && !openAccounts.has(p.account)) missing.add(p.account);
+	}
+	return [...missing];
+}
+
 /** ISIN -> commodity symbol. With a dual listing the last one wins; see `loadSymbolIsins`. */
 export async function loadIsinSymbols(): Promise<Record<string, string>> {
 	const map: Record<string, string> = {};

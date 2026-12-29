@@ -1,5 +1,6 @@
 /*
-    Tests for the meta-keyed recorded-transaction lookups in existing.ts.
+    Tests for the recorded-ledger lookups in existing.ts: the meta-keyed
+    recorded-transaction lookups and the open-account existence check.
     The ledger service is mocked; the BQL strings and result shapes are what
     fullLedgerService.query returns.
 */
@@ -11,13 +12,24 @@ const mocks = vi.hoisted(() => ({
 		columns: [] as string[],
 		rows: [] as unknown[][],
 		errors: []
-	}))
+	})),
+	getAllAccounts: vi.fn(async () => [] as { name: string; currencies: string[] }[])
 }));
 vi.mock('#lib/services/ledgerWorkerClient', () => ({
-	default: { ensureLoaded: mocks.ensureLoaded, query: mocks.query }
+	default: {
+		ensureLoaded: mocks.ensureLoaded,
+		query: mocks.query,
+		getAllAccounts: mocks.getAllAccounts
+	}
 }));
 
-import { findRecordedByMeta, findRecordedDistribution } from '#lib/importers/existing';
+import { Posting, Xact } from '#lib/data/model';
+import {
+	findRecordedByMeta,
+	findRecordedDistribution,
+	loadOpenAccountNames,
+	missingAccounts
+} from '#lib/importers/existing';
 
 function lastQuery(): string {
 	return mocks.query.mock.calls.at(-1)?.[0] ?? '';
@@ -221,5 +233,44 @@ describe('findRecordedDistribution', () => {
 			errors: []
 		});
 		expect(await findRecordedDistribution(MATCH)).toEqual([]);
+	});
+});
+
+describe('loadOpenAccountNames', () => {
+	it('returns the names of the accounts open in the book', async () => {
+		mocks.getAllAccounts.mockResolvedValueOnce([
+			{ name: 'Assets:Cash', currencies: ['EUR'] },
+			{ name: 'Income:Dividends', currencies: [] }
+		]);
+		const names = await loadOpenAccountNames();
+		expect([...names].sort()).toEqual(['Assets:Cash', 'Income:Dividends']);
+		expect(mocks.ensureLoaded).toHaveBeenCalled();
+	});
+});
+
+describe('missingAccounts', () => {
+	function xactWith(...accounts: string[]): Xact {
+		const xact = new Xact();
+		xact.postings = accounts.map((account) => {
+			const p = new Posting();
+			p.account = account;
+			return p;
+		});
+		return xact;
+	}
+
+	it('lists the posting accounts that are not open, each once', () => {
+		const xact = xactWith('Assets:Cash', 'Income:Nope', 'Income:Nope');
+		expect(missingAccounts(xact, new Set(['Assets:Cash']))).toEqual(['Income:Nope']);
+	});
+
+	it('returns nothing when every posting account is open', () => {
+		const xact = xactWith('Assets:Cash', 'Income:Dividends');
+		expect(missingAccounts(xact, new Set(['Assets:Cash', 'Income:Dividends']))).toEqual([]);
+	});
+
+	it('ignores postings without an account', () => {
+		const xact = xactWith('Assets:Cash', '');
+		expect(missingAccounts(xact, new Set(['Assets:Cash']))).toEqual([]);
 	});
 });

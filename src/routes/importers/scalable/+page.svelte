@@ -27,7 +27,14 @@
 	import { goto } from '$app/navigation';
 	import type { Xact } from '#lib/data/model';
 	import { xact as stagedXact, xactId as stagedXactId } from '#lib/data/mainStore';
-	import { loadDistributionKinds, loadFullXact, loadOpenPositions, loadSymbolIsins } from '#lib/importers/existing';
+	import {
+		loadDistributionKinds,
+		loadFullXact,
+		loadOpenAccountNames,
+		loadOpenPositions,
+		loadSymbolIsins,
+		missingAccounts
+	} from '#lib/importers/existing';
 	import { matchDistribution, type MatchResult } from '#lib/importers/scalable/match';
 	import {
 		brokerAccountRoot,
@@ -293,6 +300,23 @@
 			return;
 		}
 		for (const w of warnings) Notifier.warning(w);
+		// Never stage a transaction posting to accounts that are not open in the
+		// book: that points out a wrong account template now, instead of a ledger
+		// validation error (E1001) after saving.
+		let openAccounts: Set<string>;
+		try {
+			openAccounts = await loadOpenAccountNames();
+		} catch (e) {
+			actionError = `Could not read the book's accounts (${e instanceof Error ? e.message : e}); not created.`;
+			return;
+		}
+		const missing = missingAccounts(mapped, openAccounts);
+		if (missing.length > 0) {
+			actionError = `Not created: ${missing.map((a) => `"${a}"`).join(', ')} ${
+				missing.length === 1 ? 'is' : 'are'
+			} not open in the book. Check the account templates in the importer config, or open the account in the book first.`;
+			return;
+		}
 		stagedXact.set(mapped);
 		stagedXactId.set(undefined);
 		goto('/tx');
