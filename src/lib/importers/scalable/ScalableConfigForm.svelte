@@ -39,7 +39,10 @@
 	// cleared); the parent gets the config rebuilt from them. The form is
 	// remounted if the JSON is edited, which re-reads the saved values.
 	type AccountField =
-		'cashAccount' | 'distributionAccount' | 'interestAccount' | 'distributionPayee';
+		| 'cashAccount'
+		| 'distributionAccount'
+		| 'interestAccount'
+		| 'distributionPayee';
 	let drafts = $state<Record<AccountField, string>>(
 		untrack(() => {
 			const t = accountTemplates(value);
@@ -169,7 +172,8 @@
 						class="textarea textarea-bordered h-48 w-full font-mono text-xs"
 						readonly
 						bind:this={scriptArea}
-						value={SCALABLE_TOKEN_SCRIPT}></textarea>
+						value={SCALABLE_TOKEN_SCRIPT}
+					></textarea>
 					<p class="text-xs opacity-70">
 						Save it as <code class="font-mono">{SCALABLE_TOKEN_SCRIPT_NAME}</code> and run it on
 						your computer: <code class="font-mono">python3 {SCALABLE_TOKEN_SCRIPT_NAME}</code> (or
@@ -179,9 +183,12 @@
 				{/if}
 				<textarea
 					class="textarea textarea-bordered h-28 w-full font-mono text-xs"
-					placeholder={'{\n  "client_id": "…",\n  "access_token": "…",\n  "refresh_token": "…",\n  "expires_in": 3600\n}'}
+					placeholder={
+						'{\n  "client_id": "…",\n  "access_token": "…",\n  "refresh_token": "…",\n  "expires_in": 3600\n}'
+					}
 					spellcheck="false"
-					bind:value={tokenJson}></textarea>
+					bind:value={tokenJson}
+				></textarea>
 				<div class="flex flex-wrap gap-2">
 					<button
 						class="btn btn-primary btn-sm"
@@ -209,11 +216,10 @@
 				{profile.profile?.displayName ??
 					[profile.profile?.firstName, profile.profile?.lastName].filter(Boolean).join(' ') ??
 					'the account holder'}
-				({portfolios.length}
-				{portfolios.length === 1 ? 'portfolio' : 'portfolios'}).
+				({portfolios.length} {portfolios.length === 1 ? 'portfolio' : 'portfolios'}).
 				{#if expiresAt}
-					Access token expires {new Date(expiresAt).toLocaleString('en-GB')} — refreshed automatically
-					while the refresh token is valid.
+					Access token expires {new Date(expiresAt).toLocaleString('en-GB')} — refreshed
+					automatically while the refresh token is valid.
 				{/if}
 			</span>
 		</div>

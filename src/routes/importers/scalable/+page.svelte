@@ -380,8 +380,8 @@
 				<div class="card-body gap-3 p-4">
 					<p class="text-sm">
 						Not connected to Scalable Capital on this device yet. Run
-						<code class="font-mono text-xs">scripts/scalable_token.py</code> on your computer and paste
-						the tokens on the Importers page first.
+						<code class="font-mono text-xs">scripts/scalable_token.py</code> on your computer and
+						paste the tokens on the Importers page first.
 					</p>
 					<a class="btn btn-primary btn-sm self-start" href="/importers">Go to Importers</a>
 				</div>
