@@ -7,7 +7,7 @@ on:
 
 jobs:
   verify:
-    name: Lint, check & unit tests
+    name: Lint, typecheck & unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -16,9 +16,10 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      - run: npm run format:check
       - run: npm run lint
-      - run: npm run check
-      - run: npm run test:unit
+      - run: npm run typecheck
+      - run: npm run test
 
   deploy:
     name: Deploy to Cloudflare

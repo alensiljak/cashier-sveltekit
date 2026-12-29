@@ -7,7 +7,7 @@
 ## 2. Quick-entry clone fidelity fix
 
 - [x] 2.1 Extract the clone mapping into a pure module (e.g. `src/lib/utils/xactClone.ts`) and rewrite `selectTemplate` in `src/routes/tx/quick-entry/+page.svelte` to use the 1.1 query: map `@` price from `price`, cost amount/currency from `cost_*` (cost date dropped), keep per-posting currencies and `ORDER BY lineno` order, copy payee/note/flag with today's date, elide only the last plain (un-annotated) posting's amount (none when all are annotated), and warn + fall back to search-result postings when the fetch fails. Verify: unit test cloning a past Buy trade yields a draft whose shares leg keeps `@ price CCY`, whose postings are in original order, and whose plain cash leg's amount is blank.
-- [x] 2.2 Add unit tests for clone fidelity: `@` price preserved; `@@` clones as per-unit `@`; cost amount/currency preserved without date; per-posting currencies preserved on a mixed-currency transaction; posting order preserved; elision skips annotated postings (annotated-last and all-annotated cases); fallback warning path. Verify: `npm run test:unit` passes for the new tests.
+- [x] 2.2 Add unit tests for clone fidelity: `@` price preserved; `@@` clones as per-unit `@`; cost amount/currency preserved without date; per-posting currencies preserved on a mixed-currency transaction; posting order preserved; elision skips annotated postings (annotated-last and all-annotated cases); fallback warning path. Verify: `npm test` passes for the new tests.
 
 ## 3. Account-selection currency fallback
 
@@ -16,7 +16,7 @@
 ## 4. Buy trade draft builder
 
 - [x] 4.1 Create a pure builder module (e.g. `src/lib/tradeEntry/buildBuyTrade.ts`) that turns form inputs (date, payee/note, security account, commodity symbol, cash account, quantity, price + currency, annotation style `@`|`{`, optional fee + fee account) into an `Xact` draft: shares leg `+qty SECURITY` with `priceAmount/priceCurrency` or `costAmount/costCurrency` per the annotation style, optional fee leg `+fee CCY` (positive), cash leg with blank amount and the annotation currency. Verify: unit tests for the no-fee and with-fee shapes in both annotation styles.
-- [x] 4.2 Add a unit test that each generated draft (a) produces no balance error via `xactToBeancountText` + `validateSource` (not `bookXacts`, which does not validate) and (b) auto-balances the cash leg to `-(qty × price + fee)` in the annotation currency. Verify: `npm run test:unit` passes.
+- [x] 4.2 Add a unit test that each generated draft (a) produces no balance error via `xactToBeancountText` + `validateSource` (not `bookXacts`, which does not validate) and (b) auto-balances the cash leg to `-(qty × price + fee)` in the annotation currency. Verify: `npm test` passes.
 
 ## 5. Buy form route and quick-entry wiring
 
@@ -27,7 +27,7 @@
 ## 6. Docs and overall verification
 
 - [x] 6.1 Document the Buy template and the clone fidelity behavior (including the `@@` and cost-date limitations) in the help docs (`doc/help/`, quick-entry / transaction-editor topics — note `doc/help/quick-entry.md` is already stale and may need refreshing), and add a `HelpButton` topic for `/tx/buy` in `helpContent.ts`. Verify: help pages render the new content.
-- [x] 6.2 Run `npm run format` and `npm run lint` on the touched files and the full unit suite (`npm run test:unit`). Verify: no new lint/format errors, all unit tests pass. (E2E and `npm run verify` are run by the user.)
+- [x] 6.2 Run `npm run format` and `npm run lint` on the touched files and the full unit suite (`npm test`). Verify: no new lint/format errors, all unit tests pass. (E2E and `npm run verify` are run by the user.)
 
 ## 7. Review findings (Sonnet review of the implementation)
 
@@ -38,4 +38,4 @@
 - [x] 7.5 Buy form: commodity derivation driven by an `$effect` on `securityAccount` (covers arrow-key selection), clears stale commodity state, guards stale async responses, blocks confirm while the lookup is pending; lists reload when the ledger version changes; notice when the root investment account is unset; security-account filter matches `root` or `root:` children only; date validated; `ensureLoaded()` inside the try; dangling label `for` ids removed.
 - [x] 7.6 Extract the Buy form's commodity-derivation and validation decisions into a pure module with unit tests; add an unbalanced negative-control test to `buildBuyTrade.test.ts`.
 - [x] 7.7 Fix the false E5002 claim in `doc/help/tx-buy.md` (live validation filters E5002) and the matching wording in design.md; document the split-elided-leg clone behavior in `doc/help/quick-entry.md`.
-- [x] 7.8 Run the targeted tests, `npm run check`, and lint on the touched files.
+- [x] 7.8 Run the targeted tests, `npm run typecheck`, and lint on the touched files.

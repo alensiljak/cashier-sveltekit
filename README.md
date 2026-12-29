@@ -25,18 +25,20 @@ $colour4: #92140c; // sangria, alt: 09814a spanish viridian
 $colour5: #076461; // tropical rain forest
 ```
 
-## Publish
+## Release
 
-To build and deploy the app to production manually, run:
+To verify, build and deploy the app to production manually, run:
 
 ```sh
-npm run publish
+npm run release
 ```
 
-The end-to-end (E2E) tests are excluded and need to be run manually, separately.
+This runs the full verification gate (`npm run verify` — format check, lint,
+typecheck, unit and E2E tests) before deploying. To run the suites separately:
 
 ```sh
-npm run test
+npm test           # unit tests
+npm run test:e2e   # E2E tests
 ```
 
 ### Proxy Key
@@ -56,7 +58,7 @@ which re-runs the tests first, then deploys. It authenticates via the `CLOUDFLAR
 `CLOUDFLARE_ACCOUNT_ID` repository secrets (Settings → Secrets and variables → Actions) rather than a
 local login — create the token in the Cloudflare dashboard (My Profile → API Tokens → "Edit Cloudflare
 Workers" template); the account ID is shown on the Workers & Pages overview. The manual
-`npm run deploy` / `npm run publish` scripts still work locally with a `wrangler login` session or a
+`npm run deploy` / `npm run release` scripts still work locally with a `wrangler login` session or a
 local `CLOUDFLARE_API_TOKEN`. Run `npm run build` first — `deploy` only uploads `build/`.
 
 ## Development

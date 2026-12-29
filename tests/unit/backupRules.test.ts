@@ -23,7 +23,7 @@ import { DEVICE_RULES, PORTABLE_DEVICE_KEYS, SHARED_RULES } from '#lib/services/
 
 describe('shared settings', () => {
 	it('do not take the key of a device setting, also one that looks like an importer config', () => {
-		// Never called: `npm run check` fails if one of these starts to compile.
+		// Never called: `npm run typecheck` fails if one of these starts to compile.
 		void (() => [
 			// @ts-expect-error a device credential
 			settings.set(DeviceSettingKeys.scalableTokens, {}),

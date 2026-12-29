@@ -64,7 +64,7 @@ See [`/doc/architecture.md`](/doc/architecture.md) for the app's architecture, W
 - Use `agent-browser` CLI to run the browser.
 - **Formatting**: `oxfmt` (with Prettier as fallback for `.svelte` files via `prettier-plugin-svelte`).
 - **Linting**: `oxlint` for JS/TS; `eslint-plugin-svelte` via ESLint for Svelte templates.
-- **Unit tests**: Vitest — `npm run test:unit`
+- **Unit tests**: Vitest — `npm test` (watch mode: `npm run test:watch`)
 - **E2E tests**: Playwright — `npm run test:e2e`
-- Run `npm run format` to format, `npm run lint` to lint, `npm run check` to type-check (svelte-check + TypeScript).
-- The user runs verification (`npm run verify` — lint, check, unit tests, e2e tests) themselves. Do not run full test suites, lint, or type-check after every edit; only run a narrowly-targeted check (e.g. one test file, `lsp diagnostics` on the file you touched) when you need to verify a specific change, and let the user run `npm run verify` for overall confidence. Remind the user to run the tests if the code change would require the verification.
+- Run `npm run format` to format, `npm run lint` to lint, `npm run typecheck` to type-check (svelte-check + TypeScript).
+- The user runs verification (`npm run verify` — format check, lint, typecheck, unit tests, e2e tests) themselves. Do not run full test suites, lint, or type-check after every edit; only run a narrowly-targeted check (e.g. one test file, `lsp diagnostics` on the file you touched) when you need to verify a specific change, and let the user run `npm run verify` for overall confidence. Remind the user to run the tests if the code change would require the verification.

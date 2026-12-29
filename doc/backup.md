@@ -639,7 +639,7 @@ services/backup/
 
 ## Preventing omissions
 
-1. **Every key has a backup rule**: plain, whole-value secret, secret fields, or excluded. The lists are generated from the rules. The rules are typed against all declared keys, so `npm run check` fails when a key has none.
+1. **Every key has a backup rule**: plain, whole-value secret, secret fields, or excluded. The lists are generated from the rules. The rules are typed against all declared keys, so `npm run typecheck` fails when a key has none.
 2. **Only declared keys can be written.** `set()` accepts the declared key types, plus `importer.${string}` for shared settings. Shared `set()` refuses declared device keys, as some of those also start with `importer.` and hold credentials.
 3. **Unsafe reads are obvious.** The read that returns everything is named `getAllWithSecrets()`: it is not used unless the secrets are needed.
 

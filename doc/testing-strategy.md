@@ -49,7 +49,7 @@ plugins don't apply to tests). `tests/setup.ts` stubs what jsdom lacks:
 **WASM upgrades:** the tests in this layer run the real `@rustledger/wasm`
 binary, so bumping the dependency runs `rustledger.test.ts` and the
 `*.integration.test.ts` suites (bql, quickQuery, pricesQuery) against the new
-engine on every PR (CI runs `test:unit`) — that is the regression net for
+engine on every PR (CI runs `npm test`) — that is the regression net for
 engine upgrades. If a bump intentionally changes parser/BQL output, update the
 golden fixtures in `tests/data/` in the same PR; the pre-release E2E smoke
 additionally exercises the new binary in a real browser.
@@ -59,7 +59,7 @@ never the barrel — it evaluates ~1700 components (30s+ per import under
 Vitest; [lucide#2806](https://github.com/lucide-icons/lucide/issues/2806)).
 Enforced by `no-restricted-imports` in `eslint.config.js` / `.oxlintrc.json`.
 
-Run: `npm run test:unit` (`test:unit:watch` to iterate, `test:coverage` for a
+Run: `npm test` (`npm run test:watch` to iterate, `npm run test:coverage` for a
 v8 report over `src/lib/**`).
 
 ### 2. Component — `tests/components/*.test.ts` (`@testing-library/svelte`)
@@ -163,10 +163,11 @@ Run: `npm run test:e2e`.
 
 ## Verification & CI
 
-- `npm run verify` = `lint → check → test:unit → test:e2e`
-- `npm run publish` = `lint → check → test:unit → deploy` (no E2E)
-- `.github/workflows/ci-deploy.yml`: PRs to `main` run lint, check, unit tests
-  (no E2E); `workflow_dispatch` deploys to Cloudflare after they pass.
+- `npm run verify` = `format:check → lint → typecheck → test → test:e2e`
+- `npm run release` = `verify → deploy`
+- `.github/workflows/ci-deploy.yml`: PRs to `main` run format check, lint,
+  typecheck, unit tests (no E2E); `workflow_dispatch` deploys to Cloudflare
+  after they pass.
 
 For now all suites are run manually via `npm run verify` until the results are
 satisfactory; the CI configuration above is unchanged. Revisit CI (e.g. a smoke
