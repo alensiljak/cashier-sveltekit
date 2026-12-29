@@ -16,6 +16,7 @@
 		[HomeCardNames.EXPENSES]: 'Expenses',
 		[HomeCardNames.BUDGET]: 'Budget',
 		[HomeCardNames.NET_WORTH]: 'Net Worth',
+		[HomeCardNames.ASSETS]: 'Assets',
 		[HomeCardNames.SYNC]: 'Sync'
 	};
 

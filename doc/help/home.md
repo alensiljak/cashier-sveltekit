@@ -9,6 +9,7 @@ The Home screen is your dashboard — a stack of cards summarizing the state of 
 - **Scheduled Transactions** — upcoming recurring transactions due soon.
 - **Financial Forecast** — a projected balance trend for the accounts you choose to track.
 - **Expenses** — top spending categories and a period-over-period total for the current period.
+- **Assets** — gross assets grouped by top-level account as a pie chart, valued in your base currency.
 
 Cards can be shown, hidden, and reordered from the toolbar menu (⋮) — see **Home Settings** and **Reorder Cards**.
 
@@ -37,6 +38,10 @@ Projects the balance trend for a chosen set of accounts over a chosen period, us
 ### Expenses card
 
 Shows the top 5 Expense categories for the current period as bars sized by amount, with the overall total shown alongside a trend arrow (red for a rise, green for a drop) and the prior period's total for comparison. Amounts are converted to your base currency. Accounts hidden in the Expenses report filter are excluded here too. Configure the period — current calendar month or a rolling number of days — from the cog icon on the card. Each device keeps its own period. Tap the card to open the full Expenses report.
+
+### Assets card
+
+Shows your gross assets as a pie chart, grouped by top-level account (for example `Cash`, `Investments`). Each slice sums all positions in that account and its sub-accounts, converted to your base currency as of today. Only positive balances get a slice; the total is the sum of the shown slices. Slices are ordered by value, largest first, and the legend lists each slice's name, amount and percentage alongside the total. Holdings that cannot be valued in your base currency (no price path) are excluded from the pie and named in a warning line under the chart. Tap anywhere on the card to open the balance sheet report. The card is hidden by default — enable it in **Home Settings**.
 
 ## Quick entry
 

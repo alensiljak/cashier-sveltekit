@@ -15,6 +15,7 @@
 	import ExpensesCard from '#lib/components/ExpensesCard.svelte';
 	import BudgetCard from '#lib/components/BudgetCard.svelte';
 	import NetWorthCard from '#lib/components/NetWorthCard.svelte';
+	import AssetsCard from '#lib/components/AssetsCard.svelte';
 	import { onMount, type Component } from 'svelte';
 	import Fab from '#lib/components/FAB.svelte';
 	import ToolbarMenuItem from '#lib/components/ToolbarMenuItem.svelte';
@@ -62,6 +63,9 @@
 					break;
 				case HomeCardNames.NET_WORTH:
 					card = NetWorthCard;
+					break;
+				case HomeCardNames.ASSETS:
+					card = AssetsCard;
 					break;
 				case HomeCardNames.SYNC:
 					card = SyncCard;

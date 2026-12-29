@@ -6,6 +6,7 @@ export const HomeCardNames = {
 	EXPENSES: 'ExpensesCard',
 	BUDGET: 'BudgetCard',
 	NET_WORTH: 'NetWorthCard',
+	ASSETS: 'AssetsCard',
 	SYNC: 'SyncCard'
 } as const;
 
