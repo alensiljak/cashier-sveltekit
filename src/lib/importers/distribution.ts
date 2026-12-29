@@ -5,7 +5,7 @@
  * drift apart between providers.
  */
 import type { SymbolMap } from './symbols';
-import { fillTemplate } from './templates';
+import { accountSymbol, fillTemplate } from './templates';
 
 /**
  * Transaction metadata key linking a distribution to its security. Reports read
@@ -21,18 +21,77 @@ export interface DistributionEnv {
 	symbols: SymbolMap;
 	/** Book symbol -> the commodity's `distribution` metadata (e.g. `interest`). */
 	distributionKinds?: Record<string, string>;
+	/**
+	 * Commodity symbol -> accounts with an open position in it (see
+	 * `existing.ts` `loadOpenPositions`). Enables the holdings heuristic that
+	 * resolves a dual-listed ISIN to the listing actually held.
+	 */
+	openPositions?: Map<string, string[]>;
+	/**
+	 * The importing broker's root account (e.g. `Assets:Investments:Scalable`),
+	 * scoping the holdings heuristic to this broker's accounts.
+	 */
+	accountRoot?: string;
+}
+
+/** The last leg of an account name. */
+function lastLeg(account: string): string {
+	return account.slice(account.lastIndexOf(':') + 1);
+}
+
+/**
+ * Holdings heuristic for a dual-listed ISIN: of the candidate book symbols, pick
+ * the listing the book actually holds. Tiers, strongest first, each deciding only
+ * when exactly one candidate remains:
+ * 1. held in an account under the broker root (`env.accountRoot`),
+ * 2. held in an account named after the symbol (last leg = `accountSymbol`),
+ * 3. held anywhere.
+ * Returns undefined when no tier decides uniquely (or no positions are known).
+ */
+export function resolveHeldSymbol(
+	candidates: string[],
+	env: DistributionEnv
+): string | undefined {
+	const positions = env.openPositions;
+	if (!positions || candidates.length < 2) return undefined;
+	const held = candidates.filter((c) => (positions.get(c)?.length ?? 0) > 0);
+	if (held.length === 0) return undefined;
+	const unique = (symbols: string[]): string | undefined =>
+		symbols.length === 1 ? symbols[0] : undefined;
+
+	const root = env.accountRoot;
+	if (root) {
+		const under = held.filter((c) =>
+			positions.get(c)!.some((a) => a === root || a.startsWith(`${root}:`))
+		);
+		const pick = unique(under);
+		if (pick) return pick;
+	}
+	const named = held.filter((c) =>
+		positions.get(c)!.some((a) => lastLeg(a) === accountSymbol(c))
+	);
+	const pick = unique(named);
+	if (pick) return pick;
+	return unique(held);
 }
 
 /**
  * The book symbol for a distribution row, or undefined when the security is not
  * (unambiguously) known. The caller decides the fallback and whether to warn:
  * IBKR flags the transaction and warns, N26 falls back to the ISIN silently.
+ *
+ * A dual-listed ISIN (several book symbols, no ticker to pick one) falls back to
+ * the holdings heuristic: the listing the book actually holds.
  */
 export function resolveBookSymbol(
 	row: { isin?: string; symbol?: string },
 	env: DistributionEnv
 ): string | undefined {
-	return env.symbols.resolve({ isin: row.isin, symbol: row.symbol });
+	const resolved = env.symbols.resolve({ isin: row.isin, symbol: row.symbol });
+	if (resolved !== undefined) return resolved;
+	const candidates = env.symbols.candidates({ isin: row.isin, symbol: row.symbol });
+	if (candidates.length > 1) return resolveHeldSymbol(candidates, env);
+	return undefined;
 }
 
 /** Whether the security's distributions are booked as interest, per its commodity metadata. */

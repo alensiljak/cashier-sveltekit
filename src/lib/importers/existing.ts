@@ -135,6 +135,54 @@ export async function loadDistributionKinds(): Promise<Record<string, string>> {
 	return kinds;
 }
 
+/**
+ * The BQL listing every account's balance per commodity: account, symbol, quantity.
+ * `units(position)` strips the cost, so cost-carrying and plain postings both count.
+ */
+export const OPEN_POSITIONS_BQL =
+	'SELECT account, currency(units(position)) AS symbol, SUM(number(units(position))) AS quantity GROUP BY account, currency(units(position))';
+
+/**
+ * Rows of `OPEN_POSITIONS_BQL` -> commodity symbol -> accounts with a non-zero
+ * balance, restricted to `knownSymbols` (the book's commodity symbols, so cash
+ * currencies are left out). Closed positions (zero balance) are dropped.
+ * Pure: the caller supplies the query result, so it is testable without a ledger.
+ */
+export function openPositionsFromRows(
+	columns: string[],
+	rows: unknown[][],
+	knownSymbols: ReadonlySet<string>
+): Map<string, string[]> {
+	const accountIdx = columns.indexOf('account');
+	const symbolIdx = columns.indexOf('symbol');
+	const quantityIdx = columns.indexOf('quantity');
+	const held = new Map<string, string[]>();
+	for (const row of rows) {
+		const symbol = String(row[symbolIdx] ?? '');
+		if (!knownSymbols.has(symbol)) continue;
+		const quantity = Number(row[quantityIdx]);
+		if (!Number.isFinite(quantity) || Math.abs(quantity) < 1e-9) continue;
+		const account = String(row[accountIdx] ?? '');
+		const accounts = held.get(symbol) ?? [];
+		accounts.push(account);
+		held.set(symbol, accounts);
+	}
+	return held;
+}
+
+/**
+ * Commodity symbol -> accounts currently holding it (non-zero balance), for the
+ * book's commodity symbols (those with `isin` metadata). The holdings heuristic
+ * for dual-listed ISINs: an importer resolves an ambiguous ISIN to the listing
+ * actually held, at the importing broker when its root account is known.
+ */
+export async function loadOpenPositions(): Promise<Map<string, string[]>> {
+	await fullLedgerService.ensureLoaded();
+	const pairs = await loadSymbolIsins();
+	const { columns, rows } = await fullLedgerService.query(OPEN_POSITIONS_BQL);
+	return openPositionsFromRows(columns, rows, new Set(pairs.map(([symbol]) => symbol)));
+}
+
 /** ISIN -> commodity symbol. With a dual listing the last one wins; see `loadSymbolIsins`. */
 export async function loadIsinSymbols(): Promise<Record<string, string>> {
 	const map: Record<string, string> = {};

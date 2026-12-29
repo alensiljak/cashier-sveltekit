@@ -7,6 +7,7 @@ import { buildSymbolMap } from '#lib/importers/symbols';
 import type { ScTransactionDetails } from '#lib/importers/scalable/api';
 import type { ScalableConfig } from '#lib/importers/scalable/config';
 import {
+	brokerAccountRoot,
 	isImportableDistribution,
 	mapDistribution,
 	META_SCALABLE_ID,
@@ -47,16 +48,29 @@ const CONFIG: ScalableConfig = {
 	distributionPayee: '{symbol} distribution'
 };
 
-function env(config: ScalableConfig = CONFIG, kinds: Record<string, string> = {}) {
+function env(
+	config: ScalableConfig = CONFIG,
+	kinds: Record<string, string> = {},
+	positions?: Map<string, string[]>,
+	accountRoot?: string
+) {
 	const warnings: string[] = [];
 	const e: ScalableMappingEnv = {
 		config,
 		symbols: scalableSymbolMap([['VEMT', 'IE00BZ163L38']], config),
 		distributionKinds: kinds,
+		openPositions: positions,
+		accountRoot,
 		warnings
 	};
 	return { env: e, warnings };
 }
+
+/** A dual-listed ISIN: the same security under two book symbols. */
+const DUAL_PAIRS: [string, string][] = [
+	['VEMT.MI', 'IE00BZ163L38'],
+	['VEMT.DE', 'IE00BZ163L38']
+];
 
 describe('isImportableDistribution', () => {
 	it('accepts the observed settled distribution', () => {
@@ -164,13 +178,68 @@ describe('mapDistribution', () => {
 
 	it('flags a dual-listed ISIN as ambiguous, books the first candidate and warns', () => {
 		const { env: e, warnings } = env();
-		e.symbols = buildSymbolMap([
-			['VEMT.MI', 'IE00BZ163L38'],
-			['VEMT.DE', 'IE00BZ163L38']
-		]);
+		e.symbols = buildSymbolMap(DUAL_PAIRS);
 		const xact = mapDistribution(DISTRIBUTION, e)!;
 		expect(xact.flag).toBe('!');
 		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT-MI');
+		expect(warnings).toHaveLength(1);
+		expect(warnings[0]).toContain('several symbols');
+	});
+
+	it('resolves a dual-listed ISIN to the listing held at the broker', () => {
+		const { env: e, warnings } = env(
+			CONFIG,
+			{},
+			new Map([
+				['VEMT.DE', ['Assets:Investments:Scalable:Shares:VEMT-DE']],
+				['VEMT.MI', ['Assets:Investments:Degiro:Shares:VEMT-MI']]
+			]),
+			'Assets:Investments:Scalable'
+		);
+		e.symbols = buildSymbolMap(DUAL_PAIRS);
+		const xact = mapDistribution(DISTRIBUTION, e)!;
+		expect(xact.flag).toBe('*');
+		expect(xact.payee).toBe('VEMT.DE distribution');
+		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT-DE');
+		expect(warnings).toEqual([]);
+	});
+
+	it('resolves via the account named after the symbol when no broker root is known', () => {
+		const { env: e, warnings } = env(
+			CONFIG,
+			{},
+			new Map([
+				['VEMT.DE', ['Assets:Investments:Scalable:Shares:VEMT-DE']],
+				['VEMT.MI', ['Assets:Other:Stuff']]
+			])
+		);
+		e.symbols = buildSymbolMap(DUAL_PAIRS);
+		const xact = mapDistribution(DISTRIBUTION, e)!;
+		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT-DE');
+		expect(warnings).toEqual([]);
+	});
+
+	it('falls back to the only held listing', () => {
+		const { env: e, warnings } = env(CONFIG, {}, new Map([['VEMT.MI', ['Assets:Other:Stuff']]]));
+		e.symbols = buildSymbolMap(DUAL_PAIRS);
+		const xact = mapDistribution(DISTRIBUTION, e)!;
+		expect(xact.flag).toBe('*');
+		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT-MI');
+		expect(warnings).toEqual([]);
+	});
+
+	it('stays ambiguous when both listings are held with nothing distinguishing them', () => {
+		const { env: e, warnings } = env(
+			CONFIG,
+			{},
+			new Map([
+				['VEMT.DE', ['Assets:Other:A']],
+				['VEMT.MI', ['Assets:Other:B']]
+			])
+		);
+		e.symbols = buildSymbolMap(DUAL_PAIRS);
+		const xact = mapDistribution(DISTRIBUTION, e)!;
+		expect(xact.flag).toBe('!');
 		expect(warnings).toHaveLength(1);
 		expect(warnings[0]).toContain('several symbols');
 	});
@@ -208,5 +277,19 @@ describe('mapDistribution', () => {
 		const xact = mapDistribution(DISTRIBUTION, e)!;
 		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT-MI');
 		expect(xact.payee).toBe('VEMT.MI distribution');
+	});
+});
+
+describe('brokerAccountRoot', () => {
+	it('drops the last leg of the cash account template', () => {
+		expect(brokerAccountRoot(CONFIG)).toBe('Assets:Investments:Scalable');
+	});
+
+	it('falls back to the default template for a config that holds only portfolioId', () => {
+		expect(brokerAccountRoot({ portfolioId: 'P1' })).toBe('Assets:Investments:Scalable');
+	});
+
+	it('yields no root for a bare two-leg template', () => {
+		expect(brokerAccountRoot({ cashAccount: 'Assets:Cash-{currency}' })).toBeUndefined();
 	});
 });

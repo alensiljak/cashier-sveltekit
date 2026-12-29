@@ -36,6 +36,22 @@ export function scalableSymbolMap(
 }
 
 /**
+ * The broker's root account, derived from the cash account template by dropping
+ * its last leg (`Assets:Investments:Scalable:Cash-{currency}` ->
+ * `Assets:Investments:Scalable`). Requires at least two legs, so a bare
+ * `Assets:Cash` template yields no root. Scopes the holdings heuristic (see
+ * `distribution.ts` `resolveHeldSymbol`) to this broker's accounts: the listing
+ * held under the root wins a dual-listed ISIN.
+ */
+export function brokerAccountRoot(config: ScalableConfig): string | undefined {
+	const cash = accountTemplates(config).cashAccount.trim();
+	const i = cash.lastIndexOf(':');
+	if (i <= 0) return undefined;
+	const root = cash.substring(0, i);
+	return root.includes(':') ? root : undefined;
+}
+
+/**
  * Whether a details record is an importable distribution: a settled, non-cancelled,
  * non-pending DISTRIBUTION cash transaction. Everything else stays view-only.
  */
@@ -103,6 +119,8 @@ export function mapDistribution(
 		return undefined;
 	}
 	// Resolve the book symbol, distinguishing an unknown ISIN from a dual listing.
+	// A dual listing resolves via the holdings heuristic when the env carries
+	// open positions; only an undecided one lands here.
 	const resolved = resolveBookSymbol({ isin }, env);
 	const candidates = env.symbols.candidates({ isin });
 	const ambiguous = resolved === undefined && candidates.length > 1;
@@ -114,7 +132,7 @@ export function mapDistribution(
 		);
 	} else if (ambiguous) {
 		env.warnings.push(
-			`ISIN ${isin} is listed under several symbols (${candidates.join(', ')}) on ${date}; booked as ${symbol}. Add a symbols override to choose another.`
+			`ISIN ${isin} is listed under several symbols (${candidates.join(', ')}) on ${date}; booked as ${symbol}. Record the holding under the right symbol, or add a symbols override to choose another.`
 		);
 	}
 	if (t.cash?.taxDetails) {

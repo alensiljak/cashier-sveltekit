@@ -27,9 +27,10 @@
 	import { goto } from '$app/navigation';
 	import type { Xact } from '#lib/data/model';
 	import { xact as stagedXact, xactId as stagedXactId } from '#lib/data/mainStore';
-	import { loadDistributionKinds, loadFullXact, loadSymbolIsins } from '#lib/importers/existing';
+	import { loadDistributionKinds, loadFullXact, loadOpenPositions, loadSymbolIsins } from '#lib/importers/existing';
 	import { matchDistribution, type MatchResult } from '#lib/importers/scalable/match';
 	import {
+		brokerAccountRoot,
 		isImportableDistribution,
 		mapDistribution,
 		scalableSymbolMap,
@@ -160,14 +161,23 @@
 		}
 	}
 
-	/** Book context for mapping and matching: symbol pairs and distribution kinds. */
+	/** Book context for mapping and matching: symbol pairs, distribution kinds, open positions. */
 	async function loadBookContext() {
 		try {
 			const [pairs, kinds] = await Promise.all([loadSymbolIsins(), loadDistributionKinds()]);
+			// The holdings heuristic is an enhancement: mapping still works without it.
+			let positions: Map<string, string[]> | undefined;
+			try {
+				positions = await loadOpenPositions();
+			} catch {
+				positions = undefined;
+			}
 			mappingEnv = {
 				config,
 				symbols: scalableSymbolMap(pairs, config),
 				distributionKinds: kinds,
+				openPositions: positions,
+				accountRoot: brokerAccountRoot(config),
 				warnings: []
 			};
 			bookContextFailed = false;
