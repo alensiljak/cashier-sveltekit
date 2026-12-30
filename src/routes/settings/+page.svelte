@@ -616,7 +616,7 @@
 					id="investment-account-root"
 					class="input input-sm w-44 rounded"
 					type="text"
-					placeholder="Assets:Investments"
+					placeholder="Assets:Investment"
 					bind:value={rootInvestmentAccount}
 					disabled={!loaded}
 				/>

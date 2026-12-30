@@ -21,7 +21,7 @@
  *     2024-06-01 * "Vanguard" "Dividend"
  *       isin: "US9229087692"
  *       Income:Dividends   -12.34 USD
- *       Assets:Investments:Brokerage:Cash  12.34 USD
+ *       Assets:Investment:Brokerage:Cash  12.34 USD
  *
  * Linking happens in two steps:
  * 1. Client-side (JS): group every `commodity` directive that shares the

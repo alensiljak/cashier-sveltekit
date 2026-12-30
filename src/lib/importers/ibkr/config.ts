@@ -16,7 +16,7 @@ import type { SymbolEntry } from '../symbols';
  * Shared and exported as plain text: never add a secret here (see importers/config.ts).
  */
 export interface IbkrConfig extends DistributionConfig {
-	/** Holdings of one security, e.g. `Assets:Investments:IB:Stocks:{symbol}`. */
+	/** Holdings of one security, e.g. `Assets:Investment:IB:Stocks:{symbol}`. */
 	stockAccount: string;
 	/** Realized gains on sales. */
 	capitalGainAccount: string;
@@ -45,7 +45,7 @@ export interface IbkrSections {
  * resolution (below the common defaults). Never written into a saved config.
  */
 export const ibkrBuiltInDefaults = {
-	cash: 'Assets:Investments:IB:Cash:{currency}',
+	cash: 'Assets:Investment:IB:Cash:{currency}',
 	distribution: 'Income:Investments:Dividend:IB:{symbol}',
 	interest: 'Income:Investments:Interest:IB:{symbol}',
 	withholdingTax: 'Expenses:Investments:IB:WithholdingTax'
@@ -58,7 +58,7 @@ export const ibkrBuiltInDefaults = {
  * `fillTemplateOr`).
  */
 export const ibkrFieldDefaults = {
-	stockAccount: 'Assets:Investments:IB:Stocks:{symbol}',
+	stockAccount: 'Assets:Investment:IB:Stocks:{symbol}',
 	capitalGainAccount: 'Income:Investments:CapitalGain:IB',
 	brokerInterestAccount: 'Income:Investments:Interest:IB',
 	feesAccount: 'Expenses:Investments:IB:Fees'

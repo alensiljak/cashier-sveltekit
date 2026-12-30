@@ -7,7 +7,7 @@
 import { settings, SettingKeys } from '#lib/settings';
 import type { AccountRole } from './resolution';
 
-/** Account role -> template, e.g. `{ cash: 'Assets:Investments:{broker}:Cash:{currency}' }`. */
+/** Account role -> template, e.g. `{ cash: 'Assets:Investment:{broker}:Cash:{currency}' }`. */
 export type CommonDefaults = Partial<Record<AccountRole, string>>;
 
 /** The saved common defaults; empty when none were saved yet. */

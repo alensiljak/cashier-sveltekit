@@ -86,14 +86,14 @@ describe('JournalXactRowAdaptive', () => {
 				payee: 'Broker transfer',
 				postings: [
 					{
-						account: 'Assets:Investments:BrokerA:VTI',
+						account: 'Assets:Investment:BrokerA:VTI',
 						amount: -10,
 						currency: 'VTI',
 						costAmount: 170,
 						costCurrency: 'EUR'
 					},
 					{
-						account: 'Assets:Investments:BrokerB:VTI',
+						account: 'Assets:Investment:BrokerB:VTI',
 						amount: 10,
 						currency: 'VTI',
 						costAmount: 170,
@@ -106,12 +106,12 @@ describe('JournalXactRowAdaptive', () => {
 		expect(headerFlow()).toBeNull();
 		expect(lines()).toEqual([
 			{
-				account: 'Investments:BrokerB:VTI',
+				account: 'Investment:BrokerB:VTI',
 				annotations: ['{170 EUR}'],
 				amount: '10.00 VTI'
 			},
 			{
-				account: 'Investments:BrokerA:VTI',
+				account: 'Investment:BrokerA:VTI',
 				annotations: ['{170 EUR}'],
 				amount: '-10.00 VTI'
 			}
@@ -125,7 +125,7 @@ describe('JournalXactRowAdaptive', () => {
 				payee: 'Brokerage',
 				postings: [
 					{
-						account: 'Assets:Investments:BND',
+						account: 'Assets:Investment:BND',
 						amount: 4,
 						currency: 'BND',
 						costAmount: 71.45,
@@ -138,7 +138,7 @@ describe('JournalXactRowAdaptive', () => {
 
 		expect(headerFlow()).toBeNull();
 		expect(lines()).toEqual([
-			{ account: 'Investments:BND', annotations: ['{71.45 EUR}'], amount: '4.00 BND' },
+			{ account: 'Investment:BND', annotations: ['{71.45 EUR}'], amount: '4.00 BND' },
 			{ account: 'Bank:Cash', annotations: [], amount: '-285.80 EUR' }
 		]);
 	});

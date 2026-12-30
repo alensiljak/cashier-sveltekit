@@ -72,7 +72,7 @@ afterEach(cleanup);
 
 describe('ImportReview context inputs', () => {
 	it('passes openPositions, commonDefaults and accountNames to extract, account and isRelevant', async () => {
-		const positions = new Map([['VGEB', ['Assets:Investments:IB:VGEB']]]);
+		const positions = new Map([['VGEB', ['Assets:Investment:IB:VGEB']]]);
 		const commonDefaults = { cash: 'Assets:Cash:{broker}:{currency}' };
 		mocks.loadIsinSymbols.mockResolvedValue({});
 		mocks.loadSymbolIsins.mockResolvedValue([['VGEB', 'IE00BH04GL39']]);

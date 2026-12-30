@@ -139,9 +139,9 @@ describe('loadCurrentValues', () => {
 
 	it('adds each holding to the asset class of its commodity', async () => {
 		mocks.loadInvestmentAccounts.mockResolvedValue([
-			holding('Assets:Investments:Brokerage:VTI', 'VTI', 10, 6000),
-			holding('Assets:Investments:Brokerage:Cash:EUR', 'EUR', 300, 300),
-			holding('Assets:Investments:Broker2:VTI', 'VTI', 5, 1000)
+			holding('Assets:Investment:Brokerage:VTI', 'VTI', 10, 6000),
+			holding('Assets:Investment:Brokerage:Cash:EUR', 'EUR', 300, 300),
+			holding('Assets:Investment:Broker2:VTI', 'VTI', 5, 1000)
 		]);
 
 		const warnings = await engine.loadCurrentValues();

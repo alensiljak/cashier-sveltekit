@@ -131,13 +131,13 @@ describe('XactEditor', () => {
 		xact.set(
 			makeXact({
 				postings: [
-					{ account: 'Assets:Investments:Scalable:Cash:EUR', amount: 100, currency: 'EUR' },
+					{ account: 'Assets:Investment:Scalable:Cash:EUR', amount: 100, currency: 'EUR' },
 					{ account: 'Income:Investments:Dividend:Scalable:XYZZ', amount: -100, currency: 'EUR' }
 				]
 			})
 		);
 		vi.mocked(loadAccount).mockRejectedValueOnce(
-			new Error('Account Assets:Investments:Scalable:Cash:EUR was never opened')
+			new Error('Account Assets:Investment:Scalable:Cash:EUR was never opened')
 		);
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 

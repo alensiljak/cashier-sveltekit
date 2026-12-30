@@ -10,9 +10,9 @@ import { ensureInitialized, queryMultiFile } from '#lib/services/rustledger';
 const BOOK = `
 option "operating_currency" "EUR"
 
-2020-01-01 open Assets:Investments:Scalable-Capital:Shares:VGEB-DE
-2020-01-01 open Assets:Investments:Scalable-Capital:Cash:EUR
-2020-01-01 open Assets:Investments:Degiro:ETF
+2020-01-01 open Assets:Investment:Scalable-Capital:Shares:VGEB-DE
+2020-01-01 open Assets:Investment:Scalable-Capital:Cash:EUR
+2020-01-01 open Assets:Investment:Degiro:ETF
 2020-01-01 open Income:Dividends
 
 2020-01-01 commodity VGEB.DE
@@ -21,24 +21,24 @@ option "operating_currency" "EUR"
   isin: "IE00BKM4GZ66"
 
 2024-01-02 * "Buy VGEB"
-  Assets:Investments:Scalable-Capital:Shares:VGEB-DE  10 VGEB.DE {100 EUR}
-  Assets:Investments:Scalable-Capital:Cash:EUR        -1000 EUR
+  Assets:Investment:Scalable-Capital:Shares:VGEB-DE  10 VGEB.DE {100 EUR}
+  Assets:Investment:Scalable-Capital:Cash:EUR        -1000 EUR
 
 2024-01-03 * "Buy VETY"
-  Assets:Investments:Degiro:ETF                       5 VETY.AS {200 EUR}
-  Assets:Investments:Scalable-Capital:Cash:EUR        -1000 EUR
+  Assets:Investment:Degiro:ETF                       5 VETY.AS {200 EUR}
+  Assets:Investment:Scalable-Capital:Cash:EUR        -1000 EUR
 
 2024-02-03 * "Sell VETY"
-  Assets:Investments:Degiro:ETF                       -5 VETY.AS {200 EUR}
-  Assets:Investments:Scalable-Capital:Cash:EUR         1000 EUR
+  Assets:Investment:Degiro:ETF                       -5 VETY.AS {200 EUR}
+  Assets:Investment:Scalable-Capital:Cash:EUR         1000 EUR
 
 2024-03-01 * "Dividend"
-  Assets:Investments:Scalable-Capital:Cash:EUR         50 EUR
+  Assets:Investment:Scalable-Capital:Cash:EUR         50 EUR
   Income:Dividends                                    -50 EUR
 
 2024-03-02 * "Split"
-  Assets:Investments:Scalable-Capital:Shares:VGEB-DE  10 VGEB.DE
-  Assets:Investments:Scalable-Capital:Shares:VGEB-DE  -10 VGEB.DE
+  Assets:Investment:Scalable-Capital:Shares:VGEB-DE  10 VGEB.DE
+  Assets:Investment:Scalable-Capital:Shares:VGEB-DE  -10 VGEB.DE
 `;
 
 beforeAll(async () => {
@@ -55,7 +55,7 @@ describe('OPEN_POSITIONS_BQL', () => {
 			new Set(['VGEB.DE', 'VETY.AS'])
 		);
 		// 10 bought + 10/-10 split (plain, cost-less postings) = 10 held.
-		expect(held.get('VGEB.DE')).toEqual(['Assets:Investments:Scalable-Capital:Shares:VGEB-DE']);
+		expect(held.get('VGEB.DE')).toEqual(['Assets:Investment:Scalable-Capital:Shares:VGEB-DE']);
 		// Bought and sold: zero balance, dropped.
 		expect(held.has('VETY.AS')).toBe(false);
 		// EUR is not a known commodity symbol, left out.

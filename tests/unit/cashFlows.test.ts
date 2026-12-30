@@ -14,8 +14,8 @@ function group(name: string, symbols: string[], accountNames: string[]): Investm
 	return { name, symbols, accounts: accountNames.map((n) => new Account(n)) };
 }
 
-const VTI = group('Allocation:Equity:US', ['VTI'], ['Assets:Investments:Broker:VTI']);
-const BND = group('Allocation:Bonds', ['BND'], ['Assets:Investments:Broker:BND']);
+const VTI = group('Allocation:Equity:US', ['VTI'], ['Assets:Investment:Broker:VTI']);
+const BND = group('Allocation:Bonds', ['BND'], ['Assets:Investment:Broker:BND']);
 
 const noAccountValues: QueryResult = { columns: ['account', 'value'], rows: [], errors: [] };
 const noIds: QueryResult = { columns: ['id', 'account'], rows: [], errors: [] };
@@ -46,7 +46,7 @@ describe('extractAllGroupFlows', () => {
 				match: isOpeningValueQuery,
 				result: {
 					columns: ['account', 'value'],
-					rows: [['Assets:Investments:Broker:VTI', '1000.00 EUR']],
+					rows: [['Assets:Investment:Broker:VTI', '1000.00 EUR']],
 					errors: []
 				}
 			},
@@ -54,7 +54,7 @@ describe('extractAllGroupFlows', () => {
 				match: isClosingValueQuery,
 				result: {
 					columns: ['account', 'value'],
-					rows: [['Assets:Investments:Broker:VTI', '1500.00 EUR']],
+					rows: [['Assets:Investment:Broker:VTI', '1500.00 EUR']],
 					errors: []
 				}
 			},
@@ -81,7 +81,7 @@ describe('extractAllGroupFlows', () => {
 				match: isIdsQuery,
 				result: {
 					columns: ['id', 'account'],
-					rows: [['32', 'Assets:Investments:Broker:VTI']],
+					rows: [['32', 'Assets:Investment:Broker:VTI']],
 					errors: []
 				}
 			},
@@ -92,8 +92,8 @@ describe('extractAllGroupFlows', () => {
 					rows: [
 						// Bought VTI funded from the broker's single shared cash account,
 						// which also funds every other security at this broker.
-						['32', '2025-03-01', 'Assets:Investments:Broker:VTI', 'VTI', '1000.00 EUR'],
-						['32', '2025-03-01', 'Assets:Investments:Broker:Cash', 'EUR', '-1000.00 EUR']
+						['32', '2025-03-01', 'Assets:Investment:Broker:VTI', 'VTI', '1000.00 EUR'],
+						['32', '2025-03-01', 'Assets:Investment:Broker:Cash', 'EUR', '-1000.00 EUR']
 					],
 					errors: []
 				}
@@ -115,7 +115,7 @@ describe('extractAllGroupFlows', () => {
 				match: isIdsQuery,
 				result: {
 					columns: ['id', 'account'],
-					rows: [['32', 'Assets:Investments:Broker:VTI']],
+					rows: [['32', 'Assets:Investment:Broker:VTI']],
 					errors: []
 				}
 			},
@@ -124,9 +124,9 @@ describe('extractAllGroupFlows', () => {
 				result: {
 					columns: ['id', 'date', 'account', 'currency', 'converted'],
 					rows: [
-						['32', '2025-03-01', 'Assets:Investments:Broker:VTI', 'VTI', '990.00 EUR'],
+						['32', '2025-03-01', 'Assets:Investment:Broker:VTI', 'VTI', '990.00 EUR'],
 						['32', '2025-03-01', 'Expenses:Fees', 'EUR', '10.00 EUR'],
-						['32', '2025-03-01', 'Assets:Investments:Broker:Cash', 'EUR', '-1000.00 EUR']
+						['32', '2025-03-01', 'Assets:Investment:Broker:Cash', 'EUR', '-1000.00 EUR']
 					],
 					errors: []
 				}
@@ -146,7 +146,7 @@ describe('extractAllGroupFlows', () => {
 				match: isIdsQuery,
 				result: {
 					columns: ['id', 'account'],
-					rows: [['32', 'Assets:Investments:Broker:VTI']],
+					rows: [['32', 'Assets:Investment:Broker:VTI']],
 					errors: []
 				}
 			},
@@ -155,7 +155,7 @@ describe('extractAllGroupFlows', () => {
 				result: {
 					columns: ['id', 'date', 'account', 'currency', 'converted'],
 					rows: [
-						['32', '2025-06-15', 'Assets:Investments:Broker:VTI', 'VTI', '50.00 EUR'],
+						['32', '2025-06-15', 'Assets:Investment:Broker:VTI', 'VTI', '50.00 EUR'],
 						['32', '2025-06-15', 'Income:Dividends:VTI', 'EUR', '-50.00 EUR']
 					],
 					errors: []
@@ -176,8 +176,8 @@ describe('extractAllGroupFlows', () => {
 				result: {
 					columns: ['id', 'account'],
 					rows: [
-						['32', 'Assets:Investments:Broker:VTI'],
-						['32', 'Assets:Investments:Broker:BND']
+						['32', 'Assets:Investment:Broker:VTI'],
+						['32', 'Assets:Investment:Broker:BND']
 					],
 					errors: []
 				}
@@ -188,8 +188,8 @@ describe('extractAllGroupFlows', () => {
 					columns: ['id', 'date', 'account', 'currency', 'converted'],
 					rows: [
 						// Sold VTI, bought BND directly — no cash leg at all.
-						['32', '2025-04-01', 'Assets:Investments:Broker:VTI', 'VTI', '-500.00 EUR'],
-						['32', '2025-04-01', 'Assets:Investments:Broker:BND', 'BND', '500.00 EUR']
+						['32', '2025-04-01', 'Assets:Investment:Broker:VTI', 'VTI', '-500.00 EUR'],
+						['32', '2025-04-01', 'Assets:Investment:Broker:BND', 'BND', '500.00 EUR']
 					],
 					errors: []
 				}
@@ -213,7 +213,7 @@ describe('extractAllGroupFlows', () => {
 				match: isOpeningValueQuery,
 				result: {
 					columns: ['account', 'value'],
-					rows: [['Assets:Investments:Broker:VTI', '1000.00 USD']], // no EUR price
+					rows: [['Assets:Investment:Broker:VTI', '1000.00 USD']], // no EUR price
 					errors: []
 				}
 			},
@@ -253,7 +253,7 @@ describe('extractGroupFlows', () => {
 				match: isOpeningValueQuery,
 				result: {
 					columns: ['account', 'value'],
-					rows: [['Assets:Investments:Broker:VTI', '1000.00 EUR']],
+					rows: [['Assets:Investment:Broker:VTI', '1000.00 EUR']],
 					errors: []
 				}
 			},
@@ -280,7 +280,7 @@ describe('marketValuesForGroups', () => {
 				match: isOpeningValueQuery,
 				result: {
 					columns: ['account', 'value'],
-					rows: [['Assets:Investments:Broker:VTI', '1000.00 EUR']],
+					rows: [['Assets:Investment:Broker:VTI', '1000.00 EUR']],
 					errors: []
 				}
 			},
@@ -288,7 +288,7 @@ describe('marketValuesForGroups', () => {
 				match: isClosingValueQuery,
 				result: {
 					columns: ['account', 'value'],
-					rows: [['Assets:Investments:Broker:VTI', '1500.00 EUR']],
+					rows: [['Assets:Investment:Broker:VTI', '1500.00 EUR']],
 					errors: []
 				}
 			}
@@ -312,7 +312,7 @@ describe('transactionFlowsForGroups', () => {
 				match: isIdsQuery,
 				result: {
 					columns: ['id', 'account'],
-					rows: [['32', 'Assets:Investments:Broker:VTI']],
+					rows: [['32', 'Assets:Investment:Broker:VTI']],
 					errors: []
 				}
 			},
@@ -321,8 +321,8 @@ describe('transactionFlowsForGroups', () => {
 				result: {
 					columns: ['id', 'date', 'account', 'currency', 'converted'],
 					rows: [
-						['32', '2025-03-01', 'Assets:Investments:Broker:VTI', 'VTI', '1000.00 EUR'],
-						['32', '2025-03-01', 'Assets:Investments:Broker:Cash', 'EUR', '-1000.00 EUR']
+						['32', '2025-03-01', 'Assets:Investment:Broker:VTI', 'VTI', '1000.00 EUR'],
+						['32', '2025-03-01', 'Assets:Investment:Broker:Cash', 'EUR', '-1000.00 EUR']
 					],
 					errors: []
 				}

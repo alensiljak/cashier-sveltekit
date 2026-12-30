@@ -88,7 +88,7 @@ A posting with any cost or price field set (amount, currency, or date) counts as
 
 #### Scenario: Cost annotation on a one-to-one buy
 
-- **WHEN** the journal shows a transaction with postings `+4 BND {71.45 EUR} Assets:Investments:BND` and `-285.80 EUR Assets:Bank:Cash`
+- **WHEN** the journal shows a transaction with postings `+4 BND {71.45 EUR} Assets:Investment:BND` and `-285.80 EUR Assets:Bank:Cash`
 - **THEN** the row renders without a header amount (multi-currency one-to-one), listing the BND line first with `4.00 BND` and `{71.45 EUR}` in gray, then the cash line `-285.80 EUR` in red
 
 #### Scenario: Price annotation on a split source

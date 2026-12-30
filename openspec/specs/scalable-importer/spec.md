@@ -69,8 +69,8 @@ The cash and income accounts SHALL be derived according to the shared `distribut
 
 #### Scenario: Currency placeholder filled
 
-- **WHEN** the cash account template is `Assets:Investments:Scalable:Cash:{currency}` and the record's currency is EUR
-- **THEN** the cash posting is on `Assets:Investments:Scalable:Cash:EUR`
+- **WHEN** the cash account template is `Assets:Investment:Scalable:Cash:{currency}` and the record's currency is EUR
+- **THEN** the cash posting is on `Assets:Investment:Scalable:Cash:EUR`
 
 #### Scenario: Interest routing
 

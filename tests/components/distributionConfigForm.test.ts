@@ -45,14 +45,14 @@ afterEach(cleanup);
 
 describe('DistributionConfigForm', () => {
 	it('shows built-in defaults as guessed, never explicit', async () => {
-		bookFacts(['Assets:Investments:IB:Cash:EUR']);
+		bookFacts(['Assets:Investment:IB:Cash:EUR']);
 		render(DistributionConfigForm, {
 			value: { brokerName: 'IB' },
-			builtInDefaults: { cash: 'Assets:Investments:IB:Cash:{currency}' },
+			builtInDefaults: { cash: 'Assets:Investment:IB:Cash:{currency}' },
 			onchange: vi.fn()
 		});
 		await waitFor(() =>
-			expect(input(/^Cash account/).placeholder).toBe('Assets:Investments:IB:Cash:EUR')
+			expect(input(/^Cash account/).placeholder).toBe('Assets:Investment:IB:Cash:EUR')
 		);
 		expect(screen.getByText('guessed (built-in default)')).toBeTruthy();
 		expect(input(/^Cash account/).classList.contains('input-error')).toBe(false);
@@ -79,10 +79,10 @@ describe('DistributionConfigForm', () => {
 	it('flags a {symbol} template only when no held symbol produces an open account', async () => {
 		// VGEB and VWCE are held under the broker root; only VGEB's account is open.
 		bookFacts(
-			['Assets:Investments:IB:Cash:EUR', 'Income:IB:VGEB'],
+			['Assets:Investment:IB:Cash:EUR', 'Income:IB:VGEB'],
 			new Map([
-				['VGEB', ['Assets:Investments:IB:VGEB']],
-				['VWCE', ['Assets:Investments:IB:VWCE']]
+				['VGEB', ['Assets:Investment:IB:VGEB']],
+				['VWCE', ['Assets:Investment:IB:VWCE']]
 			])
 		);
 		render(DistributionConfigForm, {
@@ -98,10 +98,10 @@ describe('DistributionConfigForm', () => {
 
 	it('flags a {symbol} template when no held symbol has an open account', async () => {
 		bookFacts(
-			['Assets:Investments:IB:Cash:EUR'],
+			['Assets:Investment:IB:Cash:EUR'],
 			new Map([
-				['VGEB', ['Assets:Investments:IB:VGEB']],
-				['VWCE', ['Assets:Investments:IB:VWCE']]
+				['VGEB', ['Assets:Investment:IB:VGEB']],
+				['VWCE', ['Assets:Investment:IB:VWCE']]
 			])
 		);
 		render(DistributionConfigForm, {
@@ -115,7 +115,7 @@ describe('DistributionConfigForm', () => {
 	});
 
 	it('does not flag a {symbol} template without position information', async () => {
-		bookFacts(['Assets:Investments:IB:Cash:EUR']); // positions fail to load
+		bookFacts(['Assets:Investment:IB:Cash:EUR']); // positions fail to load
 		render(DistributionConfigForm, {
 			value: { brokerName: 'IB' },
 			builtInDefaults: { distribution: 'Income:{broker}:{symbol}' },
@@ -128,16 +128,16 @@ describe('DistributionConfigForm', () => {
 	});
 
 	it('suggests a broker name from the book accounts for the importer', async () => {
-		bookFacts(['Assets:Investments:IB:Cash:EUR', 'Assets:Investments:Scalable:Cash:EUR']);
+		bookFacts(['Assets:Investment:IB:Cash:EUR', 'Assets:Investment:Scalable:Cash:EUR']);
 		render(DistributionConfigForm, { value: {}, importerId: 'ibkr', onchange: vi.fn() });
 		await waitFor(() => expect(input(/^Broker/).placeholder).toBe('e.g. IB'));
 	});
 
 	it('marks a saved explicit value that equals the built-in default', async () => {
-		bookFacts(['Assets:Investments:IB:Cash:EUR']);
+		bookFacts(['Assets:Investment:IB:Cash:EUR']);
 		render(DistributionConfigForm, {
-			value: { brokerName: 'IB', cashAccount: 'Assets:Investments:IB:Cash:{currency}' },
-			builtInDefaults: { cash: 'Assets:Investments:IB:Cash:{currency}' },
+			value: { brokerName: 'IB', cashAccount: 'Assets:Investment:IB:Cash:{currency}' },
+			builtInDefaults: { cash: 'Assets:Investment:IB:Cash:{currency}' },
 			onchange: vi.fn()
 		});
 		await waitFor(() => expect(screen.getByText('same as the built-in default')).toBeTruthy());
@@ -149,8 +149,8 @@ describe('DistributionConfigForm', () => {
 describe('IbkrConfigForm clear-to-keep', () => {
 	const value: IbkrConfig = {
 		brokerName: 'IB',
-		cashAccount: 'Assets:Investments:IB:Cash:{currency}',
-		stockAccount: 'Assets:Investments:IB:Stocks:{symbol}',
+		cashAccount: 'Assets:Investment:IB:Cash:{currency}',
+		stockAccount: 'Assets:Investment:IB:Stocks:{symbol}',
 		capitalGainAccount: 'Income:Investments:CapitalGain:IB',
 		brokerInterestAccount: 'Income:Investments:Interest:IB',
 		feesAccount: 'Expenses:Investments:IB:Fees',
@@ -158,11 +158,11 @@ describe('IbkrConfigForm clear-to-keep', () => {
 	};
 
 	it('drops the field on clear instead of saving a partial keystroke', async () => {
-		bookFacts(['Assets:Investments:IB:Cash:EUR']);
+		bookFacts(['Assets:Investment:IB:Cash:EUR']);
 		const onchange = vi.fn();
 		render(IbkrConfigForm, { value, onchange });
 		const cash = input(/^Cash account/);
-		await waitFor(() => expect(cash.value).toBe('Assets:Investments:IB:Cash:{currency}'));
+		await waitFor(() => expect(cash.value).toBe('Assets:Investment:IB:Cash:{currency}'));
 
 		// Typing saves each keystroke; clearing must not keep the last partial value.
 		await fireEvent.input(cash, { target: { value: 'A' } });

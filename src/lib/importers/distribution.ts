@@ -7,7 +7,6 @@
 import { Posting, Xact } from '#lib/data/model';
 import { Dec } from '#lib/utils/decimal';
 import {
-	accountSymbol,
 	lastLeg,
 	resolveAccount,
 	type AccountResolution,
@@ -34,13 +33,15 @@ export interface DistributionEnv {
 	distributionKinds?: Record<string, string>;
 	/**
 	 * Commodity symbol -> accounts with an open position in it (see
-	 * `existing.ts` `loadOpenPositions`). Enables the holdings heuristic that
-	 * resolves a dual-listed ISIN to the listing actually held.
+	 * `existing.ts` `loadOpenPositions`). Feeds the holdings heuristic that
+	 * resolves a dual-listed ISIN to the listing held under the broker root.
 	 */
 	openPositions?: Map<string, string[]>;
 	/**
-	 * The importing broker's root account (e.g. `Assets:Investments:Scalable`),
-	 * scoping the holdings heuristic to this broker's accounts.
+	 * The importing broker's root account (e.g. `Assets:Investment:Scalable`).
+	 * Required for the holdings heuristic: only positions under this root count,
+	 * so the same ISIN held at another broker under another listing symbol cannot
+	 * decide this import. Without a root the heuristic stays undecided.
 	 */
 	accountRoot?: string;
 	/**
@@ -59,33 +60,20 @@ export interface DistributionEnv {
 
 /**
  * Holdings heuristic for a dual-listed ISIN: of the candidate book symbols, pick
- * the listing the book actually holds. Tiers, strongest first, each deciding only
- * when exactly one candidate remains:
- * 1. held in an account under the broker root (`env.accountRoot`),
- * 2. held in an account named after the symbol (last leg = `accountSymbol`),
- * 3. held anywhere.
- * Returns undefined when no tier decides uniquely (or no positions are known).
+ * the listing the importing broker actually holds. Only positions under the
+ * broker root (`env.accountRoot`) count — the same ISIN can be held at several
+ * brokers under different listing symbols, so a position elsewhere in the book
+ * says nothing about this broker. Returns undefined when no root is known, when
+ * no candidate is held under it, or when several are; the caller then warns.
  */
 export function resolveHeldSymbol(candidates: string[], env: DistributionEnv): string | undefined {
 	const positions = env.openPositions;
-	if (!positions || candidates.length < 2) return undefined;
-	const held = candidates.filter((c) => (positions.get(c)?.length ?? 0) > 0);
-	if (held.length === 0) return undefined;
-	const unique = (symbols: string[]): string | undefined =>
-		symbols.length === 1 ? symbols[0] : undefined;
-
 	const root = env.accountRoot;
-	if (root) {
-		const under = held.filter((c) =>
-			positions.get(c)!.some((a) => a === root || a.startsWith(`${root}:`))
-		);
-		const pick = unique(under);
-		if (pick) return pick;
-	}
-	const named = held.filter((c) => positions.get(c)!.some((a) => lastLeg(a) === accountSymbol(c)));
-	const pick = unique(named);
-	if (pick) return pick;
-	return unique(held);
+	if (!positions || !root || candidates.length < 2) return undefined;
+	const under = candidates.filter((c) =>
+		(positions.get(c) ?? []).some((a) => a === root || a.startsWith(`${root}:`))
+	);
+	return under.length === 1 ? under[0] : undefined;
 }
 
 /**
@@ -94,7 +82,7 @@ export function resolveHeldSymbol(candidates: string[], env: DistributionEnv): s
  * the shared mapping falls back to the ISIN (or first candidate) and warns.
  *
  * A dual-listed ISIN (several book symbols, no ticker to pick one) falls back to
- * the holdings heuristic: the listing the book actually holds.
+ * the holdings heuristic: the listing held under the broker's root account.
  */
 export function resolveBookSymbol(
 	row: { isin?: string; symbol?: string },
@@ -165,9 +153,9 @@ export interface DistributionResult {
 
 /**
  * The broker's root account. Derived from the broker name first
- * (`Assets:Investments:{brokerName}`); without one, from the cash account
- * template by dropping its last leg (`Assets:Investments:Scalable:Cash:{currency}` ->
- * `Assets:Investments:Scalable`; a `Cash` leg left over from a `Cash:{currency}`
+ * (`Assets:Investment:{brokerName}`); without one, from the cash account
+ * template by dropping its last leg (`Assets:Investment:Scalable:Cash:{currency}` ->
+ * `Assets:Investment:Scalable`; a `Cash` leg left over from a `Cash:{currency}`
  * template is dropped as well, and the legacy `Cash-{currency}` form needs no
  * extra drop). The fallback root needs at least three legs, so a
  * bank account like `Assets:Bank-Accounts:N26` drops to a two-leg root and yields
@@ -181,7 +169,7 @@ export function brokerAccountRoot(
 	cashAccountTemplate?: string
 ): string | undefined {
 	const name = brokerName?.trim();
-	if (name) return `Assets:Investments:${name}`;
+	if (name) return `Assets:Investment:${name}`;
 	const cash = cashAccountTemplate?.trim();
 	if (!cash) return undefined;
 	const i = cash.lastIndexOf(':');

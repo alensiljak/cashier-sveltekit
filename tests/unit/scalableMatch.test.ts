@@ -50,7 +50,7 @@ const DETAILS: ScTransactionDetails = {
 };
 
 const CONFIG: ScalableConfig = {
-	cashAccount: 'Assets:Investments:Scalable:Cash:{currency}',
+	cashAccount: 'Assets:Investment:Scalable:Cash:{currency}',
 	distributionAccount: 'Income:Investments:Dividend:Scalable:{symbol}'
 };
 
@@ -97,7 +97,7 @@ describe('matchDistribution', () => {
 	it('queries the configured cash account in the fallback', async () => {
 		await matchDistribution(DETAILS, CONFIG);
 		expect(mocks.findRecordedDistribution).toHaveBeenCalledWith(
-			expect.objectContaining({ account: 'Assets:Investments:Scalable:Cash:EUR' })
+			expect.objectContaining({ account: 'Assets:Investment:Scalable:Cash:EUR' })
 		);
 	});
 
@@ -156,18 +156,18 @@ describe('matchDistribution', () => {
 	it('fills {broker} in the cash account the fallback matches on', async () => {
 		const config: ScalableConfig = {
 			brokerName: 'Scalable',
-			cashAccount: 'Assets:Investments:{broker}:Cash:{currency}'
+			cashAccount: 'Assets:Investment:{broker}:Cash:{currency}'
 		};
 		await matchDistribution(DETAILS, config);
 		expect(mocks.findRecordedDistribution).toHaveBeenCalledWith(
-			expect.objectContaining({ account: 'Assets:Investments:Scalable:Cash:EUR' })
+			expect.objectContaining({ account: 'Assets:Investment:Scalable:Cash:EUR' })
 		);
 	});
 
 	it('uses the built-in default cash account when the config sets none', async () => {
 		await matchDistribution(DETAILS, { portfolioId: 'P1' });
 		expect(mocks.findRecordedDistribution).toHaveBeenCalledWith(
-			expect.objectContaining({ account: 'Assets:Investments:Scalable:Cash:EUR' })
+			expect.objectContaining({ account: 'Assets:Investment:Scalable:Cash:EUR' })
 		);
 	});
 
@@ -187,10 +187,10 @@ describe('matchDistribution', () => {
 
 	it('never leaves {broker} literal: an unfillable template falls through to the built-in', async () => {
 		await matchDistribution(DETAILS, {
-			cashAccount: 'Assets:Investments:{broker}:Cash:{currency}'
+			cashAccount: 'Assets:Investment:{broker}:Cash:{currency}'
 		});
 		expect(mocks.findRecordedDistribution).toHaveBeenCalledWith(
-			expect.objectContaining({ account: 'Assets:Investments:Scalable:Cash:EUR' })
+			expect.objectContaining({ account: 'Assets:Investment:Scalable:Cash:EUR' })
 		);
 	});
 });

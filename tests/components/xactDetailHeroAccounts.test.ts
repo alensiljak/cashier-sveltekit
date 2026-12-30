@@ -18,7 +18,7 @@ const xact = () =>
 		payee: 'Corner Cafe',
 		postings: [
 			{ account: 'Expenses:Tax:Income', amount: 1773, currency: 'AUD' },
-			{ account: 'Assets:Investments:SunCorp:EOptions', amount: -1234567.5, currency: 'AUD' },
+			{ account: 'Assets:Investment:SunCorp:EOptions', amount: -1234567.5, currency: 'AUD' },
 			{ account: 'Assets:Bank', amount: -538.5, currency: 'AUD' },
 			{ account: 'Equity', amount: 0, currency: 'AUD' }
 		]
@@ -38,15 +38,15 @@ const amounts = (container: HTMLElement) =>
 describe('XactDetailHero posting account display', () => {
 	it('shows the parent account small above the main account', () => {
 		const { container } = render(XactDetailHero, { xact: xact() });
-		expect(smalls(container)).toEqual(['Expenses:Tax', 'Assets:Investments', 'Assets']);
+		expect(smalls(container)).toEqual(['Expenses:Tax', 'Assets:Investment', 'Assets']);
 		expect(leaves(container)).toEqual(['Income', 'SunCorp:EOptions', 'Bank', 'Equity']);
 	});
 
 	it('keeps the last two segments large for deep accounts', () => {
 		const { container } = render(XactDetailHero, {
-			xact: makeXact({ date: '2026-10-09', postings: ['Assets:Investments:SunCorp:EOptions'] })
+			xact: makeXact({ date: '2026-10-09', postings: ['Assets:Investment:SunCorp:EOptions'] })
 		});
-		expect(smalls(container)).toEqual(['Assets:Investments']);
+		expect(smalls(container)).toEqual(['Assets:Investment']);
 		expect(leaves(container)).toEqual(['SunCorp:EOptions']);
 	});
 

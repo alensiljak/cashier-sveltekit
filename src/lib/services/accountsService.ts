@@ -48,8 +48,8 @@ function getDefaultChartOfAccounts() {
     Assets:Bank Accounts:Checking
     Assets:Bank Accounts:Savings
     Assets:Fixed Assets
-    Assets:Investments:Cash
-    Assets:Investments:Stocks
+    Assets:Investment:Cash
+    Assets:Investment:Stocks
     Assets:Retirement
     Equity:Opening Balances
     Expenses:Auto:Accessories

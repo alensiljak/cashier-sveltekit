@@ -23,8 +23,8 @@
 
 	/** Role rows: role, label, example template. */
 	const ROWS: [AccountRole, string, string][] = [
-		['cash', 'Cash account', 'Assets:Investments:{broker}:Cash:{currency}'],
-		['security', 'Security account', 'Assets:Investments:{broker}:{symbol}'],
+		['cash', 'Cash account', 'Assets:Investment:{broker}:Cash:{currency}'],
+		['security', 'Security account', 'Assets:Investment:{broker}:Shares:{symbol}'],
 		['fees', 'Fees account', 'Expenses:Fees:{broker}'],
 		['distribution', 'Distribution (dividend) account', 'Income:Dividends:{broker}:{symbol}'],
 		['interest', 'Interest account', 'Income:Interest:{broker}:{symbol}'],
@@ -82,7 +82,7 @@
 		}
 	});
 
-	let brokerRoot = $derived(broker.trim() ? `Assets:Investments:${broker.trim()}` : undefined);
+	let brokerRoot = $derived(broker.trim() ? `Assets:Investment:${broker.trim()}` : undefined);
 
 	/** The symbols held under the sample broker's root. */
 	let heldSymbols = $derived(

@@ -43,7 +43,7 @@ describe('quick query against the demo book', () => {
 	});
 
 	it('balance --exchange adds a converted column', () => {
-		expect(run('bal Assets:Investments -X EUR').columns).toContain('converted');
+		expect(run('bal Assets:Investment -X EUR').columns).toContain('converted');
 	});
 
 	it('register lists postings, limited and sorted', () => {

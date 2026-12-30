@@ -15,7 +15,7 @@ The Settings page configures the ledger book, currency, date formats, and other 
 ## Asset Allocation
 
 - **Definition file** — the file holding your [Asset Allocation](/help/asset-allocation) targets. Use **Create** (if none is set yet) or **Edit** to open it in the editor, or **Select** to point to an existing file.
-- **Investment account root** — the top-level account under which investment/asset accounts live (e.g. `Assets:Investments`), used to identify which accounts feed into the Asset Allocation report.
+- **Investment account root** — the top-level account under which investment/asset accounts live (e.g. `Assets:Investment`), used to identify which accounts feed into the Asset Allocation report.
 
 ## Forecast
 

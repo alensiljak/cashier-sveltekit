@@ -4,7 +4,7 @@ import SearchableSelect from '../../src/lib/components/SearchableSelect.svelte';
 
 describe('SearchableSelect', () => {
 	it('should navigate with arrow keys', async () => {
-		const options = ['Assets:Cash', 'Assets:Bank', 'Assets:Investments'];
+		const options = ['Assets:Cash', 'Assets:Bank', 'Assets:Investment'];
 		render(SearchableSelect, {
 			props: { options, value: '', placeholder: 'Select account...' }
 		});

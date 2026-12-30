@@ -12,8 +12,8 @@ The pie SHALL show one slice per first-level account below `Assets` (for example
 
 #### Scenario: Grouping
 
-- **WHEN** the ledger contains `Assets:Cash:Bank`, `Assets:Cash:Wallet` and `Assets:Investments:Broker`
-- **THEN** the pie shows two slices, one for `Assets:Cash` (summing both cash accounts) and one for `Assets:Investments`
+- **WHEN** the ledger contains `Assets:Cash:Bank`, `Assets:Cash:Wallet` and `Assets:Investment:Broker`
+- **THEN** the pie shows two slices, one for `Assets:Cash` (summing both cash accounts) and one for `Assets:Investment`
 
 #### Scenario: Liabilities excluded
 
@@ -68,7 +68,7 @@ Each slice SHALL be labeled with the second account segment only (for example `C
 
 #### Scenario: Second-segment label
 
-- **WHEN** a slice groups `Assets:Investments:Broker`
+- **WHEN** a slice groups `Assets:Investment:Broker`
 - **THEN** its label reads `Investments`, not the full account name
 
 #### Scenario: Bare root account

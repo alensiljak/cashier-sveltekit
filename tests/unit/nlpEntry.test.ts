@@ -156,12 +156,12 @@ test('pickBestMatch prefers the most frequent (payee, account-set) group over a 
 
 test('pickBestMatch breaks frequency ties by recency (first occurrence in input order)', () => {
 	const recent = makeXact('Vanguard', [
-		'Assets:Investments:Brokerage:VTI',
-		'Assets:Investments:Brokerage:Cash'
+		'Assets:Investment:Brokerage:VTI',
+		'Assets:Investment:Brokerage:Cash'
 	]);
 	const older = makeXact('Vanguard', [
-		'Assets:Investments:Brokerage:BND',
-		'Assets:Investments:Brokerage:Cash'
+		'Assets:Investment:Brokerage:BND',
+		'Assets:Investment:Brokerage:Cash'
 	]);
 
 	expect(pickBestMatch([recent, older])).toBe(recent);

@@ -15,7 +15,7 @@ const xact = () =>
 		payee: 'Australian Tax Office',
 		postings: [
 			{ account: 'Expenses:Tax:Income', amount: 1773, currency: 'AUD' },
-			{ account: 'Assets:Investments:SunCorp:EOptions', amount: -1234567.5, currency: 'AUD' }
+			{ account: 'Assets:Investment:SunCorp:EOptions', amount: -1234567.5, currency: 'AUD' }
 		]
 	});
 

@@ -6,24 +6,24 @@ describe('buildAssetSlices', () => {
 		const rows: AssetValueRow[] = [
 			{ account: 'Assets:Cash:Bank', value: 500 },
 			{ account: 'Assets:Cash:Wallet', value: 300 },
-			{ account: 'Assets:Investments:Broker', value: 200 }
+			{ account: 'Assets:Investment:Broker', value: 200 }
 		];
 		const { slices, total } = buildAssetSlices(rows);
-		expect(slices.map((s) => s.label)).toEqual(['Cash', 'Investments']);
+		expect(slices.map((s) => s.label)).toEqual(['Cash', 'Investment']);
 		expect(slices.map((s) => s.value)).toEqual([800, 200]);
-		expect(slices.map((s) => s.key)).toEqual(['Assets:Cash', 'Assets:Investments']);
+		expect(slices.map((s) => s.key)).toEqual(['Assets:Cash', 'Assets:Investment']);
 		expect(total).toBe(1000);
 	});
 
 	it('sorts slices by value descending', () => {
 		const rows: AssetValueRow[] = [
 			{ account: 'Assets:Cash', value: 100 },
-			{ account: 'Assets:Investments', value: 500 },
+			{ account: 'Assets:Investment', value: 500 },
 			{ account: 'Assets:Property', value: 300 }
 		];
 		const { slices } = buildAssetSlices(rows);
 		expect(slices.map((s) => s.value)).toEqual([500, 300, 100]);
-		expect(slices.map((s) => s.label)).toEqual(['Investments', 'Property', 'Cash']);
+		expect(slices.map((s) => s.label)).toEqual(['Investment', 'Property', 'Cash']);
 	});
 
 	it('groups a bare single-segment account under itself', () => {
@@ -41,7 +41,7 @@ describe('buildAssetSlices', () => {
 	it('computes percents that sum to 100', () => {
 		const rows: AssetValueRow[] = [
 			{ account: 'Assets:Cash', value: 100 },
-			{ account: 'Assets:Investments', value: 300 }
+			{ account: 'Assets:Investment', value: 300 }
 		];
 		const { slices } = buildAssetSlices(rows);
 		expect(slices.reduce((sum, s) => sum + s.percent, 0)).toBeCloseTo(100);
@@ -65,10 +65,10 @@ describe('buildAssetSlices', () => {
 		const rows: AssetValueRow[] = [
 			{ account: 'Assets:Cash', value: 100 },
 			{ account: 'Assets:Empty', value: 0 },
-			{ account: 'Assets:Investments', value: 300 }
+			{ account: 'Assets:Investment', value: 300 }
 		];
 		const { slices, total } = buildAssetSlices(rows);
-		expect(slices.map((s) => s.label)).toEqual(['Investments', 'Cash']);
+		expect(slices.map((s) => s.label)).toEqual(['Investment', 'Cash']);
 		expect(slices.find((s) => s.key === 'Assets:Empty')).toBeUndefined();
 		expect(total).toBe(400);
 	});
@@ -77,10 +77,10 @@ describe('buildAssetSlices', () => {
 		const rows: AssetValueRow[] = [
 			{ account: 'Assets:Cash', value: 500 },
 			{ account: 'Assets:Overdraft', value: -200 },
-			{ account: 'Assets:Investments', value: 300 }
+			{ account: 'Assets:Investment', value: 300 }
 		];
 		const { slices, total } = buildAssetSlices(rows);
-		expect(slices.map((s) => s.label)).toEqual(['Cash', 'Investments']);
+		expect(slices.map((s) => s.label)).toEqual(['Cash', 'Investment']);
 		expect(slices.find((s) => s.key === 'Assets:Overdraft')).toBeUndefined();
 		expect(total).toBe(800);
 	});
@@ -88,7 +88,7 @@ describe('buildAssetSlices', () => {
 	it('yields no slices and total 0 when all values are zero', () => {
 		const rows: AssetValueRow[] = [
 			{ account: 'Assets:Cash', value: 0 },
-			{ account: 'Assets:Investments', value: 0 }
+			{ account: 'Assets:Investment', value: 0 }
 		];
 		const { slices, total } = buildAssetSlices(rows);
 		expect(slices).toEqual([]);
@@ -99,7 +99,7 @@ describe('buildAssetSlices', () => {
 		const rows: AssetValueRow[] = [
 			{ account: 'Assets:Cash', value: 100 },
 			{ account: 'Assets:Overdraft', value: -50 },
-			{ account: 'Assets:Investments', value: 300 }
+			{ account: 'Assets:Investment', value: 300 }
 		];
 		const { slices, total } = buildAssetSlices(rows);
 		expect(total).toBe(400);
@@ -112,10 +112,10 @@ describe('buildAssetSlices', () => {
 		const rows: AssetValueRow[] = [
 			{ account: 'Assets:Cash:Bank', value: 100 },
 			{ account: 'Assets:Cash:Wallet', value: -100 },
-			{ account: 'Assets:Investments', value: 200 }
+			{ account: 'Assets:Investment', value: 200 }
 		];
 		const { slices, total } = buildAssetSlices(rows);
-		expect(slices.map((s) => s.label)).toEqual(['Investments']);
+		expect(slices.map((s) => s.label)).toEqual(['Investment']);
 		expect(total).toBe(200);
 	});
 });

@@ -90,7 +90,7 @@ describe('parseXact', () => {
 
 	it('keeps the @@ total price the user typed', () => {
 		const xact = parseXact(`2025-08-10 * "Broker" "Buy"
-  Assets:Investments:VTI   10 VTI @@ 2000 EUR
+  Assets:Investment:VTI   10 VTI @@ 2000 EUR
   Assets:Bank:Checking
 `);
 

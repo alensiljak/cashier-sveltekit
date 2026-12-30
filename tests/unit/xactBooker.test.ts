@@ -31,13 +31,13 @@ describe('bookXacts', () => {
 			date: '2026-12-01',
 			postings: [
 				{
-					account: 'Assets:Investments:Brokerage:BND',
+					account: 'Assets:Investment:Brokerage:BND',
 					amount: 4,
 					currency: 'BND',
 					costAmount: 71.45,
 					costCurrency: 'EUR'
 				},
-				{ account: 'Assets:Investments:Brokerage:Cash:EUR' }
+				{ account: 'Assets:Investment:Brokerage:Cash:EUR' }
 			]
 		});
 
@@ -130,7 +130,7 @@ describe('bookXacts', () => {
 	});
 
 	it('maps positionally when two postings share an account', async () => {
-		const cash = 'Assets:Investments:Brokerage:Cash';
+		const cash = 'Assets:Investment:Brokerage:Cash';
 		const xact = makeXact({
 			date: '2026-12-01',
 			postings: [

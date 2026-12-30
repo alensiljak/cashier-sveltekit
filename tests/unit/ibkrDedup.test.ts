@@ -15,7 +15,7 @@ function xact(date: string, postings: [string, number, string][]): Xact {
 	return x;
 }
 
-const CASH = 'Assets:Investments:IB:Cash:EUR';
+const CASH = 'Assets:Investment:IB:Cash:EUR';
 const INCOME = 'Income:Dividends:OPI';
 
 describe('IBKR duplicate rule', () => {

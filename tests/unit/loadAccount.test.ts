@@ -61,7 +61,7 @@ describe('loadAccount', () => {
 			result(
 				[['Assets:Bank:Checking', '2020-01-01', null, ['EUR'], null]],
 				[
-					ledgerError('Account Assets:Investments:Scalable:Cash:EUR was never opened'),
+					ledgerError('Account Assets:Investment:Scalable:Cash:EUR was never opened'),
 					ledgerError('Account Income:Investments:Dividend:Scalable:XYZZ was never opened')
 				]
 			)

@@ -8,21 +8,21 @@ Shared account resolution for investment features (distribution importers now, t
 
 ### Requirement: Broker name selection
 
-The system SHALL let the user pick the broker by name, offering names extracted from the book's existing account names (the leg after `Assets:Investments:`), with a free-text fallback when no such accounts exist.
+The system SHALL let the user pick the broker by name, offering names extracted from the book's existing account names (the leg after `Assets:Investment:`), with a free-text fallback when no such accounts exist.
 
 #### Scenario: Broker names offered from book accounts
 
-- **WHEN** the book has accounts `Assets:Investments:IB:Cash:EUR` and `Assets:Investments:Scalable:Cash:EUR`
+- **WHEN** the book has accounts `Assets:Investment:IB:Cash:EUR` and `Assets:Investment:Scalable:Cash:EUR`
 - **THEN** the picker offers "IB" and "Scalable" as broker name choices
 
 #### Scenario: No investment accounts, free-text fallback
 
-- **WHEN** the book has no `Assets:Investments:*` accounts
+- **WHEN** the book has no `Assets:Investment:*` accounts
 - **THEN** the picker accepts a free-text broker name
 
 ### Requirement: Layered account resolution
 
-The system SHALL resolve an account role for a broker through four layers, most specific winning: provider-specific overrides over common config defaults over built-in provider defaults over book heuristics. Built-in provider defaults for the shared distribution roles (the templates an importer ships, e.g. Scalable's `Assets:Investments:Scalable:Cash:{currency}`) SHALL never be written into a saved config; they apply only when no override and no common default produce a value.
+The system SHALL resolve an account role for a broker through four layers, most specific winning: provider-specific overrides over common config defaults over built-in provider defaults over book heuristics. Built-in provider defaults for the shared distribution roles (the templates an importer ships, e.g. Scalable's `Assets:Investment:Scalable:Cash:{currency}`) SHALL never be written into a saved config; they apply only when no override and no common default produce a value.
 
 #### Scenario: Provider-specific fields outside the shared roles
 
@@ -51,22 +51,22 @@ The system SHALL resolve an account role for a broker through four layers, most 
 
 ### Requirement: Cash account heuristic
 
-The system SHALL resolve the cash role, when no template layer produces a value, to the broker's `Cash:{currency}` sub-account under the broker root (e.g. `Assets:Investments:IB:Cash:EUR` for EUR), deciding only when exactly one candidate matches. The legacy single-leg form `Cash-{currency}` (e.g. `Assets:Investments:IB:Cash-EUR`) SHALL still be matched as a lower tier, so existing books keep resolving until their accounts are renamed; the `Cash:{currency}` form SHALL win when both exist.
+The system SHALL resolve the cash role, when no template layer produces a value, to the broker's `Cash:{currency}` sub-account under the broker root (e.g. `Assets:Investment:IB:Cash:EUR` for EUR), deciding only when exactly one candidate matches. The legacy single-leg form `Cash-{currency}` (e.g. `Assets:Investment:IB:Cash-EUR`) SHALL still be matched as a lower tier, so existing books keep resolving until their accounts are renamed; the `Cash:{currency}` form SHALL win when both exist.
 
 #### Scenario: Cash sub-account picked under the broker root
 
-- **WHEN** the book has `Assets:Investments:IB:Cash:EUR` under the broker root `Assets:Investments:IB` and no template layer produces a cash account
-- **THEN** the cash role resolves to `Assets:Investments:IB:Cash:EUR` as a heuristic
+- **WHEN** the book has `Assets:Investment:IB:Cash:EUR` under the broker root `Assets:Investment:IB` and no template layer produces a cash account
+- **THEN** the cash role resolves to `Assets:Investment:IB:Cash:EUR` as a heuristic
 
 #### Scenario: Legacy Cash-{currency} form still matched
 
-- **WHEN** the book has only the legacy `Assets:Investments:IB:Cash-EUR` under the broker root and no template layer produces a cash account
-- **THEN** the cash role resolves to `Assets:Investments:IB:Cash-EUR` as a heuristic
+- **WHEN** the book has only the legacy `Assets:Investment:IB:Cash-EUR` under the broker root and no template layer produces a cash account
+- **THEN** the cash role resolves to `Assets:Investment:IB:Cash-EUR` as a heuristic
 
 #### Scenario: New form preferred over legacy
 
-- **WHEN** the book has both `Assets:Investments:IB:Cash:EUR` and `Assets:Investments:IB:Cash-EUR` under the broker root
-- **THEN** the cash role resolves to `Assets:Investments:IB:Cash:EUR`
+- **WHEN** the book has both `Assets:Investment:IB:Cash:EUR` and `Assets:Investment:IB:Cash-EUR` under the broker root
+- **THEN** the cash role resolves to `Assets:Investment:IB:Cash:EUR`
 
 ### Requirement: Config screens for defaults and overrides
 
@@ -127,17 +127,17 @@ The system SHALL record, for each resolved account, which layer produced it (heu
 
 ### Requirement: Broker root derivation
 
-The system SHALL derive the broker root as `Assets:Investments:{brokerName}` when the broker name is set; otherwise it SHALL be derived from the resolved cash account by dropping its last leg — and, for a `Cash:{currency}` account, the leftover `Cash` leg as well — requiring at least three legs so that bank accounts (e.g. `Assets:Bank-Accounts:N26`) yield no root. The root SHALL scope the holdings heuristics to the broker's accounts.
+The system SHALL derive the broker root as `Assets:Investment:{brokerName}` when the broker name is set; otherwise it SHALL be derived from the resolved cash account by dropping its last leg — and, for a `Cash:{currency}` account, the leftover `Cash` leg as well — requiring at least three legs so that bank accounts (e.g. `Assets:Bank-Accounts:N26`) yield no root. The root SHALL scope the holdings heuristics to the broker's accounts.
 
 #### Scenario: Root from broker name
 
 - **WHEN** the config sets `brokerName: "IB"`
-- **THEN** the broker root is `Assets:Investments:IB` and the holdings heuristic scopes to accounts under it
+- **THEN** the broker root is `Assets:Investment:IB` and the holdings heuristic scopes to accounts under it
 
 #### Scenario: Root derived from cash account without broker name
 
-- **WHEN** no broker name is set and the resolved cash account is `Assets:Investments:Scalable:Cash:EUR`
-- **THEN** the broker root is `Assets:Investments:Scalable`
+- **WHEN** no broker name is set and the resolved cash account is `Assets:Investment:Scalable:Cash:EUR`
+- **THEN** the broker root is `Assets:Investment:Scalable`
 
 #### Scenario: Bank account yields no broker root
 

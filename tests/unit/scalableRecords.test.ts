@@ -43,7 +43,7 @@ const DISTRIBUTION: ScTransactionDetails = {
 };
 
 const CONFIG: ScalableConfig = {
-	cashAccount: 'Assets:Investments:Scalable:Cash:{currency}',
+	cashAccount: 'Assets:Investment:Scalable:Cash:{currency}',
 	distributionAccount: 'Income:Investments:Dividend:Scalable:{symbol}',
 	distributionPayee: '{symbol} distribution'
 };
@@ -121,7 +121,7 @@ describe('mapDistribution', () => {
 			[META_SCALABLE_ID]: 'CASH_P1_1159354_P1_2026-12-29'
 		});
 		expect(xact.postings.map((p) => [p.account, p.amount, p.currency])).toEqual([
-			['Assets:Investments:Scalable:Cash:EUR', 5.08, 'EUR'],
+			['Assets:Investment:Scalable:Cash:EUR', 5.08, 'EUR'],
 			['Income:Investments:Dividend:Scalable:VEMT', -5.08, 'EUR']
 		]);
 	});
@@ -129,7 +129,7 @@ describe('mapDistribution', () => {
 	it('falls back to the defaults for a config that holds only portfolioId', () => {
 		const { env: e } = env({ portfolioId: 'P1' });
 		const xact = mapDistribution(DISTRIBUTION, e)!;
-		expect(xact.postings[0].account).toBe('Assets:Investments:Scalable:Cash:EUR');
+		expect(xact.postings[0].account).toBe('Assets:Investment:Scalable:Cash:EUR');
 		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT');
 	});
 
@@ -193,10 +193,10 @@ describe('mapDistribution', () => {
 			CONFIG,
 			{},
 			new Map([
-				['VEMT.DE', ['Assets:Investments:Scalable:Shares:VEMT-DE']],
-				['VEMT.MI', ['Assets:Investments:Degiro:Shares:VEMT-MI']]
+				['VEMT.DE', ['Assets:Investment:Scalable:Shares:VEMT-DE']],
+				['VEMT.MI', ['Assets:Investment:Degiro:Shares:VEMT-MI']]
 			]),
-			'Assets:Investments:Scalable'
+			'Assets:Investment:Scalable'
 		);
 		e.symbols = buildSymbolMap(DUAL_PAIRS);
 		const xact = mapDistribution(DISTRIBUTION, e)!;
@@ -206,38 +206,46 @@ describe('mapDistribution', () => {
 		expect(warnings).toEqual([]);
 	});
 
-	it('resolves via the account named after the symbol when no broker root is known', () => {
+	it('stays ambiguous without a broker root, even when one listing is held', () => {
+		// No root: the position check cannot be scoped to a broker, so a holding
+		// anywhere in the book must not decide the symbol.
 		const { env: e, warnings } = env(
 			CONFIG,
 			{},
-			new Map([
-				['VEMT.DE', ['Assets:Investments:Scalable:Shares:VEMT-DE']],
-				['VEMT.MI', ['Assets:Other:Stuff']]
-			])
+			new Map([['VEMT.DE', ['Assets:Investment:Scalable:Shares:VEMT-DE']]])
 		);
 		e.symbols = buildSymbolMap(DUAL_PAIRS);
 		const xact = mapDistribution(DISTRIBUTION, e)!;
-		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT-DE');
-		expect(warnings).toEqual([]);
+		expect(xact.flag).toBe('!');
+		expect(warnings).toHaveLength(1);
+		expect(warnings[0]).toContain('several symbols');
 	});
 
-	it('falls back to the only held listing', () => {
-		const { env: e, warnings } = env(CONFIG, {}, new Map([['VEMT.MI', ['Assets:Other:Stuff']]]));
+	it('ignores a listing held only at another broker', () => {
+		// VEMT.MI is held at Degiro, not under the Scalable root: it must not
+		// resolve this Scalable import.
+		const { env: e, warnings } = env(
+			CONFIG,
+			{},
+			new Map([['VEMT.MI', ['Assets:Investment:Degiro:Shares:VEMT-MI']]]),
+			'Assets:Investment:Scalable'
+		);
 		e.symbols = buildSymbolMap(DUAL_PAIRS);
 		const xact = mapDistribution(DISTRIBUTION, e)!;
-		expect(xact.flag).toBe('*');
-		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT-MI');
-		expect(warnings).toEqual([]);
+		expect(xact.flag).toBe('!');
+		expect(warnings).toHaveLength(1);
+		expect(warnings[0]).toContain('several symbols');
 	});
 
-	it('stays ambiguous when both listings are held with nothing distinguishing them', () => {
+	it('stays ambiguous when both listings are held under the broker root', () => {
 		const { env: e, warnings } = env(
 			CONFIG,
 			{},
 			new Map([
-				['VEMT.DE', ['Assets:Other:A']],
-				['VEMT.MI', ['Assets:Other:B']]
-			])
+				['VEMT.DE', ['Assets:Investment:Scalable:Shares:VEMT-DE']],
+				['VEMT.MI', ['Assets:Investment:Scalable:Shares:VEMT-MI']]
+			]),
+			'Assets:Investment:Scalable'
 		);
 		e.symbols = buildSymbolMap(DUAL_PAIRS);
 		const xact = mapDistribution(DISTRIBUTION, e)!;
@@ -284,7 +292,7 @@ describe('mapDistribution', () => {
 
 describe('brokerAccountRoot', () => {
 	it('derives the root from the broker name first', () => {
-		expect(brokerAccountRoot('Scalable')).toBe('Assets:Investments:Scalable');
+		expect(brokerAccountRoot('Scalable')).toBe('Assets:Investment:Scalable');
 	});
 
 	it('drops the last leg of the cash account template without a broker name', () => {
@@ -293,7 +301,7 @@ describe('brokerAccountRoot', () => {
 				undefined,
 				layeredCashTemplate(CONFIG, { builtInDefaults: scalableBuiltInDefaults })
 			)
-		).toBe('Assets:Investments:Scalable');
+		).toBe('Assets:Investment:Scalable');
 	});
 
 	it('falls back to the built-in template for a config that holds only portfolioId', () => {
@@ -304,7 +312,7 @@ describe('brokerAccountRoot', () => {
 					builtInDefaults: scalableBuiltInDefaults
 				})
 			)
-		).toBe('Assets:Investments:Scalable');
+		).toBe('Assets:Investment:Scalable');
 	});
 
 	it('derives the root from the common default cash template when no override exists', () => {
@@ -312,20 +320,20 @@ describe('brokerAccountRoot', () => {
 			brokerAccountRoot(
 				undefined,
 				layeredCashTemplate({ portfolioId: 'P1' } as ScalableConfig, {
-					commonDefaults: { cash: 'Assets:Investments:Common:Cash:{currency}' },
+					commonDefaults: { cash: 'Assets:Investment:Common:Cash:{currency}' },
 					builtInDefaults: scalableBuiltInDefaults
 				})
 			)
-		).toBe('Assets:Investments:Common');
+		).toBe('Assets:Investment:Common');
 	});
 
 	it('skips a template whose {broker} cannot be filled, falling through to the next layer', () => {
 		expect(
 			layeredCashTemplate(
-				{ cashAccount: 'Assets:Investments:{broker}:Cash:{currency}' },
+				{ cashAccount: 'Assets:Investment:{broker}:Cash:{currency}' },
 				{ builtInDefaults: scalableBuiltInDefaults }
 			)
-		).toBe('Assets:Investments:Scalable:Cash:{currency}');
+		).toBe('Assets:Investment:Scalable:Cash:{currency}');
 	});
 
 	it('yields no root for a bare two-leg template', () => {
@@ -341,13 +349,13 @@ describe('mapDistribution, resolution layers (section 9)', () => {
 	it('applies the common defaults over the built-in defaults', () => {
 		const { env: e, warnings } = env({ portfolioId: 'P1', brokerName: 'Scalable' });
 		e.commonDefaults = {
-			cash: 'Assets:Investments:{broker}:Cash:{currency}',
+			cash: 'Assets:Investment:{broker}:Cash:{currency}',
 			distribution: 'Income:Dividends:{broker}:{symbol}'
 		};
 		const xact = mapDistribution(DISTRIBUTION, e)!;
 		expect(warnings).toEqual([]);
 		expect(xact.postings.map((p) => p.account)).toEqual([
-			'Assets:Investments:Scalable:Cash:EUR',
+			'Assets:Investment:Scalable:Cash:EUR',
 			'Income:Dividends:Scalable:VEMT'
 		]);
 	});
@@ -356,16 +364,16 @@ describe('mapDistribution, resolution layers (section 9)', () => {
 		const { env: e } = env({ portfolioId: 'P1' });
 		const xact = mapDistribution(DISTRIBUTION, e)!;
 		expect(xact.postings.map((p) => p.account)).toEqual([
-			'Assets:Investments:Scalable:Cash:EUR',
+			'Assets:Investment:Scalable:Cash:EUR',
 			'Income:Investments:Dividend:Scalable:VEMT'
 		]);
 	});
 
 	it('lets a provider override win over the common defaults', () => {
 		const { env: e } = env({ ...CONFIG, brokerName: 'Scalable' });
-		e.commonDefaults = { cash: 'Assets:Investments:{broker}:Cash:{currency}' };
+		e.commonDefaults = { cash: 'Assets:Investment:{broker}:Cash:{currency}' };
 		const xact = mapDistribution(DISTRIBUTION, e)!;
-		expect(xact.postings[0].account).toBe('Assets:Investments:Scalable:Cash:EUR');
+		expect(xact.postings[0].account).toBe('Assets:Investment:Scalable:Cash:EUR');
 		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT');
 	});
 });

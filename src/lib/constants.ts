@@ -54,4 +54,4 @@ export const DEMO_ACCOUNTS_FILE = `${DEMO_DIR}/accounts.bean`;
 export const DEMO_COMMODITIES_FILE = `${DEMO_DIR}/commodities.bean`;
 export const DEMO_PRICES_FILE = `${DEMO_DIR}/prices.bean`;
 export const DEMO_AA_FILE = `${DEMO_DIR}/asset-allocation.toml`;
-export const DEMO_ROOT_INVESTMENT_ACCOUNT = 'Assets:Investments:Brokerage';
+export const DEMO_ROOT_INVESTMENT_ACCOUNT = 'Assets:Investment:Brokerage';

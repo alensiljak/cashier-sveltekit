@@ -53,7 +53,7 @@ function mockQueryFn(): QueryFn {
 				rows: [
 					[
 						'2026-07-11',
-						'Assets:Investments:Brokerage:GLD',
+						'Assets:Investment:Brokerage:GLD',
 						'GLD',
 						-5,
 						180,
@@ -71,7 +71,7 @@ function mockQueryFn(): QueryFn {
 			rows: [
 				[
 					'2025-08-05',
-					'Assets:Investments:Brokerage:VTI',
+					'Assets:Investment:Brokerage:VTI',
 					'VTI',
 					7,
 					200,
@@ -81,7 +81,7 @@ function mockQueryFn(): QueryFn {
 				],
 				[
 					'2025-09-05',
-					'Assets:Investments:Brokerage:BND',
+					'Assets:Investment:Brokerage:BND',
 					'BND',
 					16,
 					70.2,

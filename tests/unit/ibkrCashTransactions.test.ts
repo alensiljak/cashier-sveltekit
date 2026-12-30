@@ -26,8 +26,8 @@ const FUND_CODES: SymbolEntry[] = [
 ];
 
 const CONFIG: IbkrConfig = {
-	cashAccount: 'Assets:Investments:IB:Cash:{currency}',
-	stockAccount: 'Assets:Investments:IB:Stocks:{symbol}',
+	cashAccount: 'Assets:Investment:IB:Cash:{currency}',
+	stockAccount: 'Assets:Investment:IB:Stocks:{symbol}',
 	distributionAccount: 'Income:Investments:Dividend:IB:{currency}:{symbol}',
 	distributionPayee: '{symbol} distribution',
 	capitalGainAccount: 'Income:Investment:Capital-Gains:IB',
@@ -91,8 +91,8 @@ describe('IBKR cash transactions, other cases', () => {
 		expect(warnings).toEqual([]);
 		expect(canonical).toEqual(
 			[
-				'2025-01-15 * "OPI distribution" "(Mixed Income)"\n  isin: US67623C1099\n  Assets:Investments:IB:Cash:EUR 1.35 EUR\n  Income:Investments:Dividend:IB:EUR:OPI -1.35 EUR',
-				'2025-01-20 * "OPI distribution" "- REVERSAL (Mixed Income)"\n  isin: US67623C1099\n  Assets:Investments:IB:Cash:EUR -1.35 EUR\n  Income:Investments:Dividend:IB:EUR:OPI 1.35 EUR'
+				'2025-01-15 * "OPI distribution" "(Mixed Income)"\n  isin: US67623C1099\n  Assets:Investment:IB:Cash:EUR 1.35 EUR\n  Income:Investments:Dividend:IB:EUR:OPI -1.35 EUR',
+				'2025-01-20 * "OPI distribution" "- REVERSAL (Mixed Income)"\n  isin: US67623C1099\n  Assets:Investment:IB:Cash:EUR -1.35 EUR\n  Income:Investments:Dividend:IB:EUR:OPI 1.35 EUR'
 			].sort()
 		);
 	});
@@ -114,7 +114,7 @@ describe('IBKR cash transactions, other cases', () => {
 			)
 		);
 		expect(canonical).toEqual([
-			'2025-05-05 * "Interactive Brokers" "EUR DEBIT INT FOR APR-2025"\n  Assets:Investments:IB:Cash:EUR -0.5 EUR\n  Income:Investments:Interest:IB:Cash 0.5 EUR'
+			'2025-05-05 * "Interactive Brokers" "EUR DEBIT INT FOR APR-2025"\n  Assets:Investment:IB:Cash:EUR -0.5 EUR\n  Income:Investments:Interest:IB:Cash 0.5 EUR'
 		]);
 	});
 
@@ -256,7 +256,7 @@ describe('IBKR distributions tagged as interest', () => {
 
 	it('books a tagged security on the interest account, tax stays on the tax account', () => {
 		expect(accounts(interestConfig, { OPI: 'interest' })).toEqual([
-			'Assets:Investments:IB:Cash:USD',
+			'Assets:Investment:IB:Cash:USD',
 			'Income:Interest:IB:OPI',
 			'Expenses:Investments:IB:WithholdingTax'
 		]);
@@ -286,7 +286,7 @@ describe('IBKR review fixes (section 9)', () => {
 		const config: IbkrConfig = {
 			...CONFIG,
 			brokerName: 'IB',
-			cashAccount: 'Assets:Investments:{broker}:Cash:{currency}',
+			cashAccount: 'Assets:Investment:{broker}:Cash:{currency}',
 			feesAccount: 'Expenses:{broker}:Fees',
 			brokerInterestAccount: 'Income:{broker}:Interest'
 		};
@@ -299,13 +299,13 @@ describe('IBKR review fixes (section 9)', () => {
 			config
 		);
 		expect(warnings).toEqual([]);
-		expect(imported[0].xact.postings[0].account).toBe('Assets:Investments:IB:Cash:EUR');
+		expect(imported[0].xact.postings[0].account).toBe('Assets:Investment:IB:Cash:EUR');
 		expect(imported[1].xact.postings.map((p) => p.account)).toEqual([
 			'Expenses:IB:Fees',
-			'Assets:Investments:IB:Cash:EUR'
+			'Assets:Investment:IB:Cash:EUR'
 		]);
 		expect(imported[2].xact.postings.map((p) => p.account)).toEqual([
-			'Assets:Investments:IB:Cash:EUR',
+			'Assets:Investment:IB:Cash:EUR',
 			'Income:IB:Interest'
 		]);
 	});
@@ -318,8 +318,8 @@ describe('IBKR review fixes (section 9)', () => {
 		const [imported] = cashTransactions(stmt.cashTransactions, {
 			config: CONFIG,
 			symbols: new SymbolMap(FUND_CODES),
-			openPositions: new Map([['WTED.DE', ['Assets:Investments:IB:Stocks:WTED-DE']]]),
-			accountRoot: 'Assets:Investments:IB',
+			openPositions: new Map([['WTED.DE', ['Assets:Investment:IB:Stocks:WTED-DE']]]),
+			accountRoot: 'Assets:Investment:IB',
 			warnings
 		});
 		expect(imported.xact.flag).toBe('*');
@@ -369,7 +369,7 @@ describe('IBKR review fixes (section 9)', () => {
 			config,
 			symbols: new SymbolMap(FUND_CODES),
 			commonDefaults: {
-				cash: 'Assets:Investments:{broker}:Cash:{currency}',
+				cash: 'Assets:Investment:{broker}:Cash:{currency}',
 				distribution: 'Income:Dividends:{broker}:{symbol}'
 			},
 			builtInDefaults: {
@@ -380,7 +380,7 @@ describe('IBKR review fixes (section 9)', () => {
 		});
 		// The common defaults win over the built-in defaults.
 		expect(imported.xact.postings.map((p) => p.account)).toEqual([
-			'Assets:Investments:IB:Cash:USD',
+			'Assets:Investment:IB:Cash:USD',
 			'Income:Dividends:IB:OPI'
 		]);
 		expect(warnings).toEqual([]);
@@ -402,13 +402,13 @@ describe('IBKR review fixes (section 9)', () => {
 			config: { ...config, brokerName: 'IB' },
 			symbols: new SymbolMap(FUND_CODES),
 			builtInDefaults: {
-				cash: 'Assets:Investments:IB:Cash:{currency}',
+				cash: 'Assets:Investment:IB:Cash:{currency}',
 				distribution: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			warnings
 		});
 		expect(imported.xact.postings.map((p) => p.account)).toEqual([
-			'Assets:Investments:IB:Cash:USD',
+			'Assets:Investment:IB:Cash:USD',
 			'Income:Investments:Dividend:IB:OPI'
 		]);
 	});
@@ -447,7 +447,7 @@ describe('IBKR review fixes (section 9)', () => {
 		// interest) instead of booking a literal placeholder.
 		const config: IbkrConfig = {
 			...CONFIG,
-			cashAccount: 'Assets:Investments:{broker}:Cash:{currency}',
+			cashAccount: 'Assets:Investment:{broker}:Cash:{currency}',
 			feesAccount: 'Expenses:{broker}:Fees',
 			brokerInterestAccount: 'Income:{broker}:Interest'
 		};
@@ -466,7 +466,7 @@ describe('IBKR review fixes (section 9)', () => {
 			}
 		}
 		// The cash leg falls through to the built-in default.
-		expect(imported[0].xact.postings[0].account).toBe('Assets:Investments:IB:Cash:EUR');
+		expect(imported[0].xact.postings[0].account).toBe('Assets:Investment:IB:Cash:EUR');
 		// The explicit fields fall back to their shipped defaults.
 		expect(imported[1].xact.postings[0].account).toBe('Expenses:Investments:IB:Fees');
 		expect(imported[2].xact.postings[1].account).toBe('Income:Investments:Interest:IB');

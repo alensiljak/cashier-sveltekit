@@ -27,8 +27,8 @@ import { CrdtScxStore } from '#lib/storage/crdtScxStore';
 import { setScxStore } from '#lib/storage/scxStoreRegistry';
 
 const INVESTMENTS_CASH = [
-	'Assets:Investments:Brokerage:Cash:EUR',
-	'Assets:Investments:Brokerage:Cash:AUD'
+	'Assets:Investment:Brokerage:Cash:EUR',
+	'Assets:Investment:Brokerage:Cash:AUD'
 ];
 
 let dbCounter = 0;

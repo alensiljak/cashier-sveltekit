@@ -26,15 +26,15 @@ describe('common defaults', () => {
 	});
 
 	it('loads the saved templates', async () => {
-		const saved = { cash: 'Assets:Investments:{broker}:Cash:{currency}' };
+		const saved = { cash: 'Assets:Investment:{broker}:Cash:{currency}' };
 		get.mockResolvedValue(saved);
 		await expect(loadCommonDefaults()).resolves.toEqual(saved);
 	});
 
 	it('saves under the shared setting key', async () => {
-		await saveCommonDefaults({ cash: 'Assets:Investments:{broker}:Cash:{currency}' });
+		await saveCommonDefaults({ cash: 'Assets:Investment:{broker}:Cash:{currency}' });
 		expect(set).toHaveBeenCalledWith('accountResolution.defaults', {
-			cash: 'Assets:Investments:{broker}:Cash:{currency}'
+			cash: 'Assets:Investment:{broker}:Cash:{currency}'
 		});
 	});
 });

@@ -28,10 +28,10 @@ describe('resolveHeldSymbol', () => {
 	it('picks the listing held under the broker root', () => {
 		const e = env(
 			new Map([
-				['VGEB.DE', ['Assets:Investments:Scalable:Shares:VGEB-DE']],
-				['VETY.AS', ['Assets:Investments:Degiro:Shares:VETY-AS']]
+				['VGEB.DE', ['Assets:Investment:Scalable:Shares:VGEB-DE']],
+				['VETY.AS', ['Assets:Investment:Degiro:Shares:VETY-AS']]
 			]),
-			'Assets:Investments:Scalable'
+			'Assets:Investment:Scalable'
 		);
 		expect(resolveHeldSymbol(CANDIDATES, e)).toBe('VGEB.DE');
 	});
@@ -39,60 +39,54 @@ describe('resolveHeldSymbol', () => {
 	it('scopes the root by account leg, not string prefix (Scalable vs Scalable-Capital)', () => {
 		const e = env(
 			new Map([
-				['VGEB.DE', ['Assets:Investments:Scalable:ETF']],
-				['VETY.AS', ['Assets:Investments:Scalable-Capital:ETF']]
+				['VGEB.DE', ['Assets:Investment:Scalable:ETF']],
+				['VETY.AS', ['Assets:Investment:Scalable-Capital:ETF']]
 			]),
-			'Assets:Investments:Scalable'
+			'Assets:Investment:Scalable'
 		);
 		expect(resolveHeldSymbol(CANDIDATES, e)).toBe('VGEB.DE');
 	});
 
-	it('picks the listing held in an account named after the symbol', () => {
+	it('ignores a listing held only at another broker', () => {
+		// The same ISIN held elsewhere in the book (VETY.AS at Degiro) must not
+		// decide this import: only positions under the broker root count.
 		const e = env(
-			new Map([
-				['VGEB.DE', ['Assets:Investments:Scalable:Shares:VGEB-DE']],
-				['VETY.AS', ['Assets:Other:Stuff']]
-			])
-		);
-		expect(resolveHeldSymbol(CANDIDATES, e)).toBe('VGEB.DE');
-	});
-
-	it('matches the account leg against the sanitized symbol (VGEB-DE for VGEB.DE)', () => {
-		const e = env(
-			new Map([
-				['VGEB.DE', ['Assets:Investments:Scalable:Shares:VGEB-DE']],
-				['VETY.AS', ['Assets:Investments:Degiro:Shares:VETY-AS']]
-			])
-		);
-		// Both accounts are named after their symbol: no unique pick, undefined.
-		expect(resolveHeldSymbol(CANDIDATES, e)).toBeUndefined();
-	});
-
-	it('falls back to the only held listing', () => {
-		const e = env(new Map([['VETY.AS', ['Assets:Other:Stuff']]]));
-		expect(resolveHeldSymbol(CANDIDATES, e)).toBe('VETY.AS');
-	});
-
-	it('stays undecided when both listings are held with nothing distinguishing them', () => {
-		const e = env(
-			new Map([
-				['VGEB.DE', ['Assets:Other:A']],
-				['VETY.AS', ['Assets:Other:B']]
-			])
+			new Map([['VETY.AS', ['Assets:Investment:Degiro:Shares:VETY-AS']]]),
+			'Assets:Investment:N26'
 		);
 		expect(resolveHeldSymbol(CANDIDATES, e)).toBeUndefined();
 	});
 
-	it('stays undecided when nothing is held', () => {
-		expect(resolveHeldSymbol(CANDIDATES, env(new Map()))).toBeUndefined();
+	it('stays undecided when several candidates are held under the root', () => {
+		const e = env(
+			new Map([
+				['VGEB.DE', ['Assets:Investment:N26:VGEB-DE']],
+				['VETY.AS', ['Assets:Investment:N26:VETY-AS']]
+			]),
+			'Assets:Investment:N26'
+		);
+		expect(resolveHeldSymbol(CANDIDATES, e)).toBeUndefined();
+	});
+
+	it('stays undecided without a broker root, even when one listing is held', () => {
+		const e = env(new Map([['VGEB.DE', ['Assets:Investment:N26:VGEB-DE']]]));
+		expect(resolveHeldSymbol(CANDIDATES, e)).toBeUndefined();
+	});
+
+	it('stays undecided when nothing is held under the root', () => {
+		const e = env(new Map(), 'Assets:Investment:N26');
+		expect(resolveHeldSymbol(CANDIDATES, e)).toBeUndefined();
 	});
 
 	it('stays undecided without positions in the env', () => {
-		expect(resolveHeldSymbol(CANDIDATES, env())).toBeUndefined();
+		expect(resolveHeldSymbol(CANDIDATES, env(undefined, 'Assets:Investment:N26'))).toBeUndefined();
 	});
 
 	it('does nothing for a single candidate', () => {
-		const e = env(new Map([['VGEB.DE', ['Assets:Other:A']]]));
+		const e = env(
+			new Map([['VGEB.DE', ['Assets:Investment:N26:VGEB-DE']]]),
+			'Assets:Investment:N26'
+		);
 		expect(resolveHeldSymbol(['VGEB.DE'], e)).toBeUndefined();
 	});
 });
@@ -109,12 +103,15 @@ describe('resolveBookSymbol', () => {
 	});
 
 	it('resolves a dual-listed ISIN via the holdings heuristic', () => {
-		const e = env(new Map([['VGEB.DE', ['Assets:Investments:Scalable:Shares:VGEB-DE']]]));
+		const e = env(
+			new Map([['VGEB.DE', ['Assets:Investment:Scalable:Shares:VGEB-DE']]]),
+			'Assets:Investment:Scalable'
+		);
 		expect(resolveBookSymbol({ isin: 'IE00BKM4GZ66' }, e)).toBe('VGEB.DE');
 	});
 
 	it('prefers a ticker-verified candidate over the holdings heuristic', () => {
-		const e = env(new Map([['VGEB.DE', ['Assets:Investments:Scalable:Shares:VGEB-DE']]]));
+		const e = env(new Map([['VGEB.DE', ['Assets:Investment:Scalable:Shares:VGEB-DE']]]));
 		// The row names VETY.AS and its ISIN agrees: the ticker wins, even
 		// though the book holds VGEB.DE.
 		expect(resolveBookSymbol({ isin: 'IE00BKM4GZ66', symbol: 'VETY.AS' }, e)).toBe('VETY.AS');
@@ -127,19 +124,19 @@ describe('resolveBookSymbol', () => {
 
 describe('brokerAccountRoot', () => {
 	it('derives the root from the broker name first', () => {
-		expect(brokerAccountRoot('IB')).toBe('Assets:Investments:IB');
-		expect(brokerAccountRoot('IB', 'Assets:Investments:IB:Cash:{currency}')).toBe(
-			'Assets:Investments:IB'
+		expect(brokerAccountRoot('IB')).toBe('Assets:Investment:IB');
+		expect(brokerAccountRoot('IB', 'Assets:Investment:IB:Cash:{currency}')).toBe(
+			'Assets:Investment:IB'
 		);
 	});
 
 	it('drops the currency leg (and the Cash leg) of a cash template without a broker name', () => {
-		expect(brokerAccountRoot(undefined, 'Assets:Investments:Scalable:Cash:{currency}')).toBe(
-			'Assets:Investments:Scalable'
+		expect(brokerAccountRoot(undefined, 'Assets:Investment:Scalable:Cash:{currency}')).toBe(
+			'Assets:Investment:Scalable'
 		);
 		// The legacy single-leg form needs only the one drop.
-		expect(brokerAccountRoot(undefined, 'Assets:Investments:Scalable:Cash-EUR')).toBe(
-			'Assets:Investments:Scalable'
+		expect(brokerAccountRoot(undefined, 'Assets:Investment:Scalable:Cash-EUR')).toBe(
+			'Assets:Investment:Scalable'
 		);
 	});
 
@@ -151,7 +148,7 @@ describe('brokerAccountRoot', () => {
 
 	it('yields no root while the template still holds an unfilled placeholder', () => {
 		expect(
-			brokerAccountRoot(undefined, 'Assets:Investments:{broker}:Cash:{currency}')
+			brokerAccountRoot(undefined, 'Assets:Investment:{broker}:Cash:{currency}')
 		).toBeUndefined();
 	});
 });
@@ -159,7 +156,7 @@ describe('brokerAccountRoot', () => {
 describe('resolveDistribution', () => {
 	const PAIRS: [string, string][] = [['VGEB.DE', 'IE00BKM4GZ66']];
 	const ACCOUNTS = [
-		'Assets:Investments:IB:Cash:EUR',
+		'Assets:Investment:IB:Cash:EUR',
 		'Income:Investments:Dividend:IB:VGEB-DE',
 		'Income:Investments:Interest:IB:VGEB-DE',
 		'Expenses:Investments:WithholdingTax:IB:VGEB-DE'
@@ -169,7 +166,7 @@ describe('resolveDistribution', () => {
 		return {
 			symbols: buildSymbolMap(PAIRS),
 			accountNames: ACCOUNTS,
-			accountRoot: 'Assets:Investments:IB',
+			accountRoot: 'Assets:Investment:IB',
 			...partial
 		};
 	}
@@ -187,7 +184,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:{broker}:Cash:{currency}',
+				cashAccount: 'Assets:Investment:{broker}:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:{broker}:{symbol}'
 			},
 			distEnv(),
@@ -201,7 +198,7 @@ describe('resolveDistribution', () => {
 		expect(r.xact.payee).toBe('VGEB.DE distribution');
 		expect(r.xact.meta['isin']).toBe('IE00BKM4GZ66');
 		expect(r.xact.postings.map((p) => [p.account, p.amount, p.currency])).toEqual([
-			['Assets:Investments:IB:Cash:EUR', 100, 'EUR'],
+			['Assets:Investment:IB:Cash:EUR', 100, 'EUR'],
 			['Income:Investments:Dividend:IB:VGEB-DE', -100, 'EUR']
 		]);
 	});
@@ -213,14 +210,14 @@ describe('resolveDistribution', () => {
 			{ brokerName: 'IB' },
 			distEnv({
 				commonDefaults: {
-					cash: 'Assets:Investments:{broker}:Cash:{currency}',
+					cash: 'Assets:Investment:{broker}:Cash:{currency}',
 					distribution: 'Income:Investments:Dividend:{broker}:{symbol}'
 				}
 			}),
 			warnings
 		);
 		expect(warnings).toEqual([]);
-		expect(r.xact.postings[0].account).toBe('Assets:Investments:IB:Cash:EUR');
+		expect(r.xact.postings[0].account).toBe('Assets:Investment:IB:Cash:EUR');
 		expect(r.xact.postings[1].account).toBe('Income:Investments:Dividend:IB:VGEB-DE');
 	});
 
@@ -230,7 +227,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{ brokerName: 'IB', cashAccount: 'Assets:Bank:N26' },
 			distEnv({
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' }
+				commonDefaults: { cash: 'Assets:Investment:{broker}:Cash:{currency}' }
 			}),
 			warnings
 		);
@@ -243,7 +240,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, isin: 'IE00XXXXXX99' },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
+				cashAccount: 'Assets:Investment:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			distEnv(),
@@ -268,7 +265,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
+				cashAccount: 'Assets:Investment:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			e,
@@ -288,13 +285,13 @@ describe('resolveDistribution', () => {
 				['VGEB.DE', 'IE00BKM4GZ66'],
 				['VETY.AS', 'IE00BKM4GZ66']
 			]),
-			openPositions: new Map([['VGEB.DE', ['Assets:Investments:IB:VGEB-DE']]])
+			openPositions: new Map([['VGEB.DE', ['Assets:Investment:IB:VGEB-DE']]])
 		});
 		const r = resolveDistribution(
 			ROW,
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
+				cashAccount: 'Assets:Investment:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			e,
@@ -311,7 +308,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
+				cashAccount: 'Assets:Investment:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}',
 				interestAccount: 'Income:Investments:Interest:IB:{symbol}'
 			},
@@ -328,7 +325,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
+				cashAccount: 'Assets:Investment:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			distEnv({ distributionKinds: { 'VGEB.DE': 'interest' } }),
@@ -360,7 +357,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, amount: 85, taxAmount: 15 },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
+				cashAccount: 'Assets:Investment:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}',
 				withholdingTaxAccount: 'Expenses:Investments:WithholdingTax:{broker}:{symbol}'
 			},
@@ -369,7 +366,7 @@ describe('resolveDistribution', () => {
 		);
 		expect(warnings).toEqual([]);
 		expect(r.xact.postings.map((p) => [p.account, p.amount])).toEqual([
-			['Assets:Investments:IB:Cash:EUR', 85],
+			['Assets:Investment:IB:Cash:EUR', 85],
 			['Income:Investments:Dividend:IB:VGEB-DE', -100],
 			['Expenses:Investments:WithholdingTax:IB:VGEB-DE', 15]
 		]);
@@ -381,7 +378,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, amount: 85, taxAmount: 15 },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
+				cashAccount: 'Assets:Investment:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			distEnv(),
@@ -400,7 +397,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, amount: 0.1, taxAmount: 0.2 },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
+				cashAccount: 'Assets:Investment:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}',
 				withholdingTaxAccount: 'Expenses:Investments:WithholdingTax:{broker}:{symbol}'
 			},
@@ -418,7 +415,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, amount: 100, taxAmount: -15 },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
+				cashAccount: 'Assets:Investment:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}',
 				withholdingTaxAccount: 'Expenses:Investments:WithholdingTax:{broker}:{symbol}'
 			},
@@ -427,7 +424,7 @@ describe('resolveDistribution', () => {
 		);
 		expect(warnings).toEqual([]);
 		expect(r.xact.postings.map((p) => [p.account, p.amount])).toEqual([
-			['Assets:Investments:IB:Cash:EUR', 100],
+			['Assets:Investment:IB:Cash:EUR', 100],
 			['Income:Investments:Dividend:IB:VGEB-DE', -85],
 			['Expenses:Investments:WithholdingTax:IB:VGEB-DE', -15]
 		]);
@@ -439,7 +436,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, amount: 100, taxAmount: -15 },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
+				cashAccount: 'Assets:Investment:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			distEnv(),
@@ -453,7 +450,7 @@ describe('resolveDistribution', () => {
 	it('applies the built-in defaults below the common defaults', () => {
 		const warnings: string[] = [];
 		const builtInDefaults = {
-			cash: 'Assets:Investments:IB:Cash:{currency}',
+			cash: 'Assets:Investment:IB:Cash:{currency}',
 			distribution: 'Income:Investments:Dividend:IB:{symbol}'
 		};
 		// No override, no common default: the built-in defaults produce the accounts.
@@ -465,7 +462,7 @@ describe('resolveDistribution', () => {
 		);
 		expect(warnings).toEqual([]);
 		expect(r.xact.postings.map((p) => p.account)).toEqual([
-			'Assets:Investments:IB:Cash:EUR',
+			'Assets:Investment:IB:Cash:EUR',
 			'Income:Investments:Dividend:IB:VGEB-DE'
 		]);
 		// A common default wins over the built-in default (different accounts, so the
@@ -475,10 +472,10 @@ describe('resolveDistribution', () => {
 			{ brokerName: 'IB' },
 			distEnv({
 				builtInDefaults: { cash: 'Assets:Broker:Cash:{currency}' },
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' }
+				commonDefaults: { cash: 'Assets:Investment:{broker}:Cash:{currency}' }
 			}),
 			warnings
 		);
-		expect(withCommon.xact.postings[0].account).toBe('Assets:Investments:IB:Cash:EUR');
+		expect(withCommon.xact.postings[0].account).toBe('Assets:Investment:IB:Cash:EUR');
 	});
 });

@@ -173,12 +173,12 @@ describe('lots options', () => {
 
 	it('parses shared options plus average and sort-by', () => {
 		const { lotsOpts, errors } = parseQqrlCommand(
-			'lots Assets:Investments -A -s price -c VTI -l 3'
+			'lots Assets:Investment -A -s price -c VTI -l 3'
 		);
 
 		expect(errors).toEqual([]);
 		expect(lotsOpts).toMatchObject({
-			account: ['Assets:Investments'],
+			account: ['Assets:Investment'],
 			average: true,
 			sortBy: 'price',
 			currency: ['VTI'],

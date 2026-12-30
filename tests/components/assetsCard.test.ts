@@ -107,7 +107,7 @@ describe('AssetsCard', () => {
 		setQueryRows([
 			['Assets:Cash:Bank', '500.00 EUR'],
 			['Assets:Cash:Wallet', '300.00 EUR'],
-			['Assets:Investments:Broker', '200.00 EUR']
+			['Assets:Investment:Broker', '200.00 EUR']
 		]);
 		await renderLoaded();
 
@@ -117,7 +117,7 @@ describe('AssetsCard', () => {
 		expect(buttons[0].textContent).toContain('Cash');
 		expect(buttons[0].textContent).toContain(money(800));
 		expect(buttons[0].textContent).toContain('80%');
-		expect(buttons[1].textContent).toContain('Investments');
+		expect(buttons[1].textContent).toContain('Investment');
 		expect(buttons[1].textContent).toContain(money(200));
 		expect(buttons[1].textContent).toContain('20%');
 	});
@@ -125,7 +125,7 @@ describe('AssetsCard', () => {
 	it('shows the total with currency in the center', async () => {
 		setQueryRows([
 			['Assets:Cash', '500.00 EUR'],
-			['Assets:Investments', '300.00 EUR']
+			['Assets:Investment', '300.00 EUR']
 		]);
 		await renderLoaded();
 
@@ -136,7 +136,7 @@ describe('AssetsCard', () => {
 	it('parses plain strings with thousands separators', async () => {
 		setQueryRows([
 			['Assets:Cash', '1,234.56 EUR'],
-			['Assets:Investments', '300 EUR']
+			['Assets:Investment', '300 EUR']
 		]);
 		await renderLoaded();
 
@@ -147,7 +147,7 @@ describe('AssetsCard', () => {
 		setQueryRows([
 			['Assets:Cash:Bank', '-100.00 EUR'],
 			['Assets:Cash:Wallet', '500.00 EUR'],
-			['Assets:Investments', '300.00 EUR']
+			['Assets:Investment', '300.00 EUR']
 		]);
 		await renderLoaded();
 
@@ -158,7 +158,7 @@ describe('AssetsCard', () => {
 		// Cash nets -100 + 500 = 400, the larger slice, so it sorts first.
 		expect(buttons[0].textContent).toContain('Cash');
 		expect(buttons[0].textContent).toContain(money(400));
-		expect(buttons[1].textContent).toContain('Investments');
+		expect(buttons[1].textContent).toContain('Investment');
 		expect(buttons[1].textContent).toContain(money(300));
 	});
 
@@ -175,7 +175,7 @@ describe('AssetsCard', () => {
 	it('navigates exactly once when a legend slice is tapped', async () => {
 		setQueryRows([
 			['Assets:Cash', '500.00 EUR'],
-			['Assets:Investments', '300.00 EUR']
+			['Assets:Investment', '300.00 EUR']
 		]);
 		await renderLoaded();
 
@@ -209,7 +209,7 @@ describe('AssetsCard', () => {
 	it('renders no slices and zero total for zero balances ("0 EUR"), without warning', async () => {
 		setQueryRows([
 			['Assets:Cash', '0 EUR'],
-			['Assets:Investments', '0 EUR']
+			['Assets:Investment', '0 EUR']
 		]);
 		await renderLoaded();
 
@@ -225,7 +225,7 @@ describe('AssetsCard', () => {
 	it('excludes parens-wrapped unconvertible strings and warns', async () => {
 		setQueryRows([
 			['Assets:Cash', '500.00 EUR'],
-			['Assets:Investments:Broker', '(10 AAPL)']
+			['Assets:Investment:Broker', '(10 AAPL)']
 		]);
 		await renderLoaded();
 
@@ -234,16 +234,16 @@ describe('AssetsCard', () => {
 		const legend = within(screen.getByTestId('donut-legend'));
 		expect(legend.getAllByRole('button')).toHaveLength(1);
 		// Warning names the affected account and the original currency.
-		expect(screen.getByText(/Assets:Investments:Broker/)).toBeTruthy();
+		expect(screen.getByText(/Assets:Investment:Broker/)).toBeTruthy();
 		expect(screen.getByText(/no price to EUR \(got AAPL\)/)).toBeTruthy();
 	});
 
 	it('shows zero total plus warning when nothing is convertible, without error', async () => {
-		setQueryRows([['Assets:Investments:Broker', '(1261.50 AUD)']]);
+		setQueryRows([['Assets:Investment:Broker', '(1261.50 AUD)']]);
 		await renderLoaded();
 
 		expect(screen.getByTestId('donut-total').textContent).toBe(money(0));
-		expect(screen.getByText(/Assets:Investments:Broker/)).toBeTruthy();
+		expect(screen.getByText(/Assets:Investment:Broker/)).toBeTruthy();
 		expect(screen.getByText(/no price to EUR \(got AUD\)/)).toBeTruthy();
 		expect(screen.queryByText(/error/i)).toBeNull();
 	});
@@ -253,7 +253,7 @@ describe('AssetsCard', () => {
 		// security: "(100.00 EUR, 10 RING)" — probed via the WASM engine.
 		setQueryRows([
 			['Assets:Cash', '500.00 EUR'],
-			['Assets:Investments:Broker', '(100.00 EUR, 10 RING)']
+			['Assets:Investment:Broker', '(100.00 EUR, 10 RING)']
 		]);
 		await renderLoaded();
 
@@ -261,14 +261,14 @@ describe('AssetsCard', () => {
 		const legend = within(screen.getByTestId('donut-legend'));
 		const buttons = legend.getAllByRole('button');
 		expect(buttons).toHaveLength(2);
-		expect(buttons[1].textContent).toContain('Investments');
+		expect(buttons[1].textContent).toContain('Investment');
 		expect(buttons[1].textContent).toContain(money(100));
-		expect(screen.getByText(/Assets:Investments:Broker/)).toBeTruthy();
+		expect(screen.getByText(/Assets:Investment:Broker/)).toBeTruthy();
 		expect(screen.getByText(/no price to EUR \(got RING\)/)).toBeTruthy();
 	});
 
 	it('warns per currency for a multi-part parens string', async () => {
-		setQueryRows([['Assets:Investments:Broker', '(10 AAPL, 5 GOOG)']]);
+		setQueryRows([['Assets:Investment:Broker', '(10 AAPL, 5 GOOG)']]);
 		await renderLoaded();
 
 		expect(screen.getByTestId('donut-total').textContent).toBe(money(0));
@@ -280,7 +280,7 @@ describe('AssetsCard', () => {
 		setQueryRows([
 			['Assets:Cash:Bank', amt('500', 'EUR')],
 			['Assets:Cash:Wallet', pos('300', 'EUR')],
-			['Assets:Investments:Broker', inv(pos('100', 'EUR'), pos('10', 'AAPL'))]
+			['Assets:Investment:Broker', inv(pos('100', 'EUR'), pos('10', 'AAPL'))]
 		]);
 		await renderLoaded();
 
@@ -306,12 +306,12 @@ describe('AssetsCard', () => {
 	it('warns when a cell matches no known shape', async () => {
 		setQueryRows([
 			['Assets:Cash', '500.00 EUR'],
-			['Assets:Investments:Broker', { something: 'unexpected' }]
+			['Assets:Investment:Broker', { something: 'unexpected' }]
 		]);
 		await renderLoaded();
 
 		expect(screen.getByTestId('donut-total').textContent).toBe(money(500));
-		expect(screen.getByText(/Assets:Investments:Broker/)).toBeTruthy();
+		expect(screen.getByText(/Assets:Investment:Broker/)).toBeTruthy();
 		expect(screen.getByText(/cannot be valued in EUR/)).toBeTruthy();
 	});
 

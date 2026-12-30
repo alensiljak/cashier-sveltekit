@@ -14,11 +14,11 @@ import {
 } from '#lib/accountResolution/resolution';
 
 const ACCOUNTS = [
-	'Assets:Investments:IB:Cash:EUR',
-	'Assets:Investments:IB:Cash:USD',
-	'Assets:Investments:IB:VGEB-DE',
-	'Assets:Investments:IB:Fees',
-	'Assets:Investments:Scalable:Cash:EUR',
+	'Assets:Investment:IB:Cash:EUR',
+	'Assets:Investment:IB:Cash:USD',
+	'Assets:Investment:IB:VGEB-DE',
+	'Assets:Investment:IB:Fees',
+	'Assets:Investment:Scalable:Cash:EUR',
 	'Assets:Bank:N26',
 	'Expenses:Investments:IB:Fees',
 	'Income:Investments:Dividend:IB:VGEB-DE'
@@ -31,11 +31,11 @@ function input(partial: Partial<ResolveAccountInput>): ResolveAccountInput {
 describe('fillRoleTemplate', () => {
 	it('fills broker, currency and symbol, sanitizing the symbol', () => {
 		expect(
-			fillRoleTemplate('Assets:Investments:{broker}:Cash:{currency}', {
+			fillRoleTemplate('Assets:Investment:{broker}:Cash:{currency}', {
 				broker: 'IB',
 				currency: 'EUR'
 			})
-		).toBe('Assets:Investments:IB:Cash:EUR');
+		).toBe('Assets:Investment:IB:Cash:EUR');
 		expect(
 			fillRoleTemplate('Income:Investments:Dividend:{broker}:{symbol}', {
 				broker: 'IB',
@@ -46,13 +46,13 @@ describe('fillRoleTemplate', () => {
 
 	it('returns undefined when a needed value was not supplied', () => {
 		expect(
-			fillRoleTemplate('Assets:Investments:{broker}:Cash:{currency}', { broker: 'IB' })
+			fillRoleTemplate('Assets:Investment:{broker}:Cash:{currency}', { broker: 'IB' })
 		).toBeUndefined();
 		expect(
-			fillRoleTemplate('Assets:Investments:{broker}:{symbol}', { broker: 'IB' })
+			fillRoleTemplate('Assets:Investment:{broker}:{symbol}', { broker: 'IB' })
 		).toBeUndefined();
 		expect(
-			fillRoleTemplate('Assets:Investments:{broker}:Cash:{currency}', {
+			fillRoleTemplate('Assets:Investment:{broker}:Cash:{currency}', {
 				broker: '',
 				currency: 'EUR'
 			})
@@ -65,8 +65,8 @@ describe('resolveAccount layers', () => {
 		const r = resolveAccount(
 			input({
 				providerOverrides: { cash: 'Assets:Bank:N26' },
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
-				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investments:IB' }
+				commonDefaults: { cash: 'Assets:Investment:{broker}:Cash:{currency}' },
+				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investment:IB' }
 			})
 		);
 		expect(r).toEqual({ account: 'Assets:Bank:N26', source: 'provider-override', exists: true });
@@ -75,12 +75,12 @@ describe('resolveAccount layers', () => {
 	it('common default applies when no override exists', () => {
 		const r = resolveAccount(
 			input({
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
+				commonDefaults: { cash: 'Assets:Investment:{broker}:Cash:{currency}' },
 				book: { accountNames: ACCOUNTS }
 			})
 		);
 		expect(r).toEqual({
-			account: 'Assets:Investments:IB:Cash:EUR',
+			account: 'Assets:Investment:IB:Cash:EUR',
 			source: 'common-default',
 			exists: true
 		});
@@ -93,13 +93,13 @@ describe('resolveAccount layers', () => {
 				symbol: 'VGEB.DE',
 				book: {
 					accountNames: ACCOUNTS,
-					brokerRoot: 'Assets:Investments:IB',
-					openPositions: new Map([['VGEB.DE', ['Assets:Investments:IB:VGEB-DE']]])
+					brokerRoot: 'Assets:Investment:IB',
+					openPositions: new Map([['VGEB.DE', ['Assets:Investment:IB:VGEB-DE']]])
 				}
 			})
 		);
 		expect(r).toEqual({
-			account: 'Assets:Investments:IB:VGEB-DE',
+			account: 'Assets:Investment:IB:VGEB-DE',
 			source: 'heuristic',
 			exists: true
 		});
@@ -110,8 +110,8 @@ describe('resolveAccount layers', () => {
 		const r = resolveAccount(
 			input({
 				currency: undefined,
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
-				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investments:IB' }
+				commonDefaults: { cash: 'Assets:Investment:{broker}:Cash:{currency}' },
+				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investment:IB' }
 			})
 		);
 		// The cash heuristic also needs a currency, so nothing resolves.
@@ -126,12 +126,12 @@ describe('resolveAccount layers', () => {
 		const r = resolveAccount(
 			input({
 				brokerName: 'N26',
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
+				commonDefaults: { cash: 'Assets:Investment:{broker}:Cash:{currency}' },
 				book: { accountNames: ACCOUNTS }
 			})
 		);
 		expect(r).toEqual({
-			account: 'Assets:Investments:N26:Cash:EUR',
+			account: 'Assets:Investment:N26:Cash:EUR',
 			source: 'common-default',
 			exists: false
 		});
@@ -147,16 +147,16 @@ describe('resolveAccount layers', () => {
 	});
 
 	it('built-in default applies below the common defaults and above the heuristics', () => {
-		const builtInDefaults = { cash: 'Assets:Investments:IB:Cash:{currency}' };
+		const builtInDefaults = { cash: 'Assets:Investment:IB:Cash:{currency}' };
 		// No override, no common default: the built-in default wins over the heuristic.
 		const r = resolveAccount(
 			input({
 				builtInDefaults,
-				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investments:IB' }
+				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investment:IB' }
 			})
 		);
 		expect(r).toEqual({
-			account: 'Assets:Investments:IB:Cash:EUR',
+			account: 'Assets:Investment:IB:Cash:EUR',
 			source: 'built-in-default',
 			exists: true
 		});
@@ -164,7 +164,7 @@ describe('resolveAccount layers', () => {
 		const withCommon = resolveAccount(
 			input({
 				builtInDefaults,
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
+				commonDefaults: { cash: 'Assets:Investment:{broker}:Cash:{currency}' },
 				book: { accountNames: ACCOUNTS }
 			})
 		);
@@ -173,7 +173,7 @@ describe('resolveAccount layers', () => {
 		const withOverride = resolveAccount(
 			input({
 				builtInDefaults,
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
+				commonDefaults: { cash: 'Assets:Investment:{broker}:Cash:{currency}' },
 				providerOverrides: { cash: 'Assets:Bank:N26' }
 			})
 		);
@@ -183,9 +183,9 @@ describe('resolveAccount layers', () => {
 	it('an unfillable built-in template falls through to the heuristic', () => {
 		const r = resolveAccount(
 			input({
-				builtInDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
+				builtInDefaults: { cash: 'Assets:Investment:{broker}:Cash:{currency}' },
 				brokerName: '',
-				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investments:IB' }
+				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investment:IB' }
 			})
 		);
 		expect(r?.source).toBe('heuristic');
@@ -194,8 +194,8 @@ describe('resolveAccount layers', () => {
 
 describe('security heuristic', () => {
 	const positions = new Map([
-		['VGEB.DE', ['Assets:Investments:IB:VGEB-DE']],
-		['VETY.AS', ['Assets:Investments:Scalable:VETY-AS']]
+		['VGEB.DE', ['Assets:Investment:IB:VGEB-DE']],
+		['VETY.AS', ['Assets:Investment:Scalable:VETY-AS']]
 	]);
 
 	it('picks the listing held under the broker root', () => {
@@ -205,12 +205,12 @@ describe('security heuristic', () => {
 				symbol: 'VGEB.DE',
 				book: {
 					accountNames: ACCOUNTS,
-					brokerRoot: 'Assets:Investments:IB',
+					brokerRoot: 'Assets:Investment:IB',
 					openPositions: positions
 				}
 			})
 		);
-		expect(r?.account).toBe('Assets:Investments:IB:VGEB-DE');
+		expect(r?.account).toBe('Assets:Investment:IB:VGEB-DE');
 	});
 
 	it('falls back to an account named after the symbol', () => {
@@ -225,7 +225,7 @@ describe('security heuristic', () => {
 				}
 			})
 		);
-		expect(r?.account).toBe('Assets:Investments:IB:VGEB-DE');
+		expect(r?.account).toBe('Assets:Investment:IB:VGEB-DE');
 		expect(r?.source).toBe('heuristic');
 	});
 
@@ -248,7 +248,7 @@ describe('security heuristic', () => {
 				book: { accountNames: [], openPositions: positions }
 			})
 		);
-		expect(r?.account).toBe('Assets:Investments:Scalable:VETY-AS');
+		expect(r?.account).toBe('Assets:Investment:Scalable:VETY-AS');
 	});
 
 	it('decides nothing when several candidates remain', () => {
@@ -259,7 +259,7 @@ describe('security heuristic', () => {
 				book: {
 					accountNames: ACCOUNTS,
 					openPositions: new Map([
-						['VGEB.DE', ['Assets:Investments:IB:VGEB-DE', 'Assets:Other:VGEB-DE']]
+						['VGEB.DE', ['Assets:Investment:IB:VGEB-DE', 'Assets:Other:VGEB-DE']]
 					])
 				}
 			})
@@ -271,10 +271,10 @@ describe('security heuristic', () => {
 describe('cash heuristic', () => {
 	it("picks the broker's Cash:{currency} account under its root", () => {
 		const r = resolveAccount(
-			input({ book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investments:IB' } })
+			input({ book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investment:IB' } })
 		);
 		expect(r).toEqual({
-			account: 'Assets:Investments:IB:Cash:EUR',
+			account: 'Assets:Investment:IB:Cash:EUR',
 			source: 'heuristic',
 			exists: true
 		});
@@ -283,21 +283,21 @@ describe('cash heuristic', () => {
 	it('still matches the legacy Cash-{currency} form as a lower tier', () => {
 		const legacy = ACCOUNTS.map((a) => a.replace(':Cash:', ':Cash-'));
 		const r = resolveAccount(
-			input({ book: { accountNames: legacy, brokerRoot: 'Assets:Investments:IB' } })
+			input({ book: { accountNames: legacy, brokerRoot: 'Assets:Investment:IB' } })
 		);
 		expect(r).toEqual({
-			account: 'Assets:Investments:IB:Cash-EUR',
+			account: 'Assets:Investment:IB:Cash-EUR',
 			source: 'heuristic',
 			exists: true
 		});
 	});
 
 	it('prefers the Cash:{currency} form when both conventions exist', () => {
-		const both = [...ACCOUNTS, 'Assets:Investments:IB:Cash-EUR'];
+		const both = [...ACCOUNTS, 'Assets:Investment:IB:Cash-EUR'];
 		const r = resolveAccount(
-			input({ book: { accountNames: both, brokerRoot: 'Assets:Investments:IB' } })
+			input({ book: { accountNames: both, brokerRoot: 'Assets:Investment:IB' } })
 		);
-		expect(r?.account).toBe('Assets:Investments:IB:Cash:EUR');
+		expect(r?.account).toBe('Assets:Investment:IB:Cash:EUR');
 	});
 
 	it('decides nothing without a broker root or a matching account', () => {
@@ -306,7 +306,7 @@ describe('cash heuristic', () => {
 			resolveAccount(
 				input({
 					currency: 'GBP',
-					book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investments:IB' }
+					book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investment:IB' }
 				})
 			)
 		).toBeUndefined();
@@ -337,7 +337,7 @@ describe('fees heuristic', () => {
 				role: 'fees',
 				book: {
 					accountNames: ACCOUNTS,
-					brokerRoot: 'Assets:Investments:IB',
+					brokerRoot: 'Assets:Investment:IB',
 					pastFeeAccounts: new Map([
 						['Expenses:A', 2],
 						['Expenses:B', 2]
@@ -345,7 +345,7 @@ describe('fees heuristic', () => {
 				}
 			})
 		);
-		expect(r?.account).toBe('Assets:Investments:IB:Fees');
+		expect(r?.account).toBe('Assets:Investment:IB:Fees');
 	});
 
 	it('falls back to an Expenses account naming the broker', () => {
@@ -407,7 +407,7 @@ describe('inferFeeAccount', () => {
 });
 
 describe('extractBrokerNames', () => {
-	it('extracts the leg after Assets:Investments:, deduplicated and sorted', () => {
+	it('extracts the leg after Assets:Investment:, deduplicated and sorted', () => {
 		expect(extractBrokerNames(ACCOUNTS)).toEqual(['IB', 'Scalable']);
 	});
 

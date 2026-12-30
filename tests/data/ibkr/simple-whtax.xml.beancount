@@ -4,5 +4,5 @@
 
 2025-02-20 * "OPI distribution" ""
   isin: US67623C1099
-  Assets:Investments:IB:Cash:USD          -0.08 USD
+  Assets:Investment:IB:Cash:USD          -0.08 USD
   Expenses:Investments:IB:WithholdingTax   0.08 USD

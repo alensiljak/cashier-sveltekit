@@ -258,13 +258,13 @@ export function resolveAccount(input: ResolveAccountInput): AccountResolution | 
 }
 
 /**
- * The broker names offered for picking: the leg after `Assets:Investments:` of every
+ * The broker names offered for picking: the leg after `Assets:Investment:` of every
  * account under it, deduplicated and sorted. Empty when the book has no such
  * accounts — the caller then offers a free-text input.
  */
 export function extractBrokerNames(
 	accountNames: string[],
-	parent = 'Assets:Investments'
+	parent = 'Assets:Investment'
 ): string[] {
 	const prefix = `${parent}:`;
 	const names = new Set<string>();

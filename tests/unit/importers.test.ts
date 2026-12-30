@@ -292,7 +292,7 @@ describe('n26 importer, review fixes (section 9)', () => {
 					['VWRL', 'IE00BZ163M45'],
 					['VWRL.DE', 'IE00BZ163M45']
 				],
-				openPositions: new Map([['VWRL.DE', ['Assets:Investments:N26:VWRL-DE']]]),
+				openPositions: new Map([['VWRL.DE', ['Assets:Investment:N26:VWRL-DE']]]),
 				warnings
 			}
 		);
@@ -373,7 +373,7 @@ describe('default configs seed no built-in templates (re-review N3 / task 9.19)'
 			expect(config[field], field).toBeUndefined();
 		}
 		// The provider-specific fields keep their shipped defaults.
-		expect(config.stockAccount).toBe('Assets:Investments:IB:Stocks:{symbol}');
+		expect(config.stockAccount).toBe('Assets:Investment:IB:Stocks:{symbol}');
 		expect(config.feesAccount).toBe('Expenses:Investments:IB:Fees');
 	});
 
@@ -388,7 +388,7 @@ describe('default configs seed no built-in templates (re-review N3 / task 9.19)'
 describe('ibkr importer, layered cash resolution (round-3 test gaps, task 10.4)', () => {
 	/** A config with no shared-role templates: only the provider-specific fields. */
 	const baseConfig = (over: Partial<IbkrConfig> = {}): IbkrConfig => ({
-		stockAccount: 'Assets:Investments:IB:Stocks:{symbol}',
+		stockAccount: 'Assets:Investment:IB:Stocks:{symbol}',
 		capitalGainAccount: 'Income:Investments:CapitalGain:IB',
 		brokerInterestAccount: 'Income:Investments:Interest:IB',
 		feesAccount: 'Expenses:Investments:IB:Fees',
@@ -422,7 +422,7 @@ describe('ibkr importer, layered cash resolution (round-3 test gaps, task 10.4)'
 			ibkrImporter.account(baseConfig(), {
 				commonDefaults: { cash: 'Assets:Cash:{broker}:{currency}' }
 			})
-		).toBe('Assets:Investments:IB:Cash:EUR');
+		).toBe('Assets:Investment:IB:Cash:EUR');
 	});
 
 	it('isRelevant follows the common cash default', () => {
@@ -431,7 +431,7 @@ describe('ibkr importer, layered cash resolution (round-3 test gaps, task 10.4)'
 		expect(ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Cash:IB:EUR'), ctx)).toBe(true);
 		// The built-in cash account is no longer relevant: booking moved.
 		expect(
-			ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Investments:IB:Cash:EUR'), ctx)
+			ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Investment:IB:Cash:EUR'), ctx)
 		).toBe(false);
 	});
 
@@ -439,7 +439,7 @@ describe('ibkr importer, layered cash resolution (round-3 test gaps, task 10.4)'
 		const config = baseConfig();
 		const ctx = { commonDefaults: { cash: 'Assets:Cash:{broker}:{currency}' } };
 		expect(
-			ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Investments:IB:Cash:EUR'), ctx)
+			ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Investment:IB:Cash:EUR'), ctx)
 		).toBe(true);
 		expect(ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Cash:IB:EUR'), ctx)).toBe(false);
 		// No literal {broker} prefix and no empty prefix that would match everything.

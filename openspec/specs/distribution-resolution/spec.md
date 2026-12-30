@@ -60,8 +60,8 @@ The system SHALL derive the distribution's accounts (cash, income, interest, wit
 
 #### Scenario: Common default template fills broker and currency
 
-- **WHEN** no override exists and the common cash account template is `Assets:Investments:{broker}:Cash:{currency}` with broker "IB" and currency EUR
-- **THEN** the cash account is `Assets:Investments:IB:Cash:EUR`
+- **WHEN** no override exists and the common cash account template is `Assets:Investment:{broker}:Cash:{currency}` with broker "IB" and currency EUR
+- **THEN** the cash account is `Assets:Investment:IB:Cash:EUR`
 
 #### Scenario: Built-in default applies below common defaults
 

@@ -23,23 +23,23 @@ const result = (rows: unknown[][], errors: unknown[] = []) => ({
 
 beforeEach(async () => {
 	DefaultCurrencyStore.set('EUR');
-	await settings.set(SettingKeys.rootInvestmentAccount, 'Assets:Investments');
+	await settings.set(SettingKeys.rootInvestmentAccount, 'Assets:Investment');
 });
 
 describe('loadInvestmentAccounts', () => {
 	it('maps rows to accounts with balances per currency and a current value', async () => {
 		const query = vi.fn(async () =>
 			result([
-				['Assets:Investments:VTI', '1234.56 EUR', positions(['10.5', 'VTI'], ['0.25', 'VTI'])],
-				['Assets:Investments:Cash', { number: '300', currency: 'EUR' }, positions(['300', 'EUR'])]
+				['Assets:Investment:VTI', '1234.56 EUR', positions(['10.5', 'VTI'], ['0.25', 'VTI'])],
+				['Assets:Investment:Cash', { number: '300', currency: 'EUR' }, positions(['300', 'EUR'])]
 			])
 		);
 
 		const accounts = await loadInvestmentAccounts(query);
 
 		expect(accounts.map((a) => a.name)).toEqual([
-			'Assets:Investments:VTI',
-			'Assets:Investments:Cash'
+			'Assets:Investment:VTI',
+			'Assets:Investment:Cash'
 		]);
 		// Decimal strings are added exactly: 10.5 + 0.25.
 		expect(accounts[0].balances).toEqual({ VTI: 10.75 });
@@ -50,8 +50,8 @@ describe('loadInvestmentAccounts', () => {
 	it('parses a formatted value string with thousands separators and negatives', async () => {
 		const query = vi.fn(async () =>
 			result([
-				['Assets:Investments:A', '1,234.50 EUR', positions(['1', 'A'])],
-				['Assets:Investments:B', '-20.00 EUR', positions(['1', 'B'])]
+				['Assets:Investment:A', '1,234.50 EUR', positions(['1', 'A'])],
+				['Assets:Investment:B', '-20.00 EUR', positions(['1', 'B'])]
 			])
 		);
 
@@ -68,7 +68,7 @@ describe('loadInvestmentAccounts', () => {
 		await loadInvestmentAccounts(query);
 
 		const bql = (query.mock.calls[0] as unknown as [string])[0];
-		expect(bql).toContain("account ~ '^Assets:Investments'");
+		expect(bql).toContain("account ~ '^Assets:Investment'");
 		expect(bql).toContain("str(value(sum(position), 'USD')) as value");
 	});
 

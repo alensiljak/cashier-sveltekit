@@ -3,6 +3,6 @@
 ;; Name: stock-trades-merge.xml
 
 2025-06-25 * "Buy VACF.AX" ""
-  Assets:Investments:IB:Stocks:VACF-AX               6 VACF.AX {52.43 AUD}
+  Assets:Investment:IB:Stocks:VACF-AX               6 VACF.AX {52.43 AUD}
   Expenses:Financial:IB                    5.514274064 AUD
-  Assets:Investments:IB:Cash:AUD        -320.094274064 AUD
+  Assets:Investment:IB:Cash:AUD        -320.094274064 AUD
