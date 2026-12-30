@@ -63,6 +63,8 @@ const storedShared = async () => parsed(await settingsStore.entries());
 
 const shared = {
 	currency: 'EUR',
+	// The samples stand for files people already have (see the header): their saved
+	// configs keep the legacy Cash-{currency} form, which restore must reproduce as-is.
 	'importer.ibkr': { cashAccount: 'Assets:IB:Cash-{currency}' }
 };
 

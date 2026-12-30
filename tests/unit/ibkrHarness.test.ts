@@ -27,24 +27,24 @@ describe('IBKR golden-file harness', () => {
 		const parsed = parseExpected(`
 ;; comment
 2025-02-20 * "OPI distribution" "note"
-  Assets:Cash-USD           0.44 USD
+  Assets:Cash:USD           0.44 USD
   Income:Dividend:OPI      -0.52 USD
     date: 2024-05-15
   Assets:Stocks:VHY-AX      12 VHY.AX {71.99 AUD, 2025-03-17}
-  Assets:Cash-EUR  -77.12 EUR @ 1.72079 AUD
+  Assets:Cash:EUR  -77.12 EUR @ 1.72079 AUD
   Income:CapGain
 
-2025-05-22 balance Assets:Cash-AUD   100 AUD
+2025-05-22 balance Assets:Cash:AUD   100 AUD
 `);
 		expect(parsed).toEqual([
 			'2025-02-20 * "OPI distribution" "note"\n' +
-				'  Assets:Cash-USD 0.44 USD\n' +
+				'  Assets:Cash:USD 0.44 USD\n' +
 				'  Income:Dividend:OPI -0.52 USD\n' +
 				'    date: 2024-05-15\n' +
 				'  Assets:Stocks:VHY-AX 12 VHY.AX {71.99 AUD, 2025-03-17}\n' +
-				'  Assets:Cash-EUR -77.12 EUR @ 1.72079 AUD\n' +
+				'  Assets:Cash:EUR -77.12 EUR @ 1.72079 AUD\n' +
 				'  Income:CapGain',
-			'2025-05-22 balance Assets:Cash-AUD 100 AUD'
+			'2025-05-22 balance Assets:Cash:AUD 100 AUD'
 		]);
 	});
 
@@ -64,19 +64,19 @@ describe('IBKR golden-file harness', () => {
 		stock.costAmount = 71.99;
 		stock.costCurrency = 'AUD';
 		stock.costDate = '2025-03-17';
-		tx.postings = [post('Assets:Cash-USD', 0.44), post('Income:Dividend:OPI', -0.52), stock];
+		tx.postings = [post('Assets:Cash:USD', 0.44), post('Income:Dividend:OPI', -0.52), stock];
 
 		const bal = new Xact();
 		bal.date = '2025-05-22';
-		bal.balanceAssertion = { account: 'Assets:Cash-AUD', amount: 100, currency: 'AUD' };
+		bal.balanceAssertion = { account: 'Assets:Cash:AUD', amount: 100, currency: 'AUD' };
 
 		expect(canonicalize([bal, tx])).toEqual(
 			parseExpected(`
 2025-02-20 * "OPI distribution" "note"
-  Assets:Cash-USD     0.44 USD
+  Assets:Cash:USD     0.44 USD
   Income:Dividend:OPI -0.52 USD
   Assets:Stocks:VHY-AX 12 VHY.AX {71.99 AUD, 2025-03-17}
-2025-05-22 balance Assets:Cash-AUD 100 AUD
+2025-05-22 balance Assets:Cash:AUD 100 AUD
 `)
 		);
 	});

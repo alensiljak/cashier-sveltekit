@@ -160,14 +160,19 @@ function heuristicSecurity(input: ResolveAccountInput): string | undefined {
 	return unique(held);
 }
 
-/** Cash account heuristic: the broker's `Cash-{currency}` account under its root. */
+/**
+ * Cash account heuristic: the broker's `Cash:{currency}` sub-account under its
+ * root (`...:Cash:EUR`), then — as a lower tier, so existing books keep
+ * resolving until their accounts are renamed — the legacy single-leg form
+ * `Cash-{currency}` (`...:Cash-EUR`).
+ */
 function heuristicCash(input: ResolveAccountInput): string | undefined {
 	const { currency, book } = input;
 	if (!currency || !book?.accountNames || !book.brokerRoot) return undefined;
-	const leg = `Cash-${currency}`;
-	return unique(
-		book.accountNames.filter((a) => underRoot(a, book.brokerRoot) && lastLeg(a) === leg)
-	);
+	const under = book.accountNames.filter((a) => underRoot(a, book.brokerRoot));
+	const current = unique(under.filter((a) => a.endsWith(`:Cash:${currency}`)));
+	if (current) return current;
+	return unique(under.filter((a) => lastLeg(a) === `Cash-${currency}`));
 }
 
 /**

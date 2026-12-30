@@ -140,7 +140,7 @@ describe('loadCurrentValues', () => {
 	it('adds each holding to the asset class of its commodity', async () => {
 		mocks.loadInvestmentAccounts.mockResolvedValue([
 			holding('Assets:Investments:Brokerage:VTI', 'VTI', 10, 6000),
-			holding('Assets:Investments:Brokerage:Cash-EUR', 'EUR', 300, 300),
+			holding('Assets:Investments:Brokerage:Cash:EUR', 'EUR', 300, 300),
 			holding('Assets:Investments:Broker2:VTI', 'VTI', 5, 1000)
 		]);
 
@@ -193,7 +193,7 @@ describe('loadFullAssetAllocation', () => {
 	const holdings = () => [
 		holding('Assets:Brokerage:VTI', 'VTI', 10, 6000),
 		holding('Assets:Brokerage:BND', 'BND', 20, 2700),
-		holding('Assets:Brokerage:Cash-EUR', 'EUR', 300, 300),
+		holding('Assets:Brokerage:Cash:EUR', 'EUR', 300, 300),
 		holding('Assets:Brokerage:RING', 'RING', 4, 1000)
 	];
 	const byName = (rows: Awaited<ReturnType<typeof engine.loadFullAssetAllocation>>) =>

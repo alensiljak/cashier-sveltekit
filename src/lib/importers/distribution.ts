@@ -166,8 +166,10 @@ export interface DistributionResult {
 /**
  * The broker's root account. Derived from the broker name first
  * (`Assets:Investments:{brokerName}`); without one, from the cash account
- * template by dropping its last leg (`Assets:Investments:Scalable:Cash-{currency}` ->
- * `Assets:Investments:Scalable`). The fallback root needs at least three legs, so a
+ * template by dropping its last leg (`Assets:Investments:Scalable:Cash:{currency}` ->
+ * `Assets:Investments:Scalable`; a `Cash` leg left over from a `Cash:{currency}`
+ * template is dropped as well, and the legacy `Cash-{currency}` form needs no
+ * extra drop). The fallback root needs at least three legs, so a
  * bank account like `Assets:Bank-Accounts:N26` drops to a two-leg root and yields
  * none — the holdings heuristic then falls back to its lower tiers (see
  * `resolveHeldSymbol`). A root still containing an unfilled placeholder yields
@@ -184,7 +186,15 @@ export function brokerAccountRoot(
 	if (!cash) return undefined;
 	const i = cash.lastIndexOf(':');
 	if (i <= 0) return undefined;
-	const root = cash.substring(0, i);
+	let root = cash.substring(0, i);
+	// A `Cash:{currency}` template carries the currency one leg deeper than the
+	// legacy `Cash-{currency}` form: drop the leftover `Cash` leg too, so the
+	// root is the broker's account, not the cash parent's.
+	if (lastLeg(root) === 'Cash') {
+		const j = root.lastIndexOf(':');
+		if (j <= 0) return undefined;
+		root = root.substring(0, j);
+	}
 	if (root.includes('{')) return undefined;
 	return (root.match(/:/g) ?? []).length >= 2 ? root : undefined;
 }
@@ -247,9 +257,9 @@ export function resolveCashAccount(
  * filled when the broker name is set. A template still containing `{broker}`
  * is skipped — the layer falls through, as in the resolver, so the placeholder
  * is never left literal. `{currency}`/`{symbol}` may remain: the broker-root
- * derivation drops the last leg, which carries them. Used wherever the broker
- * root is derived outside the resolver, so the config form and the importers
- * derive it consistently.
+ * derivation drops the leg carrying them (and the `Cash` leg of a
+ * `Cash:{currency}` template). Used wherever the broker root is derived outside
+ * the resolver, so the config form and the importers derive it consistently.
  */
 export function layeredCashTemplate(
 	config: DistributionConfig,

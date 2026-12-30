@@ -6,5 +6,5 @@
 
 2025-02-26 * "VGOV_F distribution" "GBP 0.052018 PER SHARE (Mixed Income)"
   isin: IE00B42WWV65
-  Assets:Investments:IB:Cash-GBP                  11.24 GBP
+  Assets:Investments:IB:Cash:GBP                  11.24 GBP
   Income:Investments:Dividend:IB:GBP:VGOV-F      -11.24 GBP

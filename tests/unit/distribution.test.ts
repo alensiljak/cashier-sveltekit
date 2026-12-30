@@ -128,13 +128,17 @@ describe('resolveBookSymbol', () => {
 describe('brokerAccountRoot', () => {
 	it('derives the root from the broker name first', () => {
 		expect(brokerAccountRoot('IB')).toBe('Assets:Investments:IB');
-		expect(brokerAccountRoot('IB', 'Assets:Investments:IB:Cash-{currency}')).toBe(
+		expect(brokerAccountRoot('IB', 'Assets:Investments:IB:Cash:{currency}')).toBe(
 			'Assets:Investments:IB'
 		);
 	});
 
-	it('drops the last leg of a cash account template without a broker name', () => {
-		expect(brokerAccountRoot(undefined, 'Assets:Investments:Scalable:Cash-{currency}')).toBe(
+	it('drops the currency leg (and the Cash leg) of a cash template without a broker name', () => {
+		expect(brokerAccountRoot(undefined, 'Assets:Investments:Scalable:Cash:{currency}')).toBe(
+			'Assets:Investments:Scalable'
+		);
+		// The legacy single-leg form needs only the one drop.
+		expect(brokerAccountRoot(undefined, 'Assets:Investments:Scalable:Cash-EUR')).toBe(
 			'Assets:Investments:Scalable'
 		);
 	});
@@ -147,7 +151,7 @@ describe('brokerAccountRoot', () => {
 
 	it('yields no root while the template still holds an unfilled placeholder', () => {
 		expect(
-			brokerAccountRoot(undefined, 'Assets:Investments:{broker}:Cash-{currency}')
+			brokerAccountRoot(undefined, 'Assets:Investments:{broker}:Cash:{currency}')
 		).toBeUndefined();
 	});
 });
@@ -155,7 +159,7 @@ describe('brokerAccountRoot', () => {
 describe('resolveDistribution', () => {
 	const PAIRS: [string, string][] = [['VGEB.DE', 'IE00BKM4GZ66']];
 	const ACCOUNTS = [
-		'Assets:Investments:IB:Cash-EUR',
+		'Assets:Investments:IB:Cash:EUR',
 		'Income:Investments:Dividend:IB:VGEB-DE',
 		'Income:Investments:Interest:IB:VGEB-DE',
 		'Expenses:Investments:WithholdingTax:IB:VGEB-DE'
@@ -183,7 +187,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:{broker}:Cash-{currency}',
+				cashAccount: 'Assets:Investments:{broker}:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:{broker}:{symbol}'
 			},
 			distEnv(),
@@ -197,7 +201,7 @@ describe('resolveDistribution', () => {
 		expect(r.xact.payee).toBe('VGEB.DE distribution');
 		expect(r.xact.meta['isin']).toBe('IE00BKM4GZ66');
 		expect(r.xact.postings.map((p) => [p.account, p.amount, p.currency])).toEqual([
-			['Assets:Investments:IB:Cash-EUR', 100, 'EUR'],
+			['Assets:Investments:IB:Cash:EUR', 100, 'EUR'],
 			['Income:Investments:Dividend:IB:VGEB-DE', -100, 'EUR']
 		]);
 	});
@@ -209,14 +213,14 @@ describe('resolveDistribution', () => {
 			{ brokerName: 'IB' },
 			distEnv({
 				commonDefaults: {
-					cash: 'Assets:Investments:{broker}:Cash-{currency}',
+					cash: 'Assets:Investments:{broker}:Cash:{currency}',
 					distribution: 'Income:Investments:Dividend:{broker}:{symbol}'
 				}
 			}),
 			warnings
 		);
 		expect(warnings).toEqual([]);
-		expect(r.xact.postings[0].account).toBe('Assets:Investments:IB:Cash-EUR');
+		expect(r.xact.postings[0].account).toBe('Assets:Investments:IB:Cash:EUR');
 		expect(r.xact.postings[1].account).toBe('Income:Investments:Dividend:IB:VGEB-DE');
 	});
 
@@ -226,7 +230,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{ brokerName: 'IB', cashAccount: 'Assets:Bank:N26' },
 			distEnv({
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash-{currency}' }
+				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' }
 			}),
 			warnings
 		);
@@ -239,7 +243,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, isin: 'IE00XXXXXX99' },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			distEnv(),
@@ -264,7 +268,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			e,
@@ -290,7 +294,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			e,
@@ -307,7 +311,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}',
 				interestAccount: 'Income:Investments:Interest:IB:{symbol}'
 			},
@@ -324,7 +328,7 @@ describe('resolveDistribution', () => {
 			ROW,
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			distEnv({ distributionKinds: { 'VGEB.DE': 'interest' } }),
@@ -356,7 +360,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, amount: 85, taxAmount: 15 },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}',
 				withholdingTaxAccount: 'Expenses:Investments:WithholdingTax:{broker}:{symbol}'
 			},
@@ -365,7 +369,7 @@ describe('resolveDistribution', () => {
 		);
 		expect(warnings).toEqual([]);
 		expect(r.xact.postings.map((p) => [p.account, p.amount])).toEqual([
-			['Assets:Investments:IB:Cash-EUR', 85],
+			['Assets:Investments:IB:Cash:EUR', 85],
 			['Income:Investments:Dividend:IB:VGEB-DE', -100],
 			['Expenses:Investments:WithholdingTax:IB:VGEB-DE', 15]
 		]);
@@ -377,7 +381,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, amount: 85, taxAmount: 15 },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			distEnv(),
@@ -396,7 +400,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, amount: 0.1, taxAmount: 0.2 },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}',
 				withholdingTaxAccount: 'Expenses:Investments:WithholdingTax:{broker}:{symbol}'
 			},
@@ -414,7 +418,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, amount: 100, taxAmount: -15 },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}',
 				withholdingTaxAccount: 'Expenses:Investments:WithholdingTax:{broker}:{symbol}'
 			},
@@ -423,7 +427,7 @@ describe('resolveDistribution', () => {
 		);
 		expect(warnings).toEqual([]);
 		expect(r.xact.postings.map((p) => [p.account, p.amount])).toEqual([
-			['Assets:Investments:IB:Cash-EUR', 100],
+			['Assets:Investments:IB:Cash:EUR', 100],
 			['Income:Investments:Dividend:IB:VGEB-DE', -85],
 			['Expenses:Investments:WithholdingTax:IB:VGEB-DE', -15]
 		]);
@@ -435,7 +439,7 @@ describe('resolveDistribution', () => {
 			{ ...ROW, amount: 100, taxAmount: -15 },
 			{
 				brokerName: 'IB',
-				cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+				cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 				distributionAccount: 'Income:Investments:Dividend:IB:{symbol}'
 			},
 			distEnv(),
@@ -449,7 +453,7 @@ describe('resolveDistribution', () => {
 	it('applies the built-in defaults below the common defaults', () => {
 		const warnings: string[] = [];
 		const builtInDefaults = {
-			cash: 'Assets:Investments:IB:Cash-{currency}',
+			cash: 'Assets:Investments:IB:Cash:{currency}',
 			distribution: 'Income:Investments:Dividend:IB:{symbol}'
 		};
 		// No override, no common default: the built-in defaults produce the accounts.
@@ -461,7 +465,7 @@ describe('resolveDistribution', () => {
 		);
 		expect(warnings).toEqual([]);
 		expect(r.xact.postings.map((p) => p.account)).toEqual([
-			'Assets:Investments:IB:Cash-EUR',
+			'Assets:Investments:IB:Cash:EUR',
 			'Income:Investments:Dividend:IB:VGEB-DE'
 		]);
 		// A common default wins over the built-in default (different accounts, so the
@@ -470,11 +474,11 @@ describe('resolveDistribution', () => {
 			ROW,
 			{ brokerName: 'IB' },
 			distEnv({
-				builtInDefaults: { cash: 'Assets:Broker:Cash-{currency}' },
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash-{currency}' }
+				builtInDefaults: { cash: 'Assets:Broker:Cash:{currency}' },
+				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' }
 			}),
 			warnings
 		);
-		expect(withCommon.xact.postings[0].account).toBe('Assets:Investments:IB:Cash-EUR');
+		expect(withCommon.xact.postings[0].account).toBe('Assets:Investments:IB:Cash:EUR');
 	});
 });

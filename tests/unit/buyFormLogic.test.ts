@@ -15,7 +15,7 @@ describe('securityAccountChoices', () => {
 	const names = [
 		'Assets:Invest',
 		'Assets:Invest:Brokerage:VTI',
-		'Assets:Invest:Brokerage:Cash-EUR',
+		'Assets:Invest:Brokerage:Cash:EUR',
 		'Assets:InvestOther:ETF',
 		'Assets:Bank:Checking'
 	];
@@ -24,7 +24,7 @@ describe('securityAccountChoices', () => {
 		expect(securityAccountChoices(names, 'Assets:Invest')).toEqual([
 			'Assets:Invest',
 			'Assets:Invest:Brokerage:VTI',
-			'Assets:Invest:Brokerage:Cash-EUR'
+			'Assets:Invest:Brokerage:Cash:EUR'
 		]);
 	});
 

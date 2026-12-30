@@ -97,7 +97,7 @@ describe('findRecordedDistribution', () => {
 	const COLUMNS = ['id', 'date', 'payee', 'narration', 'number', 'currency', 'entry'];
 	const MATCH = {
 		isin: 'IE00BZ163L38',
-		account: 'Assets:Investments:Scalable:Cash-EUR',
+		account: 'Assets:Investments:Scalable:Cash:EUR',
 		amount: 5.08,
 		currency: 'EUR',
 		date: '2026-12-29'
@@ -126,7 +126,7 @@ describe('findRecordedDistribution', () => {
 	it('queries the account within a 3-day window by default', async () => {
 		await findRecordedDistribution(MATCH);
 		const bql = lastQuery();
-		expect(bql).toContain("account = 'Assets:Investments:Scalable:Cash-EUR'");
+		expect(bql).toContain("account = 'Assets:Investments:Scalable:Cash:EUR'");
 		expect(bql).toContain('date >= 2026-12-26');
 		// 2026-12-29 + 3 days rolls over into January.
 		expect(bql).toContain('date <= 2027-01-01');

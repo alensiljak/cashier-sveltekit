@@ -7,7 +7,7 @@ import { SymbolMap } from '../../src/lib/importers/symbols';
 import { canonicalize, readExpected, readFixture } from '../helpers/beancountExpected';
 
 const CONFIG: IbkrConfig = {
-	cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+	cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 	stockAccount: 'Assets:Investments:IB:Stocks:{symbol}',
 	distributionAccount: 'Income:Investments:Dividend:IB:{symbol}',
 	capitalGainAccount: 'Income:Investment:Capital-Gains:IB',

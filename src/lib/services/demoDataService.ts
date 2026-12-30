@@ -44,7 +44,7 @@ const DEMO_GROUP_ACCOUNTS: Record<string, string[]> = {
 	'Savings Accounts': ['Assets:Bank:Savings'],
 	'Credit Cards': ['Liabilities:CreditCard'],
 	// Not one of the default groups; added by the demo (see `seedAccountGroups`).
-	Investments: ['Assets:Investments:Brokerage:Cash-EUR', 'Assets:Investments:Brokerage:Cash-AUD']
+	Investments: ['Assets:Investments:Brokerage:Cash:EUR', 'Assets:Investments:Brokerage:Cash:AUD']
 };
 const DEMO_INVESTMENTS_GROUP = 'Investments';
 
@@ -77,7 +77,7 @@ function demoLocalXacts(): string[] {
 		`${day(7)} * "Travel" "Trip expenses"\n  Assets:Cash:Travel    -25.00 USD\n  Expenses:Dining    25.00 USD\n  Assets:Bank:Checking    -12.00 EUR\n  Expenses:Transport    12.00 EUR`,
 		// Compact multi-currency one-to-one with a cost annotation (investment purchase):
 		// no header amount, both lines show their amount, the cost inline in gray.
-		`${day(6)} * "Brokerage" "Buy VTI"\n  Assets:Investments:Brokerage:VTI    10 VTI {170.00 EUR}\n  Assets:Investments:Brokerage:Cash-EUR    -1700.00 EUR`,
+		`${day(6)} * "Brokerage" "Buy VTI"\n  Assets:Investments:Brokerage:VTI    10 VTI {170.00 EUR}\n  Assets:Investments:Brokerage:Cash:EUR    -1700.00 EUR`,
 		// Mirrored split: several sources, one destination.
 		`${day(4)} * "Cash Consolidation" "Into savings"\n  Assets:Cash:Wallet    -50.00 EUR\n  Assets:Bank:Checking    -20.00 EUR\n  Assets:Bank:Savings    70.00 EUR`,
 		// Split: one payment, several categories.
@@ -93,10 +93,10 @@ function demoLocalXacts(): string[] {
 		`${day(9)} * "Restaurant" "Dinner (paid in USD)"\n  Expenses:Dining    92.55 EUR\n  Assets:Cash:Travel    -100.00 USD @@ 92.55 EUR`,
 		// Compact multi-currency split with a @@-priced source: every line shows its
 		// amount in its own currency, the price annotation inline in gray.
-		`${day(10)} * "Vanguard" "BND distribution"\n  Assets:Investments:Brokerage:Cash-EUR    1.83 EUR\n  Assets:Bank:Savings    0.69 EUR\n  Income:Dividends:BND    -2.69 USD @@ 2.52 EUR`,
+		`${day(10)} * "Vanguard" "BND distribution"\n  Assets:Investments:Brokerage:Cash:EUR    1.83 EUR\n  Assets:Bank:Savings    0.69 EUR\n  Income:Dividends:BND    -2.69 USD @@ 2.52 EUR`,
 		// Compact multi-currency one-to-one (USD fund buy, BND is a USD fund): no
 		// header amount, both lines show their amount, the @@ total price inline.
-		`${day(11)} * "Vanguard" "Buy BND shares"\n  Assets:Investments:Brokerage:BND    4 BND @@ 285.80 EUR\n  Assets:Investments:Brokerage:Cash-EUR    -285.80 EUR`
+		`${day(11)} * "Vanguard" "Buy BND shares"\n  Assets:Investments:Brokerage:BND    4 BND @@ 285.80 EUR\n  Assets:Investments:Brokerage:Cash:EUR    -285.80 EUR`
 	];
 }
 

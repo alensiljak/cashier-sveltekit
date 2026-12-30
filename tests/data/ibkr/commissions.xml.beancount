@@ -5,4 +5,4 @@
 2025-03-25 * "Buy VHY.AX" ""
   Assets:Investments:IB:Stocks:VHY-AX             12 VHY.AX {73.3 AUD}
   Expenses:Financial:IB                   5.53991185 AUD
-  Assets:Investments:IB:Cash-AUD       -885.13991185 AUD
+  Assets:Investments:IB:Cash:AUD       -885.13991185 AUD

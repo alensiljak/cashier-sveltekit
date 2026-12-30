@@ -37,7 +37,7 @@ describe('bookXacts', () => {
 					costAmount: 71.45,
 					costCurrency: 'EUR'
 				},
-				{ account: 'Assets:Investments:Brokerage:Cash-EUR' }
+				{ account: 'Assets:Investments:Brokerage:Cash:EUR' }
 			]
 		});
 

@@ -43,7 +43,7 @@ const DISTRIBUTION: ScTransactionDetails = {
 };
 
 const CONFIG: ScalableConfig = {
-	cashAccount: 'Assets:Investments:Scalable:Cash-{currency}',
+	cashAccount: 'Assets:Investments:Scalable:Cash:{currency}',
 	distributionAccount: 'Income:Investments:Dividend:Scalable:{symbol}',
 	distributionPayee: '{symbol} distribution'
 };
@@ -121,7 +121,7 @@ describe('mapDistribution', () => {
 			[META_SCALABLE_ID]: 'CASH_P1_1159354_P1_2026-12-29'
 		});
 		expect(xact.postings.map((p) => [p.account, p.amount, p.currency])).toEqual([
-			['Assets:Investments:Scalable:Cash-EUR', 5.08, 'EUR'],
+			['Assets:Investments:Scalable:Cash:EUR', 5.08, 'EUR'],
 			['Income:Investments:Dividend:Scalable:VEMT', -5.08, 'EUR']
 		]);
 	});
@@ -129,7 +129,7 @@ describe('mapDistribution', () => {
 	it('falls back to the defaults for a config that holds only portfolioId', () => {
 		const { env: e } = env({ portfolioId: 'P1' });
 		const xact = mapDistribution(DISTRIBUTION, e)!;
-		expect(xact.postings[0].account).toBe('Assets:Investments:Scalable:Cash-EUR');
+		expect(xact.postings[0].account).toBe('Assets:Investments:Scalable:Cash:EUR');
 		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT');
 	});
 
@@ -312,7 +312,7 @@ describe('brokerAccountRoot', () => {
 			brokerAccountRoot(
 				undefined,
 				layeredCashTemplate({ portfolioId: 'P1' } as ScalableConfig, {
-					commonDefaults: { cash: 'Assets:Investments:Common:Cash-{currency}' },
+					commonDefaults: { cash: 'Assets:Investments:Common:Cash:{currency}' },
 					builtInDefaults: scalableBuiltInDefaults
 				})
 			)
@@ -322,14 +322,14 @@ describe('brokerAccountRoot', () => {
 	it('skips a template whose {broker} cannot be filled, falling through to the next layer', () => {
 		expect(
 			layeredCashTemplate(
-				{ cashAccount: 'Assets:Investments:{broker}:Cash-{currency}' },
+				{ cashAccount: 'Assets:Investments:{broker}:Cash:{currency}' },
 				{ builtInDefaults: scalableBuiltInDefaults }
 			)
-		).toBe('Assets:Investments:Scalable:Cash-{currency}');
+		).toBe('Assets:Investments:Scalable:Cash:{currency}');
 	});
 
 	it('yields no root for a bare two-leg template', () => {
-		expect(brokerAccountRoot(undefined, 'Assets:Cash-{currency}')).toBeUndefined();
+		expect(brokerAccountRoot(undefined, 'Assets:Cash:{currency}')).toBeUndefined();
 	});
 
 	it('yields no root for a bank account (spec: bank accounts are not broker roots)', () => {
@@ -341,13 +341,13 @@ describe('mapDistribution, resolution layers (section 9)', () => {
 	it('applies the common defaults over the built-in defaults', () => {
 		const { env: e, warnings } = env({ portfolioId: 'P1', brokerName: 'Scalable' });
 		e.commonDefaults = {
-			cash: 'Assets:Investments:{broker}:Cash-{currency}',
+			cash: 'Assets:Investments:{broker}:Cash:{currency}',
 			distribution: 'Income:Dividends:{broker}:{symbol}'
 		};
 		const xact = mapDistribution(DISTRIBUTION, e)!;
 		expect(warnings).toEqual([]);
 		expect(xact.postings.map((p) => p.account)).toEqual([
-			'Assets:Investments:Scalable:Cash-EUR',
+			'Assets:Investments:Scalable:Cash:EUR',
 			'Income:Dividends:Scalable:VEMT'
 		]);
 	});
@@ -356,16 +356,16 @@ describe('mapDistribution, resolution layers (section 9)', () => {
 		const { env: e } = env({ portfolioId: 'P1' });
 		const xact = mapDistribution(DISTRIBUTION, e)!;
 		expect(xact.postings.map((p) => p.account)).toEqual([
-			'Assets:Investments:Scalable:Cash-EUR',
+			'Assets:Investments:Scalable:Cash:EUR',
 			'Income:Investments:Dividend:Scalable:VEMT'
 		]);
 	});
 
 	it('lets a provider override win over the common defaults', () => {
 		const { env: e } = env({ ...CONFIG, brokerName: 'Scalable' });
-		e.commonDefaults = { cash: 'Assets:Investments:{broker}:Cash-{currency}' };
+		e.commonDefaults = { cash: 'Assets:Investments:{broker}:Cash:{currency}' };
 		const xact = mapDistribution(DISTRIBUTION, e)!;
-		expect(xact.postings[0].account).toBe('Assets:Investments:Scalable:Cash-EUR');
+		expect(xact.postings[0].account).toBe('Assets:Investments:Scalable:Cash:EUR');
 		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT');
 	});
 });

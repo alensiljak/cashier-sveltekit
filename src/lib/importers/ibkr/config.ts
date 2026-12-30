@@ -45,7 +45,7 @@ export interface IbkrSections {
  * resolution (below the common defaults). Never written into a saved config.
  */
 export const ibkrBuiltInDefaults = {
-	cash: 'Assets:Investments:IB:Cash-{currency}',
+	cash: 'Assets:Investments:IB:Cash:{currency}',
 	distribution: 'Income:Investments:Dividend:IB:{symbol}',
 	interest: 'Income:Investments:Interest:IB:{symbol}',
 	withholdingTax: 'Expenses:Investments:IB:WithholdingTax'

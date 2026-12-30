@@ -14,11 +14,11 @@ import {
 } from '#lib/accountResolution/resolution';
 
 const ACCOUNTS = [
-	'Assets:Investments:IB:Cash-EUR',
-	'Assets:Investments:IB:Cash-USD',
+	'Assets:Investments:IB:Cash:EUR',
+	'Assets:Investments:IB:Cash:USD',
 	'Assets:Investments:IB:VGEB-DE',
 	'Assets:Investments:IB:Fees',
-	'Assets:Investments:Scalable:Cash-EUR',
+	'Assets:Investments:Scalable:Cash:EUR',
 	'Assets:Bank:N26',
 	'Expenses:Investments:IB:Fees',
 	'Income:Investments:Dividend:IB:VGEB-DE'
@@ -31,11 +31,11 @@ function input(partial: Partial<ResolveAccountInput>): ResolveAccountInput {
 describe('fillRoleTemplate', () => {
 	it('fills broker, currency and symbol, sanitizing the symbol', () => {
 		expect(
-			fillRoleTemplate('Assets:Investments:{broker}:Cash-{currency}', {
+			fillRoleTemplate('Assets:Investments:{broker}:Cash:{currency}', {
 				broker: 'IB',
 				currency: 'EUR'
 			})
-		).toBe('Assets:Investments:IB:Cash-EUR');
+		).toBe('Assets:Investments:IB:Cash:EUR');
 		expect(
 			fillRoleTemplate('Income:Investments:Dividend:{broker}:{symbol}', {
 				broker: 'IB',
@@ -46,13 +46,13 @@ describe('fillRoleTemplate', () => {
 
 	it('returns undefined when a needed value was not supplied', () => {
 		expect(
-			fillRoleTemplate('Assets:Investments:{broker}:Cash-{currency}', { broker: 'IB' })
+			fillRoleTemplate('Assets:Investments:{broker}:Cash:{currency}', { broker: 'IB' })
 		).toBeUndefined();
 		expect(
 			fillRoleTemplate('Assets:Investments:{broker}:{symbol}', { broker: 'IB' })
 		).toBeUndefined();
 		expect(
-			fillRoleTemplate('Assets:Investments:{broker}:Cash-{currency}', {
+			fillRoleTemplate('Assets:Investments:{broker}:Cash:{currency}', {
 				broker: '',
 				currency: 'EUR'
 			})
@@ -65,7 +65,7 @@ describe('resolveAccount layers', () => {
 		const r = resolveAccount(
 			input({
 				providerOverrides: { cash: 'Assets:Bank:N26' },
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash-{currency}' },
+				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
 				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investments:IB' }
 			})
 		);
@@ -75,12 +75,12 @@ describe('resolveAccount layers', () => {
 	it('common default applies when no override exists', () => {
 		const r = resolveAccount(
 			input({
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash-{currency}' },
+				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
 				book: { accountNames: ACCOUNTS }
 			})
 		);
 		expect(r).toEqual({
-			account: 'Assets:Investments:IB:Cash-EUR',
+			account: 'Assets:Investments:IB:Cash:EUR',
 			source: 'common-default',
 			exists: true
 		});
@@ -110,7 +110,7 @@ describe('resolveAccount layers', () => {
 		const r = resolveAccount(
 			input({
 				currency: undefined,
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash-{currency}' },
+				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
 				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investments:IB' }
 			})
 		);
@@ -126,12 +126,12 @@ describe('resolveAccount layers', () => {
 		const r = resolveAccount(
 			input({
 				brokerName: 'N26',
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash-{currency}' },
+				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
 				book: { accountNames: ACCOUNTS }
 			})
 		);
 		expect(r).toEqual({
-			account: 'Assets:Investments:N26:Cash-EUR',
+			account: 'Assets:Investments:N26:Cash:EUR',
 			source: 'common-default',
 			exists: false
 		});
@@ -147,7 +147,7 @@ describe('resolveAccount layers', () => {
 	});
 
 	it('built-in default applies below the common defaults and above the heuristics', () => {
-		const builtInDefaults = { cash: 'Assets:Investments:IB:Cash-{currency}' };
+		const builtInDefaults = { cash: 'Assets:Investments:IB:Cash:{currency}' };
 		// No override, no common default: the built-in default wins over the heuristic.
 		const r = resolveAccount(
 			input({
@@ -156,7 +156,7 @@ describe('resolveAccount layers', () => {
 			})
 		);
 		expect(r).toEqual({
-			account: 'Assets:Investments:IB:Cash-EUR',
+			account: 'Assets:Investments:IB:Cash:EUR',
 			source: 'built-in-default',
 			exists: true
 		});
@@ -164,7 +164,7 @@ describe('resolveAccount layers', () => {
 		const withCommon = resolveAccount(
 			input({
 				builtInDefaults,
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash-{currency}' },
+				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
 				book: { accountNames: ACCOUNTS }
 			})
 		);
@@ -173,7 +173,7 @@ describe('resolveAccount layers', () => {
 		const withOverride = resolveAccount(
 			input({
 				builtInDefaults,
-				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash-{currency}' },
+				commonDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
 				providerOverrides: { cash: 'Assets:Bank:N26' }
 			})
 		);
@@ -183,7 +183,7 @@ describe('resolveAccount layers', () => {
 	it('an unfillable built-in template falls through to the heuristic', () => {
 		const r = resolveAccount(
 			input({
-				builtInDefaults: { cash: 'Assets:Investments:{broker}:Cash-{currency}' },
+				builtInDefaults: { cash: 'Assets:Investments:{broker}:Cash:{currency}' },
 				brokerName: '',
 				book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investments:IB' }
 			})
@@ -269,15 +269,35 @@ describe('security heuristic', () => {
 });
 
 describe('cash heuristic', () => {
-	it("picks the broker's Cash-{currency} account under its root", () => {
+	it("picks the broker's Cash:{currency} account under its root", () => {
 		const r = resolveAccount(
 			input({ book: { accountNames: ACCOUNTS, brokerRoot: 'Assets:Investments:IB' } })
+		);
+		expect(r).toEqual({
+			account: 'Assets:Investments:IB:Cash:EUR',
+			source: 'heuristic',
+			exists: true
+		});
+	});
+
+	it('still matches the legacy Cash-{currency} form as a lower tier', () => {
+		const legacy = ACCOUNTS.map((a) => a.replace(':Cash:', ':Cash-'));
+		const r = resolveAccount(
+			input({ book: { accountNames: legacy, brokerRoot: 'Assets:Investments:IB' } })
 		);
 		expect(r).toEqual({
 			account: 'Assets:Investments:IB:Cash-EUR',
 			source: 'heuristic',
 			exists: true
 		});
+	});
+
+	it('prefers the Cash:{currency} form when both conventions exist', () => {
+		const both = [...ACCOUNTS, 'Assets:Investments:IB:Cash-EUR'];
+		const r = resolveAccount(
+			input({ book: { accountNames: both, brokerRoot: 'Assets:Investments:IB' } })
+		);
+		expect(r?.account).toBe('Assets:Investments:IB:Cash:EUR');
 	});
 
 	it('decides nothing without a broker root or a matching account', () => {

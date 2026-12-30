@@ -23,7 +23,7 @@
 
 	/** Role rows: role, label, example template. */
 	const ROWS: [AccountRole, string, string][] = [
-		['cash', 'Cash account', 'Assets:Investments:{broker}:Cash-{currency}'],
+		['cash', 'Cash account', 'Assets:Investments:{broker}:Cash:{currency}'],
 		['security', 'Security account', 'Assets:Investments:{broker}:{symbol}'],
 		['fees', 'Fees account', 'Expenses:Fees:{broker}'],
 		['distribution', 'Distribution (dividend) account', 'Income:Dividends:{broker}:{symbol}'],

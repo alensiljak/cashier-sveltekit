@@ -100,7 +100,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('importer configs', () => {
 	it('travel in the backup and come back on restore', async () => {
-		const config = { cashAccount: 'Assets:IB:Cash-{currency}', transferAccounts: { EUR: 'A:B' } };
+		const config = { cashAccount: 'Assets:IB:Cash:{currency}', transferAccounts: { EUR: 'A:B' } };
 		await saveImporterConfig('ibkr', config);
 
 		const backup = await createBackup(basic);

@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('#lib/accountResolution/defaults', () => mocks);
 vi.mock('#lib/importers/existing', () => ({
 	loadOpenAccountNames: async () =>
-		new Set(['Assets:Investments:IB:Cash-EUR', 'Assets:Bank-Accounts:N26']),
+		new Set(['Assets:Investments:IB:Cash:EUR', 'Assets:Bank-Accounts:N26']),
 	loadSymbolIsins: async () => [['VGEB', 'IE00BH04GL39']],
 	loadOpenPositions: async () =>
 		new Map([
@@ -32,7 +32,7 @@ const input = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElemen
 
 beforeEach(() => {
 	mocks.loadCommonDefaults.mockResolvedValue({
-		cash: 'Assets:Investments:{broker}:Cash-{currency}',
+		cash: 'Assets:Investments:{broker}:Cash:{currency}',
 		fees: 'Expenses:Fees:{broker}'
 	});
 	mocks.saveCommonDefaults.mockReset();
@@ -44,7 +44,7 @@ describe('CommonDefaultsForm', () => {
 	it('shows resolved accounts and flags the ones not open in the book', async () => {
 		render(CommonDefaultsForm);
 		await waitFor(() =>
-			expect(screen.getByText(/Assets:Investments:IB:Cash-EUR — common default/)).toBeTruthy()
+			expect(screen.getByText(/Assets:Investments:IB:Cash:EUR — common default/)).toBeTruthy()
 		);
 		expect(input(/^Cash account/).classList.contains('input-error')).toBe(false);
 		expect(input(/^Fees account/).classList.contains('input-error')).toBe(true);
@@ -74,14 +74,14 @@ describe('CommonDefaultsForm', () => {
 			target: { value: 'Assets:Bank-Accounts:N26' }
 		});
 		expect(mocks.saveCommonDefaults).toHaveBeenLastCalledWith({
-			cash: 'Assets:Investments:{broker}:Cash-{currency}',
+			cash: 'Assets:Investments:{broker}:Cash:{currency}',
 			fees: 'Assets:Bank-Accounts:N26'
 		});
 		expect(input(/^Fees account/).classList.contains('input-error')).toBe(false);
 
 		await fireEvent.change(input(/^Fees account/), { target: { value: '' } });
 		expect(mocks.saveCommonDefaults).toHaveBeenLastCalledWith({
-			cash: 'Assets:Investments:{broker}:Cash-{currency}'
+			cash: 'Assets:Investments:{broker}:Cash:{currency}'
 		});
 	});
 });

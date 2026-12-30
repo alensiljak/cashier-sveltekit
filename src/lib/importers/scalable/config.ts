@@ -28,7 +28,7 @@ export interface ScalableConfig extends DistributionConfig {
  * shared resolution (below the common defaults). Never written into a saved config.
  */
 export const scalableBuiltInDefaults = {
-	cash: 'Assets:Investments:Scalable:Cash-{currency}',
+	cash: 'Assets:Investments:Scalable:Cash:{currency}',
 	distribution: 'Income:Investments:Dividend:Scalable:{symbol}'
 } as const satisfies Partial<Record<AccountRole, string>>;
 

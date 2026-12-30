@@ -12,7 +12,7 @@ const BOOK: SymbolEntry[] = [
 ];
 
 const CONFIG: IbkrConfig = {
-	cashAccount: 'Assets:Investments:IB:Cash-{currency}',
+	cashAccount: 'Assets:Investments:IB:Cash:{currency}',
 	stockAccount: 'Assets:Investments:IB:Stocks:{symbol}',
 	distributionAccount: 'Income:Investments:Dividend:IB:{currency}:{symbol}',
 	capitalGainAccount: 'Income:Investment:Capital-Gains:IB',
