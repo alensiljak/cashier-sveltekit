@@ -93,7 +93,9 @@ WHERE account = '${params.accountName}'`;
 		});
 	}
 
-	// Normalize ledger rows
+	// Normalize ledger rows. BQL returns NULL for an absent payee (hence
+	// COALESCE(payee, narration) in the Payees list); coerce to '' like the device
+	// rows do, or mergeUnifiedRows never matches the pair and the xact shows twice.
 	const safeColumns: string[] = columns ?? [];
 	const safeRows = (rows ?? []) as unknown[][];
 	const idIdx = safeColumns.indexOf('id');
@@ -107,11 +109,11 @@ WHERE account = '${params.accountName}'`;
 	const ledgerNormalized: UnifiedXact[] = safeRows.map((row) => ({
 		rledgerId: row[idIdx] as number,
 		flag: (row[flagIdx] as string | null) ?? undefined,
-		date: row[dateIdx] as string,
-		payee: row[payeeIdx] as string,
-		narration: row[narrationIdx] as string,
+		date: String(row[dateIdx] ?? ''),
+		payee: String(row[payeeIdx] ?? ''),
+		narration: String(row[narrationIdx] ?? ''),
 		amount: parseFloat(row[numberIdx] as string),
-		currency: row[currencyIdx] as string,
+		currency: String(row[currencyIdx] ?? ''),
 		isDevice: false
 	}));
 
