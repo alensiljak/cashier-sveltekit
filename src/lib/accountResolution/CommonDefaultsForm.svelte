@@ -27,7 +27,7 @@
 		['security', 'Security account', 'Assets:Investment:{broker}:Shares:{symbol}'],
 		['fees', 'Fees account', 'Expenses:Fees:{broker}'],
 		['distribution', 'Distribution (dividend) account', 'Income:Dividends:{broker}:{symbol}'],
-		['interest', 'Interest account', 'Income:Interest:{broker}:{symbol}'],
+		['interest', 'Distribution (interest) account', 'Income:Interest:{broker}:{symbol}'],
 		['withholdingTax', 'Withholding tax account', 'Expenses:Taxes:{broker}'],
 		['capitalGains', 'Capital gains account', 'Income:Capital-Gains:{broker}:{symbol}'],
 		['brokerInterest', 'Broker interest account', 'Income:Interest:{broker}'],

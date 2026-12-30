@@ -283,8 +283,18 @@ const IMPORTER_BROKER_HINTS: Record<string, string> = {
 	n26: 'n26'
 };
 
+/** Lowercase with special characters removed — 'N-26', 'N 26' and 'n26' compare equal. */
+function normalizeName(s: string): string {
+	return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 /** The likeliest broker name for an importer, when one of the candidates matches. */
 export function suggestBrokerName(importerId: string, candidates: string[]): string | undefined {
-	const hint = (IMPORTER_BROKER_HINTS[importerId] ?? importerId).toLowerCase();
-	return candidates.find((c) => c.toLowerCase().includes(hint));
+	const hint = normalizeName(IMPORTER_BROKER_HINTS[importerId] ?? importerId);
+	if (!hint) return undefined;
+	// Exact normalized match first ('n26' ↔ 'N-26'), then the looser substring match.
+	return (
+		candidates.find((c) => normalizeName(c) === hint) ??
+		candidates.find((c) => normalizeName(c).includes(hint))
+	);
 }

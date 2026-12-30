@@ -58,6 +58,66 @@ describe('DistributionConfigForm', () => {
 		expect(input(/^Cash account/).classList.contains('input-error')).toBe(false);
 	});
 
+	it('hints on Broker when a {broker} template cannot fill', async () => {
+		bookFacts(['Assets:Investment:IB:Cash:EUR']);
+		mocks.loadCommonDefaults.mockResolvedValue({
+			cash: 'Assets:Investment:{broker}:Cash:{currency}'
+		});
+		render(DistributionConfigForm, {
+			value: {},
+			builtInDefaults: { cash: 'Assets:Investment:IB:Cash:{currency}' },
+			onchange: vi.fn()
+		});
+		await waitFor(() => expect(screen.getByText(/needed to fill/)).toBeTruthy());
+		expect(input(/^Broker/).classList.contains('input-warning')).toBe(true);
+	});
+
+	it('shows no broker hint once a broker name is set', async () => {
+		bookFacts(['Assets:Investment:IB:Cash:EUR']);
+		mocks.loadCommonDefaults.mockResolvedValue({
+			cash: 'Assets:Investment:{broker}:Cash:{currency}'
+		});
+		render(DistributionConfigForm, {
+			value: { brokerName: 'IB' },
+			builtInDefaults: { cash: 'Assets:Investment:IB:Cash:{currency}' },
+			onchange: vi.fn()
+		});
+		await waitFor(() =>
+			expect(input(/^Cash account/).placeholder).toBe('Assets:Investment:IB:Cash:EUR')
+		);
+		expect(screen.queryByText(/needed to fill/)).toBeNull();
+		expect(input(/^Broker/).classList.contains('input-warning')).toBe(false);
+	});
+
+	it('offers the suggested broker name as a one-click accept', async () => {
+		bookFacts(['Assets:Investment:N26:Cash:EUR']);
+		const onchange = vi.fn();
+		render(DistributionConfigForm, {
+			value: {},
+			importerId: 'n26',
+			builtInDefaults: { cash: 'Assets:Investment:IB:Cash:{currency}' },
+			onchange
+		});
+		// The book leg 'N26' matches the n26 importer hint once normalized.
+		const chip = await screen.findByRole('button', { name: /Use suggested: N26/ });
+		await fireEvent.click(chip);
+		expect(onchange).toHaveBeenLastCalledWith({ brokerName: 'N26' });
+	});
+
+	it('hides the suggestion chip once the broker name matches', async () => {
+		bookFacts(['Assets:Investment:N26:Cash:EUR']);
+		render(DistributionConfigForm, {
+			value: { brokerName: 'N26' },
+			importerId: 'n26',
+			builtInDefaults: { cash: 'Assets:Investment:IB:Cash:{currency}' },
+			onchange: vi.fn()
+		});
+		await waitFor(() =>
+			expect(input(/^Cash account/).placeholder).toBe('Assets:Investment:IB:Cash:EUR')
+		);
+		expect(screen.queryByRole('button', { name: /Use suggested/ })).toBeNull();
+	});
+
 	it('merges display overrides over the config own values, keeping typed rows visible', async () => {
 		bookFacts(['Expenses:Tax:IB', 'Assets:Bank:N26']);
 		render(DistributionConfigForm, {

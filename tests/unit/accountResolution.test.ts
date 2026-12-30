@@ -431,4 +431,12 @@ describe('suggestBrokerName', () => {
 		expect(suggestBrokerName('ibkr', ['Scalable', 'Degiro'])).toBeUndefined();
 		expect(suggestBrokerName('unknown', [])).toBeUndefined();
 	});
+
+	it('matches with special characters removed and case ignored', () => {
+		expect(suggestBrokerName('n26', ['IB', 'N-26'])).toBe('N-26');
+		expect(suggestBrokerName('n26', ['N 26'])).toBe('N 26');
+		// Substring fallback still works on the normalized forms.
+		expect(suggestBrokerName('scalable', ['Scalable-Capital'])).toBe('Scalable-Capital');
+		expect(suggestBrokerName('ibkr', ['IBKR'])).toBe('IBKR');
+	});
 });

@@ -57,13 +57,13 @@ describe('CommonDefaultsForm', () => {
 		});
 		render(CommonDefaultsForm);
 		await waitFor(() =>
-			expect(input(/^Distribution/).classList.contains('input-error')).toBe(true)
+			expect(input(/^Distribution \(dividend\)/).classList.contains('input-error')).toBe(true)
 		);
 
 		// Nothing is held under a broker the book does not know: no flag.
 		await fireEvent.input(input(/^Sample broker/), { target: { value: 'Other' } });
 		await waitFor(() => expect(screen.getByText(/Income:Other:VGEB/)).toBeTruthy());
-		expect(input(/^Distribution/).classList.contains('input-error')).toBe(false);
+		expect(input(/^Distribution \(dividend\)/).classList.contains('input-error')).toBe(false);
 	});
 
 	it('saves a picked account, clearing the flag, and drops cleared roles', async () => {

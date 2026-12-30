@@ -59,7 +59,7 @@
 	const ROWS: [AccountRole, TextField, string][] = [
 		['cash', 'cashAccount', 'Cash account'],
 		['distribution', 'distributionAccount', 'Distribution (dividend) account'],
-		['interest', 'interestAccount', 'Interest account (tagged distribution: "interest")'],
+		['interest', 'interestAccount', 'Distribution (interest) account'],
 		['withholdingTax', 'withholdingTaxAccount', 'Withholding tax account']
 	];
 
@@ -220,6 +220,18 @@
 			matchesBuiltIn: value[field] !== undefined && value[field] === builtInDefaults?.[role]
 		}))
 	);
+
+	/**
+	 * Whether any template in play contains {broker} while no broker name is set.
+	 * Such layers are skipped silently at resolution time, so the Broker field
+	 * needs a visible hint exactly in that situation.
+	 */
+	let brokerHint = $derived(
+		!value.brokerName &&
+			[overrides(), commonDefaults, builtInDefaults ?? {}].some((layer) =>
+				Object.values(layer).some((t) => typeof t === 'string' && t.includes('{broker}'))
+			)
+	);
 </script>
 
 <div class="flex flex-col gap-2">
@@ -233,7 +245,7 @@
 	<label class="form-control w-full">
 		<span class="text-sm">Broker</span>
 		<input
-			class="input input-bordered input-sm w-full"
+			class="input input-bordered input-sm w-full {brokerHint ? 'input-warning' : ''}"
 			type="text"
 			list={listId}
 			value={value.brokerName ?? ''}
@@ -243,7 +255,22 @@
 		<datalist id={listId}>
 			{#each brokers as b (b)}<option value={b}></option>{/each}
 		</datalist>
+		{#if brokerHint}
+			<span class="text-xs text-warning">
+				Important: needed to fill {'{broker}'} in the templates below — without a broker name, those
+				layers are skipped.
+			</span>
+		{/if}
 	</label>
+	{#if suggestedBroker && value.brokerName !== suggestedBroker}
+		<button
+			type="button"
+			class="btn btn-xs btn-outline w-fit"
+			onclick={() => onchange({ brokerName: suggestedBroker })}
+		>
+			Use suggested: {suggestedBroker}
+		</button>
+	{/if}
 	{#each rows as { role, field, label, r, matchesBuiltIn } (role)}
 		<label class="form-control w-full">
 			<span class="text-sm">{label}</span>
