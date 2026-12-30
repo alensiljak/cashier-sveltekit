@@ -34,6 +34,14 @@
 
 	let { source, onclose }: { source: SourceInfo; onclose: () => void } = $props();
 
+	/**
+	 * A plain (non-reactive) copy of the source for restore operations. Svelte 5 wraps props in
+	 * deep reactive proxies, and IndexedDB's structured clone cannot clone Proxy objects —
+	 * passing the proxied source to a restore would fail with a DataCloneError on nested
+	 * objects (e.g. a peer's legacyIds or a revocation's record).
+	 */
+	const plainSource = $derived($state.snapshot(source) as SourceInfo);
+
 	const SECTIONS: { key: DataSection; label: string; kind: DocKind }[] = [
 		{ key: 'settings', label: 'Shared settings', kind: 'settings' },
 		{ key: 'workingSet', label: 'Working set', kind: 'xacts' },
@@ -91,7 +99,7 @@
 		loading = true;
 		try {
 			const [found, empty] = await Promise.all([
-				sourceChanges(next, source),
+				sourceChanges(next, plainSource),
 				(async () => !(await (await storeOf(next)).hasHistory()))()
 			]);
 			// Another tab may have been chosen meanwhile.
@@ -116,7 +124,7 @@
 	async function bringBackSelected() {
 		busy = true;
 		try {
-			const outcome = await applyPartialRestore(section, source, selected);
+			const outcome = await applyPartialRestore(section, plainSource, selected);
 			Notifier.success(
 				`Brought back ${outcome.added} added, ${outcome.changed} changed, ${outcome.deleted} deleted.`
 			);
@@ -133,7 +141,7 @@
 	async function initializeSection() {
 		busy = true;
 		try {
-			await applyInitialize(section, source);
+			await applyInitialize(section, plainSource);
 			Notifier.success('Initialized');
 			await refresh();
 		} catch (e) {
@@ -160,7 +168,7 @@
 		report = [];
 		try {
 			const result = await load();
-			report = describeRestore(result, source.full?.peers?.peers.length);
+			report = describeRestore(result, plainSource.full?.peers?.peers.length);
 			if (result.restored.length === 0) Notifier.error('Nothing was restored');
 			else Notifier.success('Restored');
 		} catch (e) {
@@ -228,7 +236,7 @@
 					action="Initialize all"
 					disabled={busy || blocked}
 					onrun={(chosen, passphrase) =>
-						runSelection(() => applyInitializeAll(source, chosen, passphrase))
+						runSelection(() => applyInitializeAll(plainSource, chosen, passphrase))
 					}
 				/>
 				<div class="divider"></div>
@@ -275,7 +283,7 @@
 					action="Restore"
 					disabled={busy || blocked}
 					onrun={(chosen, passphrase) =>
-						runSelection(() => applyDeviceRestore(source, chosen, passphrase))
+						runSelection(() => applyDeviceRestore(plainSource, chosen, passphrase))
 					}
 				/>
 			{:else}
@@ -361,7 +369,7 @@
 {#if destroyTarget}
 	<DestroyStoreDialog
 		target={destroyTarget}
-		replace={() => applyFullRestore(section, source)}
+		replace={() => applyFullRestore(section, plainSource)}
 		onclose={onDestroyClosed}
 	/>
 {/if}
