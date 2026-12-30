@@ -13,10 +13,10 @@
 import { Posting, Xact } from '#lib/data/model';
 import { Dec } from '#lib/utils/decimal';
 import type { ImportedXact } from '../types';
-import { fillTemplate } from '../templates';
+import { accountSymbol, fillTemplateOr } from '../templates';
+import { ibkrCashAccount, ibkrFieldDefaults } from './config';
 import type { CashEnv } from './cashTransactions';
 import { isoDate, type TradeRow } from './flexXml';
-import { accountSymbol } from '../templates';
 
 const FOREX_RE = /^(\w{3})\.(\w{3})$/;
 
@@ -66,13 +66,13 @@ function forex(row: TradeRow, env: CashEnv): Draft | undefined {
 		flag: '*',
 		postings: [
 			{
-				account: fillTemplate(env.config.cashAccount, { currency: primary }),
+				account: ibkrCashAccount(env.config, env, primary),
 				amount: Dec.parse(row.quantity),
 				currency: primary,
 				price: { amount: Dec.parse(row.tradePrice), currency: secondary }
 			},
 			{
-				account: fillTemplate(env.config.cashAccount, { currency: secondary }),
+				account: ibkrCashAccount(env.config, env, secondary),
 				amount: Dec.parse(row.proceeds),
 				currency: secondary
 			}
@@ -108,10 +108,11 @@ function stockBuy(row: TradeRow, env: CashEnv): Draft | undefined {
 
 	const postings: DraftPosting[] = [
 		{
-			account: fillTemplate(env.config.stockAccount, {
-				currency,
-				symbol: accountSymbol(symbol)
-			}),
+			account: fillTemplateOr(
+				env.config.stockAccount,
+				{ currency, symbol: accountSymbol(symbol), broker: env.config.brokerName },
+				ibkrFieldDefaults.stockAccount
+			),
 			amount: Dec.parse(row.quantity),
 			currency: symbol,
 			cost: { amount: price, currency, date: costDate }
@@ -119,13 +120,17 @@ function stockBuy(row: TradeRow, env: CashEnv): Draft | undefined {
 	];
 	if (!fees.isZero()) {
 		postings.push({
-			account: fillTemplate(env.config.feesAccount, { currency: feeCurrency }),
+			account: fillTemplateOr(
+				env.config.feesAccount,
+				{ currency: feeCurrency, broker: env.config.brokerName },
+				ibkrFieldDefaults.feesAccount
+			),
 			amount: fees.neg(),
 			currency: feeCurrency
 		});
 	}
 	postings.push({
-		account: fillTemplate(env.config.cashAccount, { currency }),
+		account: ibkrCashAccount(env.config, env, currency),
 		amount: Dec.parse(row.netCash),
 		currency
 	});

@@ -32,7 +32,7 @@ The Scalable data view SHALL offer Match and Create actions only on cash transac
 
 ### Requirement: Distribution mapping
 
-Creating from a distribution SHALL produce a transaction dated on the record's settlement date, with two postings: the configured cash account credited with the record's amount and currency, and the configured income account debited with the same amount. The transaction SHALL carry the record's ISIN and its Scalable transaction id as metadata, and its payee SHALL come from the configured payee template filled with the resolved book symbol.
+Creating from a distribution SHALL produce a transaction dated on the record's settlement date, mapped according to the shared `distribution-resolution` capability. The transaction SHALL carry the record's ISIN and its Scalable transaction id as metadata.
 
 #### Scenario: EUR distribution mapped
 
@@ -47,11 +47,11 @@ Creating from a distribution SHALL produce a transaction dated on the record's s
 #### Scenario: Tax details present are not silently dropped
 
 - **WHEN** the record's tax details are not null
-- **THEN** a warning is shown that tax details exist but are not booked, instead of silently booking the net amount
+- **THEN** a warning is shown that tax details exist but are not booked, and the transaction is flagged `!` — Scalable never books withholding tax, with or without a configured account
 
 ### Requirement: Record validation and ambiguous securities
 
-Mapping SHALL skip a record with no ISIN, no currency, or an unreadable amount, with a warning. A dual-listed ISIN (several book symbols) SHALL NOT be treated as unknown: the transaction SHALL be booked under the first candidate symbol, flagged `!`, with a warning naming the candidates.
+Mapping SHALL skip a record with no ISIN, no currency, or an unreadable amount, with a warning. Dual-listed ISIN resolution and ambiguous security handling SHALL follow the shared `distribution-resolution` capability.
 
 #### Scenario: Record without an ISIN
 
@@ -61,11 +61,11 @@ Mapping SHALL skip a record with no ISIN, no currency, or an unreadable amount, 
 #### Scenario: Dual-listed ISIN
 
 - **WHEN** the record's ISIN matches several book symbols
-- **THEN** the transaction is booked under the first candidate, flagged `!`, and a warning names the candidates and the symbols override
+- **THEN** the transaction is booked according to the shared holdings heuristic, flagged `!` when ambiguous, with a warning naming the candidates
 
 ### Requirement: Account templates from configuration
 
-The cash and income accounts SHALL come from the Scalable importer configuration, with `{currency}` and `{symbol}` placeholders filled from the record and the resolved book symbol. A commodity whose `distribution` metadata is `interest` SHALL route the income posting to the configured interest account instead of the distribution account.
+The cash and income accounts SHALL be derived according to the shared `distribution-resolution` capability, which delegates account resolution to the shared `account-resolution` layers (provider-specific overrides, common config defaults, built-in provider defaults, book heuristics). A commodity whose `distribution` metadata is `interest` SHALL route the income posting to the configured interest account instead of the distribution account.
 
 #### Scenario: Currency placeholder filled
 

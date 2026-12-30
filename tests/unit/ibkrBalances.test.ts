@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { balances } from '../../src/lib/importers/ibkr/balances';
 import type { IbkrConfig } from '../../src/lib/importers/ibkr/config';
+import { ibkrBuiltInDefaults } from '../../src/lib/importers/ibkr/config';
 import { parseFlexQuery } from '../../src/lib/importers/ibkr/flexXml';
 import { SymbolMap } from '../../src/lib/importers/symbols';
 import { canonicalize, readExpected, readFixture } from '../helpers/beancountExpected';
@@ -46,5 +47,26 @@ describe('IBKR balance assertions', () => {
 		expect(stock).toHaveLength(1);
 		expect(stock[0].xact.flag).toBe('!');
 		expect(warnings).toHaveLength(2);
+	});
+
+	it('asserts the common-default cash account when the config sets none (re-review N2)', () => {
+		// The assertion must target the same account the rows book on, or it fails.
+		// The fixture holds only cash rows (AUD, EUR, GBP, USD).
+		const warnings: string[] = [];
+		const [statement] = parseFlexQuery(readFixture('cash-balances.xml'));
+		const imported = balances(statement, {
+			config: { ...CONFIG, cashAccount: undefined, brokerName: 'IB' },
+			symbols: new SymbolMap([]),
+			commonDefaults: { cash: 'Assets:Cash:{broker}:{currency}' },
+			builtInDefaults: ibkrBuiltInDefaults,
+			warnings
+		});
+		expect(imported.map((i) => i.xact.balanceAssertion?.account).sort()).toEqual([
+			'Assets:Cash:IB:AUD',
+			'Assets:Cash:IB:EUR',
+			'Assets:Cash:IB:GBP',
+			'Assets:Cash:IB:USD'
+		]);
+		expect(warnings).toEqual([]);
 	});
 });

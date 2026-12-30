@@ -4,10 +4,10 @@
 */
 import { describe, expect, it } from 'vitest';
 import { buildSymbolMap } from '#lib/importers/symbols';
+import { brokerAccountRoot, layeredCashTemplate } from '#lib/importers/distribution';
 import type { ScTransactionDetails } from '#lib/importers/scalable/api';
-import type { ScalableConfig } from '#lib/importers/scalable/config';
+import { scalableBuiltInDefaults, type ScalableConfig } from '#lib/importers/scalable/config';
 import {
-	brokerAccountRoot,
 	isImportableDistribution,
 	mapDistribution,
 	META_SCALABLE_ID,
@@ -159,13 +159,15 @@ describe('mapDistribution', () => {
 		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT');
 	});
 
-	it('warns when tax details are present instead of booking them silently', () => {
+	it('warns and flags when tax details are present instead of booking them silently', () => {
 		const { env: e, warnings } = env();
 		const d = structuredClone(DISTRIBUTION);
 		d.transaction!.cash!.taxDetails = { withheld: '1.00' };
-		mapDistribution(d, e);
+		const xact = mapDistribution(d, e)!;
 		expect(warnings).toHaveLength(1);
 		expect(warnings[0]).toContain('Tax details');
+		// Unbooked tax must be visible in review (amended withholding scenario).
+		expect(xact.flag).toBe('!');
 	});
 
 	it('returns undefined for a record that is not an importable distribution', () => {
@@ -281,15 +283,89 @@ describe('mapDistribution', () => {
 });
 
 describe('brokerAccountRoot', () => {
-	it('drops the last leg of the cash account template', () => {
-		expect(brokerAccountRoot(CONFIG)).toBe('Assets:Investments:Scalable');
+	it('derives the root from the broker name first', () => {
+		expect(brokerAccountRoot('Scalable')).toBe('Assets:Investments:Scalable');
 	});
 
-	it('falls back to the default template for a config that holds only portfolioId', () => {
-		expect(brokerAccountRoot({ portfolioId: 'P1' })).toBe('Assets:Investments:Scalable');
+	it('drops the last leg of the cash account template without a broker name', () => {
+		expect(
+			brokerAccountRoot(
+				undefined,
+				layeredCashTemplate(CONFIG, { builtInDefaults: scalableBuiltInDefaults })
+			)
+		).toBe('Assets:Investments:Scalable');
+	});
+
+	it('falls back to the built-in template for a config that holds only portfolioId', () => {
+		expect(
+			brokerAccountRoot(
+				undefined,
+				layeredCashTemplate({ portfolioId: 'P1' } as ScalableConfig, {
+					builtInDefaults: scalableBuiltInDefaults
+				})
+			)
+		).toBe('Assets:Investments:Scalable');
+	});
+
+	it('derives the root from the common default cash template when no override exists', () => {
+		expect(
+			brokerAccountRoot(
+				undefined,
+				layeredCashTemplate({ portfolioId: 'P1' } as ScalableConfig, {
+					commonDefaults: { cash: 'Assets:Investments:Common:Cash-{currency}' },
+					builtInDefaults: scalableBuiltInDefaults
+				})
+			)
+		).toBe('Assets:Investments:Common');
+	});
+
+	it('skips a template whose {broker} cannot be filled, falling through to the next layer', () => {
+		expect(
+			layeredCashTemplate(
+				{ cashAccount: 'Assets:Investments:{broker}:Cash-{currency}' },
+				{ builtInDefaults: scalableBuiltInDefaults }
+			)
+		).toBe('Assets:Investments:Scalable:Cash-{currency}');
 	});
 
 	it('yields no root for a bare two-leg template', () => {
-		expect(brokerAccountRoot({ cashAccount: 'Assets:Cash-{currency}' })).toBeUndefined();
+		expect(brokerAccountRoot(undefined, 'Assets:Cash-{currency}')).toBeUndefined();
+	});
+
+	it('yields no root for a bank account (spec: bank accounts are not broker roots)', () => {
+		expect(brokerAccountRoot(undefined, 'Assets:Bank-Accounts:N26')).toBeUndefined();
+	});
+});
+
+describe('mapDistribution, resolution layers (section 9)', () => {
+	it('applies the common defaults over the built-in defaults', () => {
+		const { env: e, warnings } = env({ portfolioId: 'P1', brokerName: 'Scalable' });
+		e.commonDefaults = {
+			cash: 'Assets:Investments:{broker}:Cash-{currency}',
+			distribution: 'Income:Dividends:{broker}:{symbol}'
+		};
+		const xact = mapDistribution(DISTRIBUTION, e)!;
+		expect(warnings).toEqual([]);
+		expect(xact.postings.map((p) => p.account)).toEqual([
+			'Assets:Investments:Scalable:Cash-EUR',
+			'Income:Dividends:Scalable:VEMT'
+		]);
+	});
+
+	it('keeps the built-in defaults when no override or common default exists', () => {
+		const { env: e } = env({ portfolioId: 'P1' });
+		const xact = mapDistribution(DISTRIBUTION, e)!;
+		expect(xact.postings.map((p) => p.account)).toEqual([
+			'Assets:Investments:Scalable:Cash-EUR',
+			'Income:Investments:Dividend:Scalable:VEMT'
+		]);
+	});
+
+	it('lets a provider override win over the common defaults', () => {
+		const { env: e } = env({ ...CONFIG, brokerName: 'Scalable' });
+		e.commonDefaults = { cash: 'Assets:Investments:{broker}:Cash-{currency}' };
+		const xact = mapDistribution(DISTRIBUTION, e)!;
+		expect(xact.postings[0].account).toBe('Assets:Investments:Scalable:Cash-EUR');
+		expect(xact.postings[1].account).toBe('Income:Investments:Dividend:Scalable:VEMT');
 	});
 });

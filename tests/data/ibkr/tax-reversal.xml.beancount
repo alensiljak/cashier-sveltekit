@@ -3,6 +3,7 @@
 ;; Name: tax-reversal.xml
 
 2025-01-29 * "OPI distribution" "USD 0.01 PER SHARE - US TAX"
+  isin: US67623C1099
   tax-reversal-date: 2024-11-15
   Assets:Investments:IB:Cash-USD           0.08 USD
   Expenses:Investments:IB:WithholdingTax  -0.08 USD

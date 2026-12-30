@@ -1,4 +1,5 @@
 import type { Xact } from '#lib/data/model';
+import type { CommonDefaults } from '#lib/accountResolution/defaults';
 
 /**
  * A bank-statement importer: turns the text of an exported file into
@@ -25,8 +26,12 @@ export interface Importer<TConfig = unknown> {
 	readonly usesRules?: boolean;
 	/** Template shown when the importer is configured for the first time. */
 	readonly defaultConfig: TConfig;
-	/** The account the imported file belongs to; used to find already-recorded transactions. */
-	account(config: TConfig): string;
+	/**
+	 * The account the imported file belongs to; used to find already-recorded transactions.
+	 * `ctx` carries the book facts (e.g. the common defaults) so the account resolves
+	 * through the same layers as the import itself.
+	 */
+	account(config: TConfig, ctx?: ImportContext): string;
 	/** Whether this importer can handle the file, judged by its content (file names are arbitrary). */
 	identify(text: string): boolean;
 	/** Parse the file into transactions. Unknown counter-accounts are left on the placeholder account. */
@@ -39,8 +44,12 @@ export interface Importer<TConfig = unknown> {
 }
 
 export interface ImporterDedup<TConfig = unknown> {
-	/** Whether a recorded transaction (with all its postings) can be a duplicate, e.g. it touches the broker's accounts. */
-	isRelevant(config: TConfig, xact: Xact): boolean;
+	/**
+	 * Whether a recorded transaction (with all its postings) can be a duplicate, e.g. it
+	 * touches the broker's accounts. `ctx` carries the book facts (e.g. the common
+	 * defaults) so relevance matches the accounts the import books on.
+	 */
+	isRelevant(config: TConfig, xact: Xact, ctx?: ImportContext): boolean;
 	match(
 		candidates: Xact[],
 		existing: Xact[]
@@ -75,6 +84,18 @@ export interface ImportContext {
 	 * of its distributions to a different account.
 	 */
 	distributionKinds?: Record<string, string>;
+	/**
+	 * Commodity symbol -> accounts with an open position in it. Enables the holdings
+	 * heuristic that resolves a dual-listed ISIN to the listing actually held.
+	 */
+	openPositions?: Map<string, string[]>;
+	/**
+	 * The common account-resolution defaults (see accountResolution/defaults.ts), so
+	 * import-time resolution uses the same layers as the config screens.
+	 */
+	commonDefaults?: CommonDefaults;
+	/** The open account names, for existence checking of resolved accounts. */
+	accountNames?: string[];
 	/**
 	 * Out-parameter: the importer appends a message for every record it skipped or could not
 	 * fully handle, so the review screen can tell the user. Skipped records are not created.

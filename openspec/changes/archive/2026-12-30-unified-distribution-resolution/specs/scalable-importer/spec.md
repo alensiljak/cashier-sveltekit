@@ -18,8 +18,8 @@ Creating from a distribution SHALL produce a transaction dated on the record's s
 
 #### Scenario: Tax details present are not silently dropped
 
-- **WHEN** the record's tax details are not null and no withholding tax account is configured
-- **THEN** a warning is shown that tax details exist but are not booked, instead of silently booking the net amount
+- **WHEN** the record's tax details are not null
+- **THEN** a warning is shown that tax details exist but are not booked, and the transaction is flagged `!` — Scalable never books withholding tax, with or without a configured account
 
 ### Requirement: Record validation and ambiguous securities
 
@@ -37,7 +37,7 @@ Mapping SHALL skip a record with no ISIN, no currency, or an unreadable amount, 
 
 ### Requirement: Account templates from configuration
 
-The cash and income accounts SHALL be derived according to the shared `distribution-resolution` capability, which delegates account resolution to the shared `account-resolution` layers (provider-specific overrides, common config defaults, book heuristics). A commodity whose `distribution` metadata is `interest` SHALL route the income posting to the configured interest account instead of the distribution account.
+The cash and income accounts SHALL be derived according to the shared `distribution-resolution` capability, which delegates account resolution to the shared `account-resolution` layers (provider-specific overrides, common config defaults, built-in provider defaults, book heuristics). A commodity whose `distribution` metadata is `interest` SHALL route the income posting to the configured interest account instead of the distribution account.
 
 #### Scenario: Currency placeholder filled
 

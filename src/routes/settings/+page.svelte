@@ -28,6 +28,8 @@
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import SlidersHorizontalIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import GlobeIcon from '@lucide/svelte/icons/globe';
+	import LandmarkIcon from '@lucide/svelte/icons/landmark';
+	import CommonDefaultsForm from '#lib/accountResolution/CommonDefaultsForm.svelte';
 	import MicIcon from '@lucide/svelte/icons/mic';
 	import SmartphoneIcon from '@lucide/svelte/icons/smartphone';
 	import TrendingDownIcon from '@lucide/svelte/icons/trending-down';
@@ -630,6 +632,15 @@
 				{/if}
 			</div>
 		</div>
+	</CashierCardTemplate>
+
+	<!-- ── Investment account defaults ─────────────────────── -->
+	<CashierCardTemplate
+		heading="Investment account defaults"
+		Icon={LandmarkIcon}
+		bodyClass="space-y-3 px-3"
+	>
+		<CommonDefaultsForm />
 	</CashierCardTemplate>
 
 	<!-- ── General ─────────────────────────────────────────── -->

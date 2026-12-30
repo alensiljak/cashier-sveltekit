@@ -1,22 +1,20 @@
 /**
  * Maps a Scalable Capital MCP distribution record to a ledger transaction,
- * built on the shared distribution decisions (importers/distribution.ts).
- * Pure: no MCP client and no ledger access — the caller supplies the book
- * context (symbol pairs, distribution kinds) and collects the warnings.
+ * delegating the shared mapping to `resolveDistribution`
+ * (importers/distribution.ts). Pure: no MCP client and no ledger access — the
+ * caller supplies the book context (symbol pairs, distribution kinds) and
+ * collects the warnings.
  */
-import { Posting, Xact } from '#lib/data/model';
+import type { Xact } from '#lib/data/model';
 import { Dec } from '#lib/utils/decimal';
 import {
-	distributionPayee,
-	incomeAccountTemplate,
-	META_ISIN,
-	resolveBookSymbol,
+	resolveDistribution,
+	type DistributionConfig,
 	type DistributionEnv
 } from '../distribution';
 import { buildSymbolMap, type SymbolMap } from '../symbols';
-import { accountSymbol, fillTemplate } from '../templates';
 import type { ScTransactionDetails } from './api';
-import { accountTemplates, type ScalableConfig } from './config';
+import { scalableBuiltInDefaults, type ScalableConfig } from './config';
 
 /** Metadata key stamping the Scalable transaction id — the exact match key. */
 export const META_SCALABLE_ID = 'scalable-id';
@@ -33,22 +31,6 @@ export function scalableSymbolMap(
 	config: ScalableConfig
 ): SymbolMap {
 	return buildSymbolMap(bookPairs, config.symbols);
-}
-
-/**
- * The broker's root account, derived from the cash account template by dropping
- * its last leg (`Assets:Investments:Scalable:Cash-{currency}` ->
- * `Assets:Investments:Scalable`). Requires at least two legs, so a bare
- * `Assets:Cash` template yields no root. Scopes the holdings heuristic (see
- * `distribution.ts` `resolveHeldSymbol`) to this broker's accounts: the listing
- * held under the root wins a dual-listed ISIN.
- */
-export function brokerAccountRoot(config: ScalableConfig): string | undefined {
-	const cash = accountTemplates(config).cashAccount.trim();
-	const i = cash.lastIndexOf(':');
-	if (i <= 0) return undefined;
-	const root = cash.substring(0, i);
-	return root.includes(':') ? root : undefined;
 }
 
 /**
@@ -74,13 +56,18 @@ export function settlementDate(
 }
 
 /**
- * Maps an importable distribution record to the transaction as it would be saved:
- * the cash account credited and the income account debited with the record's amount
- * and currency, the payee template filled, and `isin` + `scalable-id` metadata.
- * Returns undefined (with a warning) when the record cannot be mapped.
+ * Maps an importable distribution record to the transaction as it would be saved.
+ * The shared pipeline (symbol resolution, unknown/ambiguous handling, warnings,
+ * flag, payee, account derivation, `isin` metadata) is `resolveDistribution`'s;
+ * Scalable keeps what is its own: the importability predicate, the settlement
+ * date, the record validation, the MCP id stamping, and the tax details
+ * warning with its `!` flag.
  *
- * An unknown ISIN falls back to the ISIN as symbol, flagged `!` with a warning.
- * Non-null tax details are not booked; they warn instead of being dropped silently.
+ * The config's own templates are the provider overrides; Scalable's shipped
+ * templates go in as the built-in-defaults layer below the common defaults, so a
+ * common default wins over them and nothing built-in is ever saved.
+ *
+ * Returns undefined (with a warning) when the record cannot be mapped.
  */
 export function mapDistribution(
 	details: ScTransactionDetails,
@@ -95,8 +82,6 @@ export function mapDistribution(
 		env.warnings.push(`Distribution ${t.id ?? ''} has no settlement date or amount; skipped.`);
 		return undefined;
 	}
-
-	const templates = accountTemplates(env.config);
 	const currency = t.currency;
 	if (!currency) {
 		env.warnings.push(`Distribution ${t.id ?? ''} on ${date} has no currency; skipped.`);
@@ -118,50 +103,36 @@ export function mapDistribution(
 		);
 		return undefined;
 	}
-	// Resolve the book symbol, distinguishing an unknown ISIN from a dual listing.
-	// A dual listing resolves via the holdings heuristic when the env carries
-	// open positions; only an undecided one lands here.
-	const resolved = resolveBookSymbol({ isin }, env);
-	const candidates = env.symbols.candidates({ isin });
-	const ambiguous = resolved === undefined && candidates.length > 1;
-	const unknown = resolved === undefined && candidates.length === 0;
-	const symbol = resolved ?? (ambiguous ? candidates[0] : isin);
-	if (unknown) {
-		env.warnings.push(
-			`Unknown security (ISIN ${isin}) on ${date}: add the ISIN to the commodity in the book, or to the importer's symbols.`
-		);
-	} else if (ambiguous) {
-		env.warnings.push(
-			`ISIN ${isin} is listed under several symbols (${candidates.join(', ')}) on ${date}; booked as ${symbol}. Record the holding under the right symbol, or add a symbols override to choose another.`
-		);
-	}
+
+	// The config as saved (its templates are the provider overrides); Scalable's
+	// shipped templates join as the built-in-defaults layer, below the common defaults.
+	const config: DistributionConfig = env.config;
+
+	const result = resolveDistribution(
+		{
+			isin,
+			amount: amount.toNumber(),
+			currency,
+			date,
+			note: t.cash?.description ?? ''
+		},
+		config,
+		{ ...env, builtInDefaults: scalableBuiltInDefaults },
+		env.warnings
+	);
+
+	// Scalable-specific: tax details are not booked (Scalable has no built-in
+	// withholding account and never passes a tax amount); warn instead of
+	// dropping them silently, and flag the transaction so the unbooked tax is
+	// visible in review.
+	const xact = result.xact;
 	if (t.cash?.taxDetails) {
 		env.warnings.push(
-			`Tax details are present on the ${date} distribution of ${symbol} but are not booked; review the record in Scalable.`
+			`Tax details are present on the ${date} distribution of ${result.symbol} but are not booked; review the record in Scalable.`
 		);
+		xact.flag = '!';
 	}
 
-	const incomeTemplate = incomeAccountTemplate(symbol, templates, env);
-	const xact = new Xact();
-	xact.date = date;
-	xact.payee = distributionPayee(symbol, templates.distributionPayee);
-	xact.note = t.cash?.description ?? '';
-	xact.flag = unknown || ambiguous ? '!' : '*';
-	xact.meta[META_ISIN] = isin;
 	if (t.id) xact.meta[META_SCALABLE_ID] = t.id;
-
-	const cash = new Posting();
-	cash.account = fillTemplate(templates.cashAccount, { currency });
-	cash.amount = amount.toNumber();
-	cash.currency = currency;
-	const income = new Posting();
-	income.account = fillTemplate(incomeTemplate, {
-		currency,
-		symbol: accountSymbol(symbol)
-	});
-	income.amount = amount.neg().toNumber();
-	income.currency = currency;
-	// The receiving side (the positive posting) goes first.
-	xact.postings = [cash, income];
 	return xact;
 }

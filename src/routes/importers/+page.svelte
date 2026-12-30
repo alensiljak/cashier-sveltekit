@@ -12,6 +12,8 @@
 	import { clearAuth } from '#lib/importers/scalable/auth';
 	import EnableBankingConfigForm from '#lib/importers/enablebanking/EnableBankingConfigForm.svelte';
 	import type { EnableBankingConfig } from '#lib/importers/enablebanking/config';
+	import N26ConfigForm from '#lib/importers/N26ConfigForm.svelte';
+	import { migrateN26Config, type N26Config } from '#lib/importers/n26';
 	import { loadCredentials } from '#lib/importers/enablebanking/auth';
 	import { EnableBankingClient } from '#lib/importers/enablebanking/api';
 	import {
@@ -34,7 +36,7 @@
 	let error = $state('');
 
 	/** Importers with a form editor; the others are edited as JSON. */
-	const FORM_IMPORTERS = ['scalable', 'enablebanking'];
+	const FORM_IMPORTERS = ['scalable', 'enablebanking', 'n26'];
 	let jsonMode = $state(false);
 	/** Bumped to remount the form after the text changed from outside it (defaults, JSON). */
 	let formKey = $state(0);
@@ -58,8 +60,13 @@
 
 	onMount(async () => {
 		for (const importer of importers) {
-			const config = await loadImporterConfig<unknown>(importer.id);
-			if (config !== null) configs[importer.id] = config;
+			let config = await loadImporterConfig<unknown>(importer.id);
+			if (config !== null) {
+				// Legacy N26 fields are migrated on load, so the editor shows the current
+				// shape and the next save persists it (the import migrates on extract too).
+				if (importer.id === 'n26') config = migrateN26Config(config as N26Config);
+				configs[importer.id] = config;
+			}
 		}
 		try {
 			const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null');
@@ -215,6 +222,13 @@
 							{#key formKey}
 								<ScalableConfigForm
 									value={draftConfig<ScalableConfig>() ?? importer.defaultConfig}
+									onchange={(c) => (editorText = JSON.stringify(c, null, 2))}
+								/>
+							{/key}
+						{:else if !jsonMode && importer.id === 'n26'}
+							{#key formKey}
+								<N26ConfigForm
+									value={draftConfig<N26Config>() ?? (importer.defaultConfig as N26Config)}
 									onchange={(c) => (editorText = JSON.stringify(c, null, 2))}
 								/>
 							{/key}

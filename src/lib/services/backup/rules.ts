@@ -75,7 +75,8 @@ export const SHARED_RULES: Record<ValueOf<typeof SettingKeys>, 'plain'> = {
 	[SettingKeys.historySafety]: 'plain',
 	[SettingKeys.historyChanges]: 'plain',
 	[SettingKeys.historyDays]: 'plain',
-	[SettingKeys.historyLimit]: 'plain'
+	[SettingKeys.historyLimit]: 'plain',
+	[SettingKeys.accountResolutionDefaults]: 'plain'
 };
 
 /**

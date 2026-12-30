@@ -8,10 +8,10 @@
 import { Xact } from '#lib/data/model';
 import { Dec } from '#lib/utils/decimal';
 import type { ImportedXact } from '../types';
-import { fillTemplate } from '../templates';
+import { accountSymbol, fillTemplateOr } from '../templates';
+import { ibkrCashAccount, ibkrFieldDefaults } from './config';
 import type { CashEnv } from './cashTransactions';
 import { addDays, type FlexStatement } from './flexXml';
-import { accountSymbol } from '../templates';
 
 function assertion(
 	date: string,
@@ -37,7 +37,7 @@ export function balances(statement: FlexStatement, env: CashEnv): ImportedXact[]
 
 	for (const row of statement.cashReport) {
 		if (row.currency === 'BASE_SUMMARY') continue;
-		const account = fillTemplate(env.config.cashAccount, { currency: row.currency });
+		const account = ibkrCashAccount(env.config, env, row.currency);
 		result.push({
 			xact: assertion(addDays(row.toDate, 1), account, row.endingCash, row.currency),
 			details: [],
@@ -56,9 +56,11 @@ export function balances(statement: FlexStatement, env: CashEnv): ImportedXact[]
 			);
 		}
 		const bookSymbol = symbol as string;
-		const account = fillTemplate(env.config.stockAccount, {
-			symbol: accountSymbol(bookSymbol)
-		});
+		const account = fillTemplateOr(
+			env.config.stockAccount,
+			{ symbol: accountSymbol(bookSymbol), broker: env.config.brokerName },
+			ibkrFieldDefaults.stockAccount
+		);
 		const details: [string, string][] = row.isin ? [['ISIN', row.isin]] : [];
 		result.push({
 			xact: assertion(date, account, row.position, bookSymbol, unknown ? '!' : '*'),

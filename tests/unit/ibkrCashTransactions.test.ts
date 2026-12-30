@@ -5,6 +5,7 @@ import {
 	groomDividendDescription
 } from '../../src/lib/importers/ibkr/cashTransactions';
 import type { IbkrConfig } from '../../src/lib/importers/ibkr/config';
+import { ibkrBuiltInDefaults } from '../../src/lib/importers/ibkr/config';
 import { parseFlexQuery } from '../../src/lib/importers/ibkr/flexXml';
 import { SymbolMap, type SymbolEntry } from '../../src/lib/importers/symbols';
 import { canonicalize, readExpected, readFixture } from '../helpers/beancountExpected';
@@ -90,8 +91,8 @@ describe('IBKR cash transactions, other cases', () => {
 		expect(warnings).toEqual([]);
 		expect(canonical).toEqual(
 			[
-				'2025-01-15 * "OPI distribution" "(Mixed Income)"\n  Assets:Investments:IB:Cash-EUR 1.35 EUR\n  Income:Investments:Dividend:IB:EUR:OPI -1.35 EUR',
-				'2025-01-20 * "OPI distribution" "- REVERSAL (Mixed Income)"\n  Assets:Investments:IB:Cash-EUR -1.35 EUR\n  Income:Investments:Dividend:IB:EUR:OPI 1.35 EUR'
+				'2025-01-15 * "OPI distribution" "(Mixed Income)"\n  isin: US67623C1099\n  Assets:Investments:IB:Cash-EUR 1.35 EUR\n  Income:Investments:Dividend:IB:EUR:OPI -1.35 EUR',
+				'2025-01-20 * "OPI distribution" "- REVERSAL (Mixed Income)"\n  isin: US67623C1099\n  Assets:Investments:IB:Cash-EUR -1.35 EUR\n  Income:Investments:Dividend:IB:EUR:OPI 1.35 EUR'
 			].sort()
 		);
 	});
@@ -151,16 +152,16 @@ describe('IBKR cash transactions, other cases', () => {
 		]);
 	});
 
-	it('falls back to the ticker for an unknown symbol, flags it and warns', () => {
+	it('falls back to the ISIN for an unknown security, flags it and warns', () => {
 		const { imported, warnings } = run(
 			statement(
 				`<CashTransaction currency="USD" symbol="ZZZ" isin="US0000000000" reportDate="2025-01-15" amount="2" type="Dividends" description="ZZZ(US0000000000) CASH DIVIDEND USD 1 PER SHARE" />`
 			)
 		);
-		expect(imported[0].xact.payee).toBe('ZZZ distribution');
+		expect(imported[0].xact.payee).toBe('US0000000000 distribution');
 		expect(imported[0].xact.flag).toBe('!');
 		expect(warnings).toHaveLength(1);
-		expect(warnings[0]).toContain('Unknown symbol ZZZ');
+		expect(warnings[0]).toContain('US0000000000');
 	});
 
 	it('leaves a deposit on the placeholder account when no transfer account is configured', () => {
@@ -274,5 +275,200 @@ describe('IBKR distributions tagged as interest', () => {
 			'Income:Investments:Dividend:IB:USD:OPI'
 		);
 		expect(warnings).toHaveLength(1);
+	});
+});
+
+describe('IBKR review fixes (section 9)', () => {
+	const statement = (rows: string) =>
+		`<FlexQueryResponse><FlexStatements><FlexStatement accountId="A0001111" fromDate="2025-01-01" toDate="2025-01-31" whenGenerated="2025-02-01 00:00:00"><CashTransactions>${rows}</CashTransactions></FlexStatement></FlexStatements></FlexQueryResponse>`;
+
+	it('fills {broker} in deposits, fees and interest outside the resolver', () => {
+		const config: IbkrConfig = {
+			...CONFIG,
+			brokerName: 'IB',
+			cashAccount: 'Assets:Investments:{broker}:Cash-{currency}',
+			feesAccount: 'Expenses:{broker}:Fees',
+			brokerInterestAccount: 'Income:{broker}:Interest'
+		};
+		const { imported, warnings } = run(
+			statement(
+				`<CashTransaction currency="EUR" reportDate="2025-01-15" amount="10" type="Deposits/Withdrawals" />` +
+					`<CashTransaction currency="EUR" reportDate="2025-01-16" amount="-1" type="Other Fees" description="Market data Apr 2025" />` +
+					`<CashTransaction currency="EUR" reportDate="2025-01-17" amount="0.5" type="Broker Interest Received" description="EUR CREDIT INT" />`
+			),
+			config
+		);
+		expect(warnings).toEqual([]);
+		expect(imported[0].xact.postings[0].account).toBe('Assets:Investments:IB:Cash-EUR');
+		expect(imported[1].xact.postings.map((p) => p.account)).toEqual([
+			'Expenses:IB:Fees',
+			'Assets:Investments:IB:Cash-EUR'
+		]);
+		expect(imported[2].xact.postings.map((p) => p.account)).toEqual([
+			'Assets:Investments:IB:Cash-EUR',
+			'Income:IB:Interest'
+		]);
+	});
+
+	it('resolves a dual-listed ISIN through the holdings heuristic', () => {
+		// DGSE.MI and WTED.DE share IE00BQZJBM26; the row's ticker verifies neither.
+		const row = `<CashTransaction currency="EUR" symbol="VWO" isin="IE00BQZJBM26" reportDate="2025-01-15" amount="2" type="Dividends" description="VWO(IE00BQZJBM26) CASH DIVIDEND EUR 1 PER SHARE" />`;
+		const [stmt] = parseFlexQuery(statement(row));
+		const warnings: string[] = [];
+		const [imported] = cashTransactions(stmt.cashTransactions, {
+			config: CONFIG,
+			symbols: new SymbolMap(FUND_CODES),
+			openPositions: new Map([['WTED.DE', ['Assets:Investments:IB:Stocks:WTED-DE']]]),
+			accountRoot: 'Assets:Investments:IB',
+			warnings
+		});
+		expect(imported.xact.flag).toBe('*');
+		expect(imported.xact.payee).toBe('WTED.DE distribution');
+		expect(warnings).toEqual([]);
+	});
+
+	it('stays ambiguous for a dual-listed ISIN without position information', () => {
+		const row = `<CashTransaction currency="EUR" symbol="VWO" isin="IE00BQZJBM26" reportDate="2025-01-15" amount="2" type="Dividends" description="VWO(IE00BQZJBM26) CASH DIVIDEND EUR 1 PER SHARE" />`;
+		const { imported, warnings } = run(statement(row));
+		expect(imported[0].xact.flag).toBe('!');
+		expect(imported[0].xact.payee).toBe('DGSE.MI distribution');
+		expect(warnings[0]).toContain('DGSE.MI');
+		expect(warnings[0]).toContain('WTED.DE');
+	});
+
+	it('keeps the ! flag when a merged tax row has no resolving account', () => {
+		// No withholdingTaxAccount and no lower layer provides one.
+		const config: IbkrConfig = { ...CONFIG, withholdingTaxAccount: undefined };
+		const { imported, warnings } = run(
+			statement(
+				`<CashTransaction currency="USD" symbol="OPI" isin="US67623C1099" reportDate="2025-01-15" amount="1" type="Dividends" description="OPI(US67623C1099) CASH DIVIDEND USD 1 PER SHARE" />` +
+					`<CashTransaction currency="USD" symbol="OPI" isin="US67623C1099" reportDate="2025-01-15" amount="-0.15" type="Withholding Tax" description="OPI(US67623C1099) CASH DIVIDEND USD 1 PER SHARE - US TAX" />`
+			),
+			config
+		);
+		expect(imported).toHaveLength(1);
+		expect(imported[0].xact.flag).toBe('!');
+		expect(imported[0].xact.postings.some((p) => p.account === PLACEHOLDER_ACCOUNT)).toBe(true);
+		expect(warnings.some((w) => w.includes('withholding tax'))).toBe(true);
+	});
+
+	it('applies the common defaults at import when the config sets no templates', () => {
+		const config: IbkrConfig = {
+			...CONFIG,
+			brokerName: 'IB',
+			cashAccount: undefined,
+			distributionAccount: undefined
+		};
+		const [stmt] = parseFlexQuery(
+			statement(
+				`<CashTransaction currency="USD" symbol="OPI" isin="US67623C1099" reportDate="2025-01-15" amount="2" type="Dividends" description="OPI(US67623C1099) CASH DIVIDEND USD 1 PER SHARE" />`
+			)
+		);
+		const warnings: string[] = [];
+		const [imported] = cashTransactions(stmt.cashTransactions, {
+			config,
+			symbols: new SymbolMap(FUND_CODES),
+			commonDefaults: {
+				cash: 'Assets:Investments:{broker}:Cash-{currency}',
+				distribution: 'Income:Dividends:{broker}:{symbol}'
+			},
+			builtInDefaults: {
+				cash: 'Assets:Broker:Cash-{currency}',
+				distribution: 'Income:Broker:{symbol}'
+			},
+			warnings
+		});
+		// The common defaults win over the built-in defaults.
+		expect(imported.xact.postings.map((p) => p.account)).toEqual([
+			'Assets:Investments:IB:Cash-USD',
+			'Income:Dividends:IB:OPI'
+		]);
+		expect(warnings).toEqual([]);
+	});
+
+	it('falls back to the built-in defaults when no override or common default exists', () => {
+		const config: IbkrConfig = {
+			...CONFIG,
+			cashAccount: undefined,
+			distributionAccount: undefined
+		};
+		const [stmt] = parseFlexQuery(
+			statement(
+				`<CashTransaction currency="USD" symbol="OPI" isin="US67623C1099" reportDate="2025-01-15" amount="2" type="Dividends" description="OPI(US67623C1099) CASH DIVIDEND USD 1 PER SHARE" />`
+			)
+		);
+		const warnings: string[] = [];
+		const [imported] = cashTransactions(stmt.cashTransactions, {
+			config: { ...config, brokerName: 'IB' },
+			symbols: new SymbolMap(FUND_CODES),
+			builtInDefaults: {
+				cash: 'Assets:Investments:IB:Cash-{currency}',
+				distribution: 'Income:Investments:Dividend:IB:{symbol}'
+			},
+			warnings
+		});
+		expect(imported.xact.postings.map((p) => p.account)).toEqual([
+			'Assets:Investments:IB:Cash-USD',
+			'Income:Investments:Dividend:IB:OPI'
+		]);
+	});
+
+	it('books non-distribution rows on the common cash default, same as distributions', () => {
+		// Re-review N2 / task 9.18: with a common cash default and no config
+		// cashAccount, deposits, fees, interest and distributions must all book
+		// on the same account (balance assertions keep passing).
+		const config: IbkrConfig = { ...CONFIG, cashAccount: undefined, brokerName: 'IB' };
+		const [stmt] = parseFlexQuery(
+			statement(
+				`<CashTransaction currency="EUR" reportDate="2025-01-15" amount="10" type="Deposits/Withdrawals" />` +
+					`<CashTransaction currency="EUR" reportDate="2025-01-16" amount="-1" type="Other Fees" description="Market data Apr 2025" />` +
+					`<CashTransaction currency="EUR" reportDate="2025-01-17" amount="0.5" type="Broker Interest Received" description="EUR CREDIT INT" />` +
+					`<CashTransaction currency="EUR" symbol="OPI" isin="US67623C1099" reportDate="2025-01-18" amount="2" type="Dividends" description="OPI(US67623C1099) CASH DIVIDEND EUR 1 PER SHARE" />`
+			)
+		);
+		const warnings: string[] = [];
+		const imported = cashTransactions(stmt.cashTransactions, {
+			config,
+			symbols: new SymbolMap(FUND_CODES),
+			commonDefaults: { cash: 'Assets:Cash:{broker}:{currency}' },
+			builtInDefaults: ibkrBuiltInDefaults,
+			warnings
+		});
+		expect(warnings).toEqual([]);
+		expect(imported).toHaveLength(4);
+		for (const i of imported) {
+			expect(i.xact.postings.some((p) => p.account === 'Assets:Cash:IB:EUR')).toBe(true);
+		}
+	});
+
+	it('never leaves {broker} literal outside the resolver: unfillable templates fall back', () => {
+		// Re-review N4 / task 9.20: without a broker name, a {broker} template
+		// falls through to the next layer (cash) or the shipped default (fees,
+		// interest) instead of booking a literal placeholder.
+		const config: IbkrConfig = {
+			...CONFIG,
+			cashAccount: 'Assets:Investments:{broker}:Cash-{currency}',
+			feesAccount: 'Expenses:{broker}:Fees',
+			brokerInterestAccount: 'Income:{broker}:Interest'
+		};
+		const { imported, warnings } = run(
+			statement(
+				`<CashTransaction currency="EUR" reportDate="2025-01-15" amount="10" type="Deposits/Withdrawals" />` +
+					`<CashTransaction currency="EUR" reportDate="2025-01-16" amount="-1" type="Other Fees" description="Market data Apr 2025" />` +
+					`<CashTransaction currency="EUR" reportDate="2025-01-17" amount="0.5" type="Broker Interest Received" description="EUR CREDIT INT" />`
+			),
+			config
+		);
+		expect(warnings).toEqual([]);
+		for (const i of imported) {
+			for (const p of i.xact.postings) {
+				expect(p.account).not.toContain('{');
+			}
+		}
+		// The cash leg falls through to the built-in default.
+		expect(imported[0].xact.postings[0].account).toBe('Assets:Investments:IB:Cash-EUR');
+		// The explicit fields fall back to their shipped defaults.
+		expect(imported[1].xact.postings[0].account).toBe('Expenses:Investments:IB:Fees');
+		expect(imported[2].xact.postings[1].account).toBe('Income:Investments:Interest:IB');
 	});
 });

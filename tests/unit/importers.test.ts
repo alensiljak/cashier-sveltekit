@@ -4,6 +4,9 @@ import { identifyImporter } from '../../src/lib/importers';
 import { n26Importer } from '../../src/lib/importers/n26';
 import { allRules, replaceRule, withRules, type RuleConfig } from '../../src/lib/importers/rules';
 import { Posting, Xact } from '../../src/lib/data/model';
+import { ibkrImporter } from '../../src/lib/importers/ibkr/ibkr';
+import type { IbkrConfig } from '../../src/lib/importers/ibkr/config';
+import { scalableImporter } from '../../src/lib/importers/scalable/scalable';
 
 const HEADER =
 	'"Booking Date","Value Date","Partner Name","Partner Iban",Type,"Payment Reference","Account Name","Amount (EUR)","Original Amount","Original Currency","Exchange Rate"';
@@ -63,7 +66,8 @@ describe('n26 importer', () => {
 		]);
 	});
 
-	it('falls back to the ISIN for a dual-listed security', () => {
+	it('flags a dual-listed security as ambiguous, books the first candidate and warns', () => {
+		const warnings: string[] = [];
 		const [, dividend] = n26Importer.extract(
 			csv,
 			{ account: ACCOUNT },
@@ -71,14 +75,19 @@ describe('n26 importer', () => {
 				symbolIsins: [
 					['VWRL', 'IE00BZ163M45'],
 					['VWRL.DE', 'IE00BZ163M45']
-				]
+				],
+				warnings
 			}
 		);
-		expect(dividend.xact.payee).toBe('IE00BZ163M45 distribution');
+		expect(dividend.xact.payee).toBe('VWRL distribution');
+		expect(dividend.xact.flag).toBe('!');
 		expect(dividend.xact.postings.map((p) => p.account)).toEqual([
 			ACCOUNT,
-			'Income:Dividends:IE00BZ163M45'
+			'Income:Dividends:VWRL'
 		]);
+		expect(warnings).toHaveLength(1);
+		expect(warnings[0]).toContain('VWRL');
+		expect(warnings[0]).toContain('VWRL.DE');
 	});
 
 	it('reads the older payeeRenames / categories lists as rules', () => {
@@ -264,5 +273,201 @@ describe('matchWithExisting', () => {
 			results: [],
 			unmatchedExisting: []
 		});
+	});
+});
+
+describe('n26 importer, review fixes (section 9)', () => {
+	const DIVIDEND_CSV = [
+		HEADER,
+		'2026-09-03,2026-09-03,"Equities Settlement account",DE36,"Credit Transfer","N26 cash dividend transaction - transaction ID x - ISIN IE00BZ163M45",Card,2.04,,,'
+	].join('\n');
+
+	it('resolves a dual-listed ISIN through the holdings heuristic', () => {
+		const warnings: string[] = [];
+		const [dividend] = n26Importer.extract(
+			DIVIDEND_CSV,
+			{ account: ACCOUNT, brokerName: 'N26' },
+			{
+				symbolIsins: [
+					['VWRL', 'IE00BZ163M45'],
+					['VWRL.DE', 'IE00BZ163M45']
+				],
+				openPositions: new Map([['VWRL.DE', ['Assets:Investments:N26:VWRL-DE']]]),
+				warnings
+			}
+		);
+		expect(dividend.xact.payee).toBe('VWRL.DE distribution');
+		expect(dividend.xact.flag).toBe('*');
+		expect(warnings).toEqual([]);
+	});
+
+	it('routes an interest-tagged security to the interest account', () => {
+		const [dividend] = n26Importer.extract(
+			DIVIDEND_CSV,
+			{ account: ACCOUNT, interestAccount: 'Income:Interest:N26:{symbol}' },
+			{
+				isinToSymbol: { IE00BZ163M45: 'VWRL' },
+				distributionKinds: { VWRL: 'interest' }
+			}
+		);
+		expect(dividend.xact.postings.map((p) => p.account)).toEqual([
+			ACCOUNT,
+			'Income:Interest:N26:VWRL'
+		]);
+	});
+
+	it('books the cash leg on the bank account even when cashAccount is set (dedup stays consistent)', () => {
+		const config = {
+			account: ACCOUNT,
+			cashAccount: 'Assets:Other:Cash',
+			isinToSymbol: { IE00BZ163M45: 'VWRL' }
+		};
+		const [dividend] = n26Importer.extract(DIVIDEND_CSV, config);
+		expect(dividend.xact.postings[0].account).toBe(ACCOUNT);
+		// Duplicate detection matches on the same account the rows book on.
+		expect(n26Importer.account(config)).toBe(ACCOUNT);
+	});
+
+	it('still honors the legacy dividendAccount as an override', () => {
+		const [dividend] = n26Importer.extract(DIVIDEND_CSV, {
+			account: ACCOUNT,
+			dividendAccount: 'Income:Legacy:{symbol}',
+			isinToSymbol: { IE00BZ163M45: 'VWRL' }
+		});
+		expect(dividend.xact.postings.map((p) => p.account)).toEqual([ACCOUNT, 'Income:Legacy:VWRL']);
+	});
+
+	it('applies the common defaults at import, over the built-in default', () => {
+		const [dividend] = n26Importer.extract(
+			DIVIDEND_CSV,
+			{ account: ACCOUNT, isinToSymbol: { IE00BZ163M45: 'VWRL' } },
+			{ commonDefaults: { distribution: 'Income:Common:{symbol}' } }
+		);
+		expect(dividend.xact.postings.map((p) => p.account)).toEqual([ACCOUNT, 'Income:Common:VWRL']);
+	});
+
+	it('falls back to the built-in distribution default when nothing else applies', () => {
+		const [dividend] = n26Importer.extract(DIVIDEND_CSV, {
+			account: ACCOUNT,
+			isinToSymbol: { IE00BZ163M45: 'VWRL' }
+		});
+		expect(dividend.xact.postings.map((p) => p.account)).toEqual([
+			ACCOUNT,
+			'Income:Dividends:VWRL'
+		]);
+	});
+});
+
+describe('default configs seed no built-in templates (re-review N3 / task 9.19)', () => {
+	const SHARED_ROLE_FIELDS = [
+		'cashAccount',
+		'distributionAccount',
+		'interestAccount',
+		'withholdingTaxAccount',
+		'distributionPayee'
+	] as const;
+
+	it('the IBKR defaultConfig holds no shared-role templates', () => {
+		const config = ibkrImporter.defaultConfig as unknown as Record<string, unknown>;
+		for (const field of SHARED_ROLE_FIELDS) {
+			expect(config[field], field).toBeUndefined();
+		}
+		// The provider-specific fields keep their shipped defaults.
+		expect(config.stockAccount).toBe('Assets:Investments:IB:Stocks:{symbol}');
+		expect(config.feesAccount).toBe('Expenses:Investments:IB:Fees');
+	});
+
+	it('the Scalable defaultConfig holds no shared-role templates', () => {
+		const config = scalableImporter.defaultConfig as unknown as Record<string, unknown>;
+		for (const field of SHARED_ROLE_FIELDS) {
+			expect(config[field], field).toBeUndefined();
+		}
+	});
+});
+
+describe('ibkr importer, layered cash resolution (round-3 test gaps, task 10.4)', () => {
+	/** A config with no shared-role templates: only the provider-specific fields. */
+	const baseConfig = (over: Partial<IbkrConfig> = {}): IbkrConfig => ({
+		stockAccount: 'Assets:Investments:IB:Stocks:{symbol}',
+		capitalGainAccount: 'Income:Investments:CapitalGain:IB',
+		brokerInterestAccount: 'Income:Investments:Interest:IB',
+		feesAccount: 'Expenses:Investments:IB:Fees',
+		transferAccounts: { EUR: 'Assets:Bank-Accounts:N26' },
+		...over
+	});
+
+	const xactOn = (account: string): Xact => {
+		const x = new Xact();
+		x.date = '2025-01-15';
+		const p = new Posting();
+		p.account = account;
+		p.amount = 1;
+		p.currency = 'EUR';
+		x.postings.push(p);
+		return x;
+	};
+
+	it('account() resolves the cash account through the common defaults', () => {
+		// No config cashAccount: the common default wins over the built-in one.
+		expect(
+			ibkrImporter.account(baseConfig({ brokerName: 'IB' }), {
+				commonDefaults: { cash: 'Assets:Cash:{broker}:{currency}' }
+			})
+		).toBe('Assets:Cash:IB:EUR');
+	});
+
+	it('account() falls through to the built-in default when the broker name is unset', () => {
+		// The common default's {broker} cannot be filled; no literal placeholder.
+		expect(
+			ibkrImporter.account(baseConfig(), {
+				commonDefaults: { cash: 'Assets:Cash:{broker}:{currency}' }
+			})
+		).toBe('Assets:Investments:IB:Cash-EUR');
+	});
+
+	it('isRelevant follows the common cash default', () => {
+		const config = baseConfig({ brokerName: 'IB' });
+		const ctx = { commonDefaults: { cash: 'Assets:Cash:{broker}:{currency}' } };
+		expect(ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Cash:IB:EUR'), ctx)).toBe(true);
+		// The built-in cash account is no longer relevant: booking moved.
+		expect(
+			ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Investments:IB:Cash-EUR'), ctx)
+		).toBe(false);
+	});
+
+	it('isRelevant falls back to the built-in cash template when the broker name is unset', () => {
+		const config = baseConfig();
+		const ctx = { commonDefaults: { cash: 'Assets:Cash:{broker}:{currency}' } };
+		expect(
+			ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Investments:IB:Cash-EUR'), ctx)
+		).toBe(true);
+		expect(ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Cash:IB:EUR'), ctx)).toBe(false);
+		// No literal {broker} prefix and no empty prefix that would match everything.
+		expect(ibkrImporter.dedup!.isRelevant(config, xactOn('Assets:Other:Whatever'), ctx)).toBe(
+			false
+		);
+	});
+
+	it('books trades and balance assertions on the common cash default, same as the cash rows', () => {
+		// Through the importer's extract path: the layers must reach trades and
+		// balances too, or they book and assert on a different account than the
+		// cash rows (re-review N2 / task 9.18).
+		const xml =
+			`<FlexQueryResponse><FlexStatements><FlexStatement accountId="A0001111" fromDate="2025-01-01" toDate="2025-01-31" whenGenerated="2025-02-01 00:00:00">` +
+			`<Trades><Trade currency="USD" symbol="PFXF" isin="US92189F4292" dateTime="2025-06-06 10:00:00" transactionType="ExchTrade" quantity="1" tradePrice="10" netCash="-10" buySell="BUY" openCloseIndicator="O" /></Trades>` +
+			`<CashReport><CashReportCurrency currency="USD" toDate="2025-01-31" startingCash="0" startingCashSec="0" startingCashCom="0" endingCash="100" endingCashSec="100" endingCashCom="0" slbNetCash="100" slbNetCashSec="100" slbNetCashCom="0" /></CashReport>` +
+			`</FlexStatement></FlexStatements></FlexQueryResponse>`;
+		const warnings: string[] = [];
+		const imported = ibkrImporter.extract(xml, baseConfig({ brokerName: 'IB' }), {
+			symbolIsins: [['PFXF', 'US92189F4292']],
+			commonDefaults: { cash: 'Assets:Cash:{broker}:{currency}' },
+			warnings
+		});
+		const buy = imported.find((i) => i.xact.payee === 'Buy PFXF');
+		expect(buy).toBeDefined();
+		expect(buy!.xact.postings.map((p) => p.account)).toContain('Assets:Cash:IB:USD');
+		const assertion = imported.find((i) => i.xact.balanceAssertion);
+		expect(assertion?.xact.balanceAssertion?.account).toBe('Assets:Cash:IB:USD');
+		expect(warnings).toEqual([]);
 	});
 });

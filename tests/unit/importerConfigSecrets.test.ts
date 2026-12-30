@@ -17,6 +17,7 @@ type Fields<T> = Record<keyof T, true>;
 
 const FIELDS: Record<string, Record<string, true>> = {
 	ibkr: {
+		brokerName: true,
 		cashAccount: true,
 		stockAccount: true,
 		distributionAccount: true,
@@ -35,6 +36,13 @@ const FIELDS: Record<string, Record<string, true>> = {
 		currency: true,
 		defaultIncome: true,
 		defaultExpense: true,
+		brokerName: true,
+		cashAccount: true,
+		distributionAccount: true,
+		interestAccount: true,
+		withholdingTaxAccount: true,
+		distributionPayee: true,
+		symbols: true,
 		dividendAccount: true,
 		dividendPayee: true,
 		isinToSymbol: true,
@@ -44,9 +52,11 @@ const FIELDS: Record<string, Record<string, true>> = {
 	} satisfies Fields<N26Config>,
 	scalable: {
 		portfolioId: true,
+		brokerName: true,
 		cashAccount: true,
 		distributionAccount: true,
 		interestAccount: true,
+		withholdingTaxAccount: true,
 		distributionPayee: true,
 		symbols: true
 	} satisfies Fields<ScalableConfig>,

@@ -4,25 +4,24 @@
  *
  * Ported from the Python importer. Differences, on purpose:
  * - all distributions are income (no separate interest account);
- * - an unknown symbol falls back to the ticker, flags the transaction `!` and warns, instead of
- *   raising;
+ * - an unknown security falls back to the ISIN (a row without one to its ticker),
+ *   flags the transaction `!` and warns, instead of raising — the unified
+ *   distribution-resolution rule;
  * - an unrecognized row type creates nothing and warns;
  * - the date of a withholding-tax reversal is kept as transaction metadata `tax-reversal-date`.
+ * - distributions carry the `isin` metadata (the unified stamping rule); previously
+ *   IBKR kept the ISIN in the review details only.
  */
 import { Posting, Xact } from '#lib/data/model';
 import { Dec } from '#lib/utils/decimal';
 import { PLACEHOLDER_ACCOUNT } from '#lib/utils/xactUtils';
-import {
-	distributionPayee,
-	incomeAccountTemplate,
-	isInterestDistribution,
-	resolveBookSymbol
-} from '../distribution';
+import type { AccountRole } from '#lib/accountResolution/resolution';
+import type { CommonDefaults } from '#lib/accountResolution/defaults';
+import { resolveDistribution } from '../distribution';
 import type { ImportedXact } from '../types';
-import { fillTemplate } from '../templates';
-import type { IbkrConfig } from './config';
+import { fillTemplateOr } from '../templates';
+import { ibkrCashAccount, ibkrFieldDefaults, type IbkrConfig } from './config';
 import { isoDate, type CashTransactionRow } from './flexXml';
-import { accountSymbol } from '../templates';
 import type { SymbolMap } from '../symbols';
 
 const TYPE = {
@@ -41,6 +40,16 @@ export interface CashEnv {
 	symbols: SymbolMap;
 	/** Book symbol -> `distribution` metadata of its commodity. */
 	distributionKinds?: Record<string, string>;
+	/** Commodity symbol -> accounts with an open position (holdings heuristic). */
+	openPositions?: Map<string, string[]>;
+	/** The broker's root account, scoping the holdings heuristic. */
+	accountRoot?: string;
+	/** The common account-resolution defaults (middle resolution layer). */
+	commonDefaults?: CommonDefaults;
+	/** The provider's built-in default templates (layer below the common defaults). */
+	builtInDefaults?: Partial<Record<AccountRole, string>>;
+	/** The open account names, for existence checking of resolved accounts. */
+	accountNames?: string[];
 	warnings: string[];
 }
 
@@ -63,6 +72,8 @@ interface Draft {
 	/** Set on dividends and withholding tax, which are merged per (date, payee, kind). */
 	merge?: { kind: string; isDividend: boolean };
 	reversalDates: string[];
+	/** Transaction metadata from the shared mapping (e.g. the isin stamp). */
+	meta: Record<string, string>;
 }
 
 function posting(account: string, amount: Dec, currency: string, reversal?: boolean): DraftPosting {
@@ -70,7 +81,7 @@ function posting(account: string, amount: Dec, currency: string, reversal?: bool
 }
 
 function cashAccount(env: CashEnv, currency: string): string {
-	return fillTemplate(env.config.cashAccount, { currency });
+	return ibkrCashAccount(env.config, env, currency);
 }
 
 /** The description of a dividend row without the leading `SYMBOL(ISIN) CASH DIVIDEND `. */
@@ -95,7 +106,8 @@ function baseDraft(row: CashTransactionRow, payee: string, note: string): Draft 
 		postings: [],
 		details,
 		matchText: [payee, note].filter(Boolean),
-		reversalDates: []
+		reversalDates: [],
+		meta: {}
 	};
 }
 
@@ -124,7 +136,11 @@ function brokerInterest(row: CashTransactionRow, env: CashEnv): Draft {
 	draft.postings = [
 		posting(cashAccount(env, row.currency), amount, row.currency),
 		posting(
-			fillTemplate(env.config.brokerInterestAccount, { currency: row.currency }),
+			fillTemplateOr(
+				env.config.brokerInterestAccount,
+				{ currency: row.currency, broker: env.config.brokerName },
+				ibkrFieldDefaults.brokerInterestAccount
+			),
 			amount.neg(),
 			row.currency
 		)
@@ -140,7 +156,11 @@ function fee(row: CashTransactionRow, env: CashEnv): Draft {
 	const draft = baseDraft(row, 'IB Commission Adjustment', note);
 	draft.postings = [
 		posting(
-			fillTemplate(env.config.feesAccount, { currency: row.currency }),
+			fillTemplateOr(
+				env.config.feesAccount,
+				{ currency: row.currency, broker: env.config.brokerName },
+				ibkrFieldDefaults.feesAccount
+			),
 			amount.neg(),
 			row.currency
 		),
@@ -153,38 +173,30 @@ function distribution(row: CashTransactionRow, env: CashEnv): Draft {
 	const amount = Dec.parse(row.amount);
 	const isTax = row.type === TYPE.withholdingTax;
 
-	const resolved = resolveBookSymbol(row, env);
-	const unknown = resolved === undefined;
-	if (unknown) {
-		env.warnings.push(
-			`Unknown symbol ${row.symbol ?? '?'} (ISIN ${row.isin ?? '?'}) on ${row.reportDate}: add the ISIN to the commodity in the book, or to the importer's symbols.`
-		);
-	}
-	const bookSymbol = resolved ?? row.symbol ?? row.isin ?? 'UNKNOWN';
-	const draft = baseDraft(
-		row,
-		distributionPayee(bookSymbol, env.config.distributionPayee),
-		groomDividendDescription(row.description)
+	// The shared pipeline: symbol resolution, unknown/ambiguous handling with the
+	// unified warnings, flag, payee, account derivation and the isin metadata.
+	// Tax rows book on the withholding tax account via incomeRole; IBKR keeps
+	// their merging into the dividend below.
+	const result = resolveDistribution(
+		{
+			isin: row.isin,
+			symbol: row.symbol,
+			amount: amount.toNumber(),
+			currency: row.currency,
+			date: isoDate(row.reportDate),
+			note: groomDividendDescription(row.description),
+			incomeRole: isTax ? 'withholdingTax' : undefined
+		},
+		env.config,
+		env,
+		env.warnings
 	);
-	if (unknown) draft.flag = '!';
-	if (row.isin) draft.details.push(['ISIN', row.isin]);
-	draft.matchText.unshift(bookSymbol);
 
-	const isInterest = isInterestDistribution(bookSymbol, env);
-	if (isInterest && !isTax && !env.config.interestAccount) {
-		const message = `${bookSymbol} is tagged distribution: interest, but the config has no interest account; booked on the distribution account.`;
-		if (!env.warnings.includes(message)) env.warnings.push(message);
-	}
-	const incomeTemplate = incomeAccountTemplate(bookSymbol, env.config, env);
-	const account = isTax
-		? fillTemplate(env.config.withholdingTaxAccount, {
-				currency: row.currency,
-				symbol: accountSymbol(bookSymbol)
-			})
-		: fillTemplate(incomeTemplate, {
-				currency: row.currency,
-				symbol: accountSymbol(bookSymbol)
-			});
+	const draft = baseDraft(row, result.xact.payee ?? '', result.xact.note ?? '');
+	draft.flag = result.xact.flag ?? '*';
+	draft.meta = { ...result.xact.meta };
+	if (row.isin) draft.details.push(['ISIN', row.isin]);
+	draft.matchText.unshift(result.symbol);
 
 	// Tax is merged with regular dividends, so the kind of a tax row is "Dividends".
 	// A tax refund (positive amount) is the base of a merged group, as a dividend would be.
@@ -193,10 +205,9 @@ function distribution(row: CashTransactionRow, env: CashEnv): Draft {
 		kind: isTax ? TYPE.dividend : row.type,
 		isDividend: !isTax || reversal
 	};
-	draft.postings = [
-		posting(cashAccount(env, row.currency), amount, row.currency),
-		posting(account, amount.neg(), row.currency, reversal)
-	];
+	draft.postings = result.xact.postings.map((p, i) =>
+		posting(p.account, Dec.parse(String(p.amount ?? 0)), p.currency, reversal && i === 1)
+	);
 	if (reversal && row.dateTime) draft.reversalDates.push(isoDate(row.dateTime));
 	return draft;
 }
@@ -222,6 +233,9 @@ function mergeDistributions(drafts: Draft[]): Draft[] {
 
 		for (const other of group) {
 			if (other === base) continue;
+			// A merged tax row keeps its `!` flag (e.g. an unresolved tax account):
+			// merging must not clear it and hide the placeholder posting.
+			if (other.flag === '!') base.flag = '!';
 			base.postings.push(...other.postings);
 			base.reversalDates.push(...other.reversalDates);
 			for (const detail of other.details) {
@@ -255,6 +269,7 @@ function toImported(draft: Draft): ImportedXact {
 	xact.payee = draft.payee;
 	xact.note = draft.note;
 	xact.flag = draft.flag;
+	Object.assign(xact.meta, draft.meta);
 	const dates = [...new Set(draft.reversalDates)];
 	if (dates.length > 0) xact.meta['tax-reversal-date'] = dates.join(', ');
 	xact.postings = draft.postings.map((p) => {

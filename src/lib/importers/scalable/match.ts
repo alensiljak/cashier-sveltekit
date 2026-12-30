@@ -9,9 +9,10 @@
  * already claimed (passed in as `excludeIds`).
  */
 import { findRecordedByMeta, findRecordedDistribution, type RecordedMatch } from '../existing';
-import { fillTemplate } from '../templates';
+import { resolveCashAccount } from '../distribution';
+import type { CommonDefaults } from '#lib/accountResolution/defaults';
 import type { ScTransactionDetails } from './api';
-import { accountTemplates, type ScalableConfig } from './config';
+import { scalableBuiltInDefaults, type ScalableConfig } from './config';
 import { META_SCALABLE_ID, settlementDate } from './records';
 
 /** The exact id is unique, so its search net is wide; the date only bounds the query. */
@@ -27,6 +28,15 @@ export interface MatchOptions {
 	windowDays?: number;
 	/** Recorded transaction ids other rows already claimed; skipped by the fallback. */
 	excludeIds?: Set<number>;
+	/**
+	 * The common account-resolution defaults (the middle resolution layer), so the
+	 * fallback looks up the same cash account the mapping books on.
+	 */
+	commonDefaults?: CommonDefaults;
+	/** The open account names, for the heuristic layer of the cash resolution. */
+	accountNames?: string[];
+	/** The broker root, scoping the cash heuristic. */
+	accountRoot?: string;
 }
 
 /** ISO date `days` before/after `iso` (UTC arithmetic). */
@@ -40,7 +50,8 @@ function shiftIsoDate(iso: string, days: number): string {
  * Searches the recorded ledger (book files and working set) for the transaction
  * this distribution record duplicates. Exact match on the stamped Scalable id
  * first; when that misses, the ISIN + amount + currency + date-window fallback
- * on the configured cash account.
+ * on the cash account resolved through the shared layers (see
+ * `resolveCashAccount`), the same account the mapping books on.
  */
 export async function matchDistribution(
 	details: ScTransactionDetails,
@@ -66,8 +77,19 @@ export async function matchDistribution(
 	const currency = t.currency;
 	if (!isin || !Number.isFinite(amount) || !currency) return { status: 'none' };
 
-	const templates = accountTemplates(config);
-	const account = fillTemplate(templates.cashAccount, { currency });
+	// The same layered cash resolution the mapping books on (config override,
+	// common defaults, built-in default): dedup must look where booking goes.
+	const account = resolveCashAccount(
+		config,
+		{
+			commonDefaults: options.commonDefaults,
+			builtInDefaults: scalableBuiltInDefaults,
+			accountNames: options.accountNames,
+			accountRoot: options.accountRoot
+		},
+		currency
+	);
+	if (!account) return { status: 'none' };
 	const loose = await findRecordedDistribution({
 		isin,
 		account,

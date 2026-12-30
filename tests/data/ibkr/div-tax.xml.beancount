@@ -3,6 +3,7 @@
 ;; Name: div-tax.xml
 
 2025-02-20 * "OPI distribution" ""
+  isin: US67623C1099
   Assets:Investments:IB:Cash-USD           0.44 USD
   Income:Investments:Dividend:IB:USD:OPI  -0.52 USD
   Expenses:Investments:IB:WithholdingTax   0.08 USD

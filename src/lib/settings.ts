@@ -135,7 +135,10 @@ export const SettingKeys = {
 	historyChanges: 'history.changes',
 	historyDays: 'history.days',
 	// How many snapshots each device keeps, apart from those marked Keep.
-	historyLimit: 'history.limit'
+	historyLimit: 'history.limit',
+	// Common account-resolution defaults: account role -> template, shared by all
+	// providers (see lib/accountResolution/defaults.ts). Templates only, no secrets.
+	accountResolutionDefaults: 'accountResolution.defaults'
 } as const;
 
 /**

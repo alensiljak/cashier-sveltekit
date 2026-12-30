@@ -10,6 +10,7 @@
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import { loadImporterConfig, saveImporterConfig } from '#lib/importers/config';
 	import type { ScalableConfig } from '#lib/importers/scalable/config';
+	import { scalableBuiltInDefaults } from '#lib/importers/scalable/config';
 	import { loadAuth, ScalableAuth } from '#lib/importers/scalable/auth';
 	import { McpClient, McpError } from '#lib/importers/scalable/mcp';
 	import {
@@ -41,8 +42,9 @@
 		missingAccounts
 	} from '#lib/importers/existing';
 	import { matchDistribution, type MatchResult } from '#lib/importers/scalable/match';
+	import { brokerAccountRoot, layeredCashTemplate } from '#lib/importers/distribution';
+	import { loadCommonDefaults, type CommonDefaults } from '#lib/accountResolution/defaults';
 	import {
-		brokerAccountRoot,
 		isImportableDistribution,
 		mapDistribution,
 		scalableSymbolMap,
@@ -184,9 +186,7 @@
 				const d = detailsOf(t.id);
 				if (!d || !isImportableDistribution(d)) continue;
 				try {
-					matchResults[t.id] = await matchDistribution(d, mappingEnv.config, {
-						excludeIds: claimedIds(t.id)
-					});
+					matchResults[t.id] = await matchDistribution(d, mappingEnv.config, matchOptions(t.id));
 				} catch {
 					// Leave unmatched; the user can retry from the row icon.
 				}
@@ -216,19 +216,40 @@
 	async function loadBookContext() {
 		try {
 			const [pairs, kinds] = await Promise.all([loadSymbolIsins(), loadDistributionKinds()]);
-			// The holdings heuristic is an enhancement: mapping still works without it.
+			// The holdings heuristic and the lower resolution layers are enhancements:
+			// mapping still works without them.
 			let positions: Map<string, string[]> | undefined;
 			try {
 				positions = await loadOpenPositions();
 			} catch {
 				positions = undefined;
 			}
+			let defaults: CommonDefaults | undefined;
+			try {
+				defaults = await loadCommonDefaults();
+			} catch {
+				defaults = undefined;
+			}
+			let names: string[] | undefined;
+			try {
+				names = [...(await loadOpenAccountNames())];
+			} catch {
+				names = undefined;
+			}
 			mappingEnv = {
 				config,
 				symbols: scalableSymbolMap(pairs, config),
 				distributionKinds: kinds,
 				openPositions: positions,
-				accountRoot: brokerAccountRoot(config),
+				accountRoot: brokerAccountRoot(
+					config.brokerName,
+					layeredCashTemplate(config, {
+						commonDefaults: defaults,
+						builtInDefaults: scalableBuiltInDefaults
+					})
+				),
+				commonDefaults: defaults,
+				accountNames: names,
 				warnings: []
 			};
 			bookContextFailed = false;
@@ -285,15 +306,26 @@
 		return ids;
 	}
 
+	/**
+	 * The match options: the ids other rows claimed, plus the resolution layers,
+	 * so the fallback looks up the same cash account the mapping books on.
+	 */
+	function matchOptions(exceptId: string) {
+		return {
+			excludeIds: claimedIds(exceptId),
+			commonDefaults: mappingEnv?.commonDefaults,
+			accountNames: mappingEnv?.accountNames,
+			accountRoot: mappingEnv?.accountRoot
+		};
+	}
+
 	async function runMatch(tx: ScTransaction) {
 		const d = detailsOf(tx.id);
 		if (!d || !mappingEnv) return;
 		matchBusy = tx.id;
 		actionError = '';
 		try {
-			matchResults[tx.id] = await matchDistribution(d, mappingEnv.config, {
-				excludeIds: claimedIds(tx.id)
-			});
+			matchResults[tx.id] = await matchDistribution(d, mappingEnv.config, matchOptions(tx.id));
 		} catch (e) {
 			actionError = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -320,9 +352,7 @@
 		actionError = '';
 		matchBusy = tx.id;
 		try {
-			const result = await matchDistribution(d, mappingEnv.config, {
-				excludeIds: claimedIds(tx.id)
-			});
+			const result = await matchDistribution(d, mappingEnv.config, matchOptions(tx.id));
 			matchResults[tx.id] = result;
 			if (result.status === 'exact') {
 				actionError = 'Already recorded — Create cancelled. Tap the matched badge to see it.';

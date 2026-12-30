@@ -11,11 +11,14 @@
 		loadExistingXacts,
 		loadFullXact,
 		loadIsinSymbols,
+		loadOpenAccountNames,
+		loadOpenPositions,
 		loadSymbolIsins
 	} from './existing';
+	import { loadCommonDefaults, type CommonDefaults } from '#lib/accountResolution/defaults';
 	import { clearPendingImport, loadPendingImport, saveSelection, saveView } from './pendingImport';
 	import { getXactStore } from '#lib/storage/xactStoreRegistry';
-	import type { Importer } from './types';
+	import type { Importer, ImportContext } from './types';
 	import type { Xact } from '#lib/data/model';
 
 	interface Props {
@@ -57,6 +60,9 @@
 	let isinToSymbol: Record<string, string> = {};
 	let symbolIsinsCache: [string, string][] = [];
 	let distributionKinds: Record<string, string> = {};
+	let openPositions: Map<string, string[]> | undefined = undefined;
+	let commonDefaults: CommonDefaults | undefined = undefined;
+	let accountNames: string[] | undefined = undefined;
 	/** Records the importer skipped or could not fully handle. */
 	let warnings = $state<string[]>([]);
 
@@ -101,19 +107,40 @@
 			} catch {
 				// Already warned above.
 			}
+			try {
+				openPositions = await loadOpenPositions();
+			} catch {
+				// Already warned above.
+			}
+			try {
+				commonDefaults = await loadCommonDefaults();
+			} catch {
+				// Settings unavailable: resolution shows provider overrides only.
+			}
+			try {
+				accountNames = [...(await loadOpenAccountNames())];
+			} catch {
+				// Already warned above.
+			}
 			const newWarnings: string[] = [];
-			const imported = importer.extract(text, config, {
+			// One context for the whole review: the import, the account lookup and the
+			// duplicate relevance check all resolve through the same layers.
+			const ctx: ImportContext = {
 				isinToSymbol,
 				symbolIsins,
 				distributionKinds,
+				openPositions,
+				commonDefaults,
+				accountNames,
 				warnings: newWarnings,
 				applyRules
-			});
+			};
+			const imported = importer.extract(text, config, ctx);
 			warnings = newWarnings;
 			if (imported.length === 0) throw new Error('The file contains no transactions.');
 
 			const dates = imported.map((r) => r.xact.date ?? '').sort();
-			const account = importer.account(config);
+			const account = importer.account(config, ctx);
 
 			let existing: Xact[] = [];
 			const own = importer.dedup;
@@ -121,7 +148,7 @@
 				const from = shiftDate(dates[0], -DEFAULT_DATE_WINDOW_DAYS);
 				const to = shiftDate(dates[dates.length - 1], DEFAULT_DATE_WINDOW_DAYS);
 				existing = own
-					? (await loadExistingXacts(from, to)).filter((x) => own.isRelevant(config, x))
+					? (await loadExistingXacts(from, to)).filter((x) => own.isRelevant(config, x, ctx))
 					: await loadExistingBankXacts(account, from, to);
 			} catch (e) {
 				Notifier.warning(
@@ -171,6 +198,9 @@
 			isinToSymbol,
 			symbolIsins: symbolIsinsCache,
 			distributionKinds,
+			openPositions,
+			commonDefaults,
+			accountNames,
 			warnings: [],
 			applyRules
 		});

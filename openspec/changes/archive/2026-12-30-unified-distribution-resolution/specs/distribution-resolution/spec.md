@@ -51,7 +51,7 @@ The system SHALL distinguish between unknown securities (ISIN matches no book co
 
 ### Requirement: Account derivation via shared resolution
 
-The system SHALL derive the distribution's accounts (cash, income, interest, withholding tax) through the shared `account-resolution` capability: provider-specific overrides win over common config defaults, which win over book heuristics. The broker root SHALL be derived from the resolved cash account by dropping its last leg.
+The system SHALL derive the distribution's accounts (cash, income, interest, withholding tax) through the shared `account-resolution` capability, including its layered resolution (provider overrides, common config defaults, built-in provider defaults, book heuristics) and its broker root derivation. Template placeholders SHALL be filled as `{broker}`, `{currency}`, and `{symbol}` everywhere, including outside the shared resolver (deposits, fees, interest, trades, duplicate matching).
 
 #### Scenario: Provider override wins
 
@@ -60,18 +60,18 @@ The system SHALL derive the distribution's accounts (cash, income, interest, wit
 
 #### Scenario: Common default template fills broker and currency
 
-- **WHEN** no override exists and the common cash account template is `Assets:Investments:{Broker}:Cash-{currency}` with broker "IB" and currency EUR
+- **WHEN** no override exists and the common cash account template is `Assets:Investments:{broker}:Cash-{currency}` with broker "IB" and currency EUR
 - **THEN** the cash account is `Assets:Investments:IB:Cash-EUR`
 
-#### Scenario: Broker root derived from cash account
+#### Scenario: Built-in default applies below common defaults
 
-- **WHEN** the resolved cash account template is `Assets:Investments:Scalable:Cash-{currency}`
-- **THEN** the broker root is `Assets:Investments:Scalable` and the holdings heuristic scopes to accounts under it
+- **WHEN** no override and no common default exist and the provider ships a built-in cash template
+- **THEN** the built-in default is used and shown as guessed, never saved into the config
 
-#### Scenario: Bank account yields no broker root
+#### Scenario: Broker placeholder filled outside the resolver
 
-- **WHEN** the resolved cash account is `Assets:Bank-Accounts:N26` (a bank account, not a broker investment account)
-- **THEN** no broker root is derived and the holdings heuristic falls back to lower tiers (account named after symbol, held anywhere)
+- **WHEN** a provider template containing `{broker}` is used for a non-distribution row (e.g. an IBKR deposit or fee) or for duplicate matching
+- **THEN** `{broker}` is filled with the configured broker name, never left literal
 
 ### Requirement: Broker name selection delegated
 
@@ -103,17 +103,32 @@ The system SHALL route the income posting of a distribution to the configured in
 
 ### Requirement: Withholding tax account
 
-The system SHALL support a `withholdingTaxAccount` template in the importer configuration for brokers that charge withholding tax automatically on distributions. When present, the tax amount SHALL be booked as a separate posting on the withholding tax account. When absent, tax details SHALL NOT be silently dropped — a warning SHALL be shown.
+The system SHALL support a `withholdingTaxAccount` template in the importer configuration for brokers that charge withholding tax on distributions. When booked, the tax SHALL be a separate posting on the withholding tax account and the income leg SHALL carry the gross (net received plus tax). Tax details SHALL NOT be silently dropped: when no withholding tax account resolves, a warning SHALL be shown and the transaction SHALL be flagged for review.
+
+#### Scenario: Separate tax row booked and merged (IBKR)
+
+- **WHEN** a provider reports withholding tax as separate rows (IBKR) and the tax row's account resolves
+- **THEN** the tax is booked on the withholding tax account and merged into the distribution
 
 #### Scenario: Withholding tax booked when account configured
 
 - **WHEN** a distribution row includes a withholding tax amount and the config has a `withholdingTaxAccount` template
-- **THEN** the transaction has a third posting on the withholding tax account for the tax amount
+- **THEN** the transaction has a third posting on the withholding tax account for the tax amount, and the income leg carries the gross (net plus tax)
 
 #### Scenario: Tax details present without withholding tax account
 
-- **WHEN** a distribution row includes tax details and the config has no `withholdingTaxAccount`
-- **THEN** a warning is shown that tax details exist but are not booked
+- **WHEN** a distribution row includes tax details and no withholding tax account resolves
+- **THEN** a warning is shown that tax details exist but are not booked, and the transaction is flagged `!`
+
+#### Scenario: Separate tax row without a resolving account stays flagged after merge
+
+- **WHEN** an IBKR withholding-tax row's account does not resolve and it is merged into its dividend
+- **THEN** the merged transaction keeps the `!` flag and the warning
+
+#### Scenario: Provider that never books tax flags instead (Scalable)
+
+- **WHEN** a Scalable record carries tax details and Scalable books no withholding tax (it has no built-in withholding account and never passes a tax amount)
+- **THEN** the transaction is flagged `!` in addition to the warning, so unbooked tax is visible in review
 
 ### Requirement: Payee from template
 
@@ -137,3 +152,27 @@ The system SHALL stamp the resolved transaction with the row's ISIN as metadata 
 
 - **WHEN** a distribution row with ISIN IE00BZ163L38 is mapped
 - **THEN** the resulting transaction carries metadata `isin: IE00BZ163L38`
+
+### Requirement: N26 config migration
+
+The system SHALL migrate saved N26 configs on load: `isinToSymbol` entries SHALL become `symbols` entries (`[symbol, isin]`); legacy `dividendAccount`/`dividendPayee` SHALL be dropped when equal to the built-in default, otherwise moved to `distributionAccount`/`distributionPayee` (new field wins). Deprecated fields SHALL be dropped from the loaded config; migration SHALL be idempotent and remain readable for one release cycle. Config screens SHALL show the migrated shape.
+
+#### Scenario: Legacy config migrated on load
+
+- **WHEN** a saved N26 config holds `isinToSymbol: { "IE00BZ163M45": "VWRL" }`
+- **THEN** the loaded config has `symbols: [["VWRL", "IE00BZ163M45"]]` and no `isinToSymbol`
+
+#### Scenario: Legacy dividend account equal to built-in default is dropped
+
+- **WHEN** a saved N26 config holds `dividendAccount: "Income:Dividends:{symbol}"` (the built-in default)
+- **THEN** the loaded config has no `dividendAccount` and no `distributionAccount` from it, so lower resolution layers (common defaults, heuristics) apply
+
+#### Scenario: Legacy dividend account with a custom value is moved
+
+- **WHEN** a saved N26 config holds `dividendAccount: "Income:Custom-Dividends"` and no `distributionAccount`
+- **THEN** the loaded config has `distributionAccount: "Income:Custom-Dividends"` and no `dividendAccount`
+
+#### Scenario: Migration is idempotent
+
+- **WHEN** an already-migrated config is loaded again
+- **THEN** it passes through unchanged

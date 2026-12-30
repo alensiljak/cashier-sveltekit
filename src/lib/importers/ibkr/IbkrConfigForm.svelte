@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { IbkrConfig } from './config';
+	import { ibkrBuiltInDefaults } from './config';
 	import type { SymbolEntry } from '../symbols';
+	import DistributionConfigForm from '../DistributionConfigForm.svelte';
 
 	interface Props {
 		value: IbkrConfig;
@@ -9,18 +11,13 @@
 	}
 	let { value, onchange }: Props = $props();
 
-	/** Text fields: label, key, hint. */
+	/**
+	 * Text fields outside the shared distribution roles. The distribution roles
+	 * (cash, distribution, interest, withholding tax, payee, broker) are edited in
+	 * the shared DistributionConfigForm below.
+	 */
 	const FIELDS: [string, keyof IbkrConfig, string][] = [
-		['Cash account', 'cashAccount', '{currency}'],
 		['Stock account', 'stockAccount', '{symbol}'],
-		['Distribution (dividend) account', 'distributionAccount', '{symbol}, {currency}'],
-		[
-			'Interest account (commodities tagged distribution: "interest")',
-			'interestAccount',
-			'{symbol}, {currency}'
-		],
-		['Distribution payee', 'distributionPayee', '{symbol}'],
-		['Withholding tax account', 'withholdingTaxAccount', '{symbol}, {currency}'],
 		['Capital gains account', 'capitalGainAccount', '{symbol}, {currency}'],
 		['Broker interest account', 'brokerInterestAccount', '{currency}'],
 		['Fees account', 'feesAccount', '{currency}']
@@ -92,6 +89,13 @@
 			/>
 		</label>
 	{/each}
+
+	<DistributionConfigForm
+		{value}
+		builtInDefaults={ibkrBuiltInDefaults}
+		importerId="ibkr"
+		onchange={(patch) => onchange({ ...value, ...patch })}
+	/>
 
 	<div class="flex flex-col gap-2">
 		<span class="text-sm">
