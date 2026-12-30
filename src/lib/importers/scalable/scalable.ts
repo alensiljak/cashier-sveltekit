@@ -13,7 +13,7 @@ export const scalableImporter: Importer<ScalableConfig> = {
 	id: 'scalable',
 	name: 'Scalable Capital (MCP)',
 	source: 'api',
-	viewRoute: '/importers/scalable',
+	viewRoute: '/importers/scalable/data',
 	defaultConfig: scalableDefaultConfig,
 
 	// API-based: no file is ever identified or parsed.

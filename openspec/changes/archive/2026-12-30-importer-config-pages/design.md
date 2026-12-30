@@ -22,7 +22,6 @@ Key constraints:
 **Non-Goals:**
 - Changing any importer's config schema or form fields.
 - Changing the behavior of data views (scalable data, enable-banking data).
-- Adding a form-based editor for N26 (JSON-only is acceptable).
 - Backward-compatible redirects from old URLs (old bookmarks will 404).
 
 ## Decisions
@@ -62,19 +61,13 @@ Key constraints:
 
 **Rationale**: The main page becomes a true overview/launcher. Quick actions that don't involve editing config (import a file, view data, download from IBKR) stay accessible without navigation.
 
-### 5. Scalable token paste moves to Scalable config page
+### 5. Config forms are self-contained
 
-**Chosen**: The token paste UI (currently part of the inline `ScalableConfigForm` usage on the main page) moves to `/importers/scalable`. The scalable data view (`/importers/scalable/data`) shows a "not connected" message linking to the config page when auth is missing.
+**Chosen**: Each provider's config form (`N26ConfigForm`, `ScalableConfigForm`, `EnableBankingConfigForm`, `IbkrConfigForm`) already includes all provider-specific UI — account fields, distribution config, token paste (Scalable), credentials and bank connect flow (Enable Banking). The config pages simply host these forms within the shared `ImporterConfigPage` layout.
 
-**Rationale**: Token paste is a configuration action; it belongs with the rest of the Scalable configuration.
+**Rationale**: The rebase introduced self-contained form components. No UI needs to be moved from the main page — the forms already have everything. The config pages are thin wrappers.
 
-### 6. Enable Banking connect/disconnect moves to Enable Banking config page
-
-**Chosen**: The bank connect flow (application ID + private key paste, bank selection, OAuth redirect) and disconnect (consent revocation) move to `/importers/enablebanking`. The data view (`/importers/enablebanking/data`) links to the config page when not connected.
-
-**Rationale**: Same as Scalable — connection management is configuration.
-
-### 7. OAuth callback route moves with the data view
+### 6. OAuth callback route moves with the data view
 
 **Chosen**: Callback moves from `/importers/enable-banking/callback` to `/importers/enablebanking/callback`. The redirect URI construction in `enablebanking/api.ts` is updated.
 

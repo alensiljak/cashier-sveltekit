@@ -364,16 +364,16 @@
 			<div class="card bg-base-200">
 				<div class="card-body gap-3 p-4">
 					<p class="text-sm">
-						Not connected to Enable Banking on this device yet. Open the importer's card on the
-						Importers page, paste the application ID and private key from the Enable Banking Control
+						Not connected to Enable Banking on this device yet. Open the configuration
+						page, paste the application ID and private key from the Enable Banking Control
 						Panel, and connect a bank.
 					</p>
-					<a class="btn btn-primary btn-sm self-start" href="/importers">Go to Importers</a>
+					<a class="btn btn-primary btn-sm self-start" href="/importers/enablebanking">Go to Configuration</a>
 				</div>
 			</div>
 		{:else if error && !sessions.length}
 			<div class="alert alert-error text-sm">{error}</div>
-			<a class="btn btn-sm self-start" href="/importers">Reconfigure</a>
+			<a class="btn btn-sm self-start" href="/importers/enablebanking">Reconfigure</a>
 		{:else}
 			{#if error}<div class="alert alert-warning py-2 text-sm">{error}</div>{/if}
 
@@ -409,9 +409,9 @@
 				<div class="card bg-base-200">
 					<div class="card-body gap-3 p-4">
 						<p class="text-sm">
-							No bank connected on this device yet — connect one from the Importers page.
+							No bank connected on this device yet — connect one from the configuration page.
 						</p>
-						<a class="btn btn-primary btn-sm self-start" href="/importers">Go to Importers</a>
+						<a class="btn btn-primary btn-sm self-start" href="/importers/enablebanking">Go to Configuration</a>
 					</div>
 				</div>
 			{/if}

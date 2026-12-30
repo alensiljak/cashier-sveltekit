@@ -55,7 +55,7 @@
 			});
 			await clearPendingAuth(pending.state);
 			status = 'done';
-			await goto('/importers/enable-banking', { replaceState: true });
+			await goto('/importers/enablebanking/data', { replaceState: true });
 		} catch (e) {
 			status = 'error';
 			message = e instanceof Error ? e.message : String(e);
@@ -81,7 +81,7 @@
 			<div class="alert {status === 'error' ? 'alert-error' : 'alert-success'} text-sm">
 				{message}
 			</div>
-			<a class="btn btn-sm self-start" href="/importers/enable-banking">Go to Enable Banking</a>
+			<a class="btn btn-sm self-start" href="/importers/enablebanking/data">Go to Enable Banking</a>
 		{/if}
 	</div>
 </main>

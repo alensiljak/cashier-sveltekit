@@ -7,9 +7,9 @@ The main `/importers` page mixes two concerns: listing available importers and e
 ## What Changes
 
 - **Main `/importers` page simplified**: removed all inline config editing (JSON textareas, form components, Form/JSON toggle, sessionStorage draft persistence, `FORM_IMPORTERS` list). Each importer card now shows only: name, configured status, and action buttons (Configure, Rules, Import file / View data).
-- **New config page for N26** at `/importers/n26`: JSON-only editor (no form), following the IBKR config page pattern.
-- **New config page for Scalable** at `/importers/scalable`: hosts `ScalableConfigForm` + JSON toggle + token paste. The existing data view moves to `/importers/scalable/data`.
-- **New config page for Enable Banking** at `/importers/enablebanking`: hosts `EnableBankingConfigForm` + JSON toggle + connect/disconnect bank flow. The existing data view moves to `/importers/enablebanking/data` and the OAuth callback to `/importers/enablebanking/callback`.
+- **New config page for N26** at `/importers/n26`: hosts `N26ConfigForm` + JSON toggle, following the IBKR config page pattern.
+- **New config page for Scalable** at `/importers/scalable`: hosts `ScalableConfigForm` (includes token paste) + JSON toggle. The existing data view moves to `/importers/scalable/data`.
+- **New config page for Enable Banking** at `/importers/enablebanking`: hosts `EnableBankingConfigForm` (includes connect/disconnect bank flow) + JSON toggle. The existing data view moves to `/importers/enablebanking/data` and the OAuth callback to `/importers/enablebanking/callback`.
 - **Route segment normalized to importer id**: `enable-banking` → `enablebanking` (matches the importer `id` field, consistent with `scalable`, `ibkr`, `n26`).
 - **IBKR config page unchanged**: `/importers/ibkr` already follows the target pattern.
 - **BREAKING**: Old URLs `/importers/enable-banking`, `/importers/enable-banking/callback`, and `/importers/scalable` (as data view) are replaced. The `viewRoute` values in importer definitions and the OAuth redirect URI in `enablebanking/api.ts` are updated accordingly.
@@ -26,6 +26,7 @@ None. Existing specs (e.g. `scalable-importer`) cover functional behavior of the
 
 ## Impact
 
+- `src/lib/importers/ImporterConfigPage.svelte` — new shared component
 - `src/routes/importers/+page.svelte` — major simplification (~150 lines removed)
 - `src/routes/importers/n26/+page.svelte` — new file
 - `src/routes/importers/scalable/+page.svelte` — replaced (becomes config page)

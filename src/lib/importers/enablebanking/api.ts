@@ -18,7 +18,7 @@ export const EB_API_BASE = 'https://api.enablebanking.com';
 
 /** The consent redirect route of this app; must be whitelisted for the app in the Control Panel. */
 export function ebCallbackUrl(origin: string): string {
-	return `${origin.replace(/\/+$/, '')}/importers/enable-banking/callback`;
+	return `${origin.replace(/\/+$/, '')}/importers/enablebanking/callback`;
 }
 
 export class EbError extends Error {

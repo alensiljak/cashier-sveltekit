@@ -54,10 +54,10 @@ function clientReturning(pages: Array<{ status?: number; body?: unknown }>): {
 describe('ebCallbackUrl', () => {
 	it('builds the callback URL from the origin and strips trailing slashes', () => {
 		expect(ebCallbackUrl('https://cashier.alensiljak.cc')).toBe(
-			'https://cashier.alensiljak.cc/importers/enable-banking/callback'
+			'https://cashier.alensiljak.cc/importers/enablebanking/callback'
 		);
 		expect(ebCallbackUrl('http://localhost:5173/')).toBe(
-			'http://localhost:5173/importers/enable-banking/callback'
+			'http://localhost:5173/importers/enablebanking/callback'
 		);
 	});
 });
@@ -92,7 +92,7 @@ describe('EnableBankingClient request building', () => {
 			access: { balances: true, transactions: true, valid_until: '2026-12-24T08:51:40.863Z' },
 			aspsp: { name: 'Mock ASPSP', country: 'DE' },
 			state: 'state-1',
-			redirect_url: 'http://localhost:5173/importers/enable-banking/callback',
+			redirect_url: 'http://localhost:5173/importers/enablebanking/callback',
 			psu_type: 'personal'
 		});
 		expect(response.url).toContain('tilisy.examplebanking.com');
