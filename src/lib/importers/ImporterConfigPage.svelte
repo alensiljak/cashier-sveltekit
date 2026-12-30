@@ -19,8 +19,6 @@
 		title: string;
 		/** Form editor component; when absent the page is JSON-only. */
 		formComponent?: Component<{ value: any; onchange: (config: any) => void }>;
-		/** Transforms the loaded config before display (e.g. migrateN26Config). */
-		transformLoad?: (config: unknown) => unknown;
 		/**
 		 * Runs before the config reset; throwing aborts the reset with the error shown.
 		 * Used by Enable Banking to revoke bank consents first.
@@ -36,7 +34,6 @@
 		importerId,
 		title,
 		formComponent: Form,
-		transformLoad,
 		beforeReset,
 		afterReset
 	}: Props = $props();
@@ -53,9 +50,8 @@
 	let confirmReset = $state(false);
 
 	onMount(async () => {
-		let config = await loadImporterConfig(importerId);
+		const config = await loadImporterConfig(importerId);
 		if (config !== null) {
-			if (transformLoad) config = transformLoad(config);
 			editorText = JSON.stringify(config, null, 2);
 			configured = true;
 		}

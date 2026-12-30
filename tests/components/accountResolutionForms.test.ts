@@ -87,77 +87,29 @@ describe('CommonDefaultsForm', () => {
 });
 
 describe('N26ConfigForm', () => {
-	const value = { account: 'Assets:Bank-Accounts:N26', defaultExpense: 'Expenses:Misc' };
+	const value = { cashAccount: 'Assets:Bank-Accounts:N26', defaultExpense: 'Expenses:Misc' };
 
-	it('checks the bank account as the cash leg', async () => {
+	it('shows the bank account in the shared cash account row, with no separate account field', async () => {
 		render(N26ConfigForm, { value, onchange: vi.fn() });
+		expect(screen.queryByLabelText(/^N26 account/)).toBeNull();
 		await waitFor(() =>
 			expect(input(/^Cash account/).placeholder).toBe('Assets:Bank-Accounts:N26')
 		);
+		expect(input(/^Cash account/).value).toBe('Assets:Bank-Accounts:N26');
 		expect(input(/^Cash account/).classList.contains('input-error')).toBe(false);
 	});
 
-	it('keeps the required account as typed and drops cleared optional fields', async () => {
+	it('saves the cash account as typed and drops cleared optional fields', async () => {
 		const onchange = vi.fn();
 		render(N26ConfigForm, { value, onchange });
 
-		await fireEvent.input(input(/^N26 account/), { target: { value: '' } });
-		expect(onchange).toHaveBeenLastCalledWith({ ...value, account: '' });
+		await fireEvent.input(input(/^Cash account/), { target: { value: 'Assets:Bank:N26' } });
+		expect(onchange).toHaveBeenLastCalledWith({ ...value, cashAccount: 'Assets:Bank:N26' });
+
+		await fireEvent.input(input(/^Cash account/), { target: { value: '' } });
+		expect(onchange).toHaveBeenLastCalledWith({ ...value, cashAccount: undefined });
 
 		await fireEvent.input(input(/^Default expense/), { target: { value: '' } });
 		expect(onchange).toHaveBeenLastCalledWith({ ...value, defaultExpense: undefined });
-	});
-
-	it('migrates a legacy config on receipt: built-in-default dividendAccount dropped, custom payee moved', async () => {
-		const legacy = {
-			account: 'Assets:Bank-Accounts:N26',
-			// The old built-in default, saved by an older version.
-			dividendAccount: 'Income:Dividends:{symbol}',
-			dividendPayee: 'Acme Corp',
-			isinToSymbol: { IE00BH04GL39: 'VGEB' }
-		};
-		const onchange = vi.fn();
-		render(N26ConfigForm, { value: legacy, onchange });
-
-		// The legacy default is dropped: the row shows the guessed built-in value as
-		// placeholder, not an explicit value the import would drop.
-		await waitFor(() =>
-			expect(input(/^Distribution \(dividend\)/).placeholder).toBe('Income:Dividends:VGEB')
-		);
-		expect(input(/^Distribution \(dividend\)/).value).toBe('');
-		expect(screen.getByText('guessed (built-in default)')).toBeTruthy();
-
-		// The custom payee moved to the new field and stays visible.
-		expect(input(/^Distribution payee/).value).toBe('Acme Corp');
-
-		// The next edit persists the migrated shape: legacy fields dropped.
-		await fireEvent.input(input(/^Default income/), { target: { value: 'Income:Misc' } });
-		const saved = onchange.mock.lastCall?.[0];
-		expect(saved.dividendAccount).toBeUndefined();
-		expect(saved.dividendPayee).toBeUndefined();
-		expect(saved.isinToSymbol).toBeUndefined();
-		expect(saved.distributionPayee).toBe('Acme Corp');
-		expect(saved.symbols).toEqual([['VGEB', 'IE00BH04GL39']]);
-		expect(saved.defaultIncome).toBe('Income:Misc');
-	});
-
-	it('moves a non-default legacy dividendAccount into the new field so it can be cleared', async () => {
-		const legacy = {
-			account: 'Assets:Bank-Accounts:N26',
-			dividendAccount: 'Income:Dividends:Custom'
-		};
-		const onchange = vi.fn();
-		render(N26ConfigForm, { value: legacy, onchange });
-
-		// The legacy value now sits in distributionAccount: shown as explicit.
-		await waitFor(() =>
-			expect(input(/^Distribution \(dividend\)/).value).toBe('Income:Dividends:Custom')
-		);
-
-		// Clearing it drops both the new field and the legacy one.
-		await fireEvent.input(input(/^Distribution \(dividend\)/), { target: { value: '' } });
-		const saved = onchange.mock.lastCall?.[0];
-		expect(saved.distributionAccount).toBeUndefined();
-		expect(saved.dividendAccount).toBeUndefined();
 	});
 });

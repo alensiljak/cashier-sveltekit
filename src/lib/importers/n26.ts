@@ -9,7 +9,7 @@ import {
 	type DistributionEnv
 } from './distribution';
 import { allRules, compileRules, describeRule, evaluateRules, type RuleConfig } from './rules';
-import { buildSymbolMap, type SymbolEntry } from './symbols';
+import { buildSymbolMap } from './symbols';
 import type { ImportedXact, Importer } from './types';
 
 const HEADER_START = '"Booking Date","Value Date","Partner Name"';
@@ -23,27 +23,20 @@ const DIVIDEND_RE = /cash dividend/i;
  *
  * Extends the shared distribution config base: account derivation delegates to the
  * shared account resolution (`resolveDistribution`), where unset templates fall back
- * to the common defaults, the built-in defaults below and the heuristics. The
- * inherited `cashAccount` is not used: the statement's bank account is always the
- * cash leg (an override would break duplicate detection, which matches on it).
- * The legacy `dividendAccount` / `dividendPayee` fields are deprecated aliases,
- * migrated on load like `isinToSymbol` (see `migrateN26Config`).
+ * to the common defaults, the built-in defaults below and the heuristics.
  */
 export interface N26Config extends DistributionConfig, RuleConfig {
-	/** The N26 asset account; the cash leg of every row. */
-	account: string;
+	/**
+	 * The N26 bank account: the cash leg of every row, and the account duplicate
+	 * detection matches on (see `account()` below).
+	 */
+	cashAccount?: string;
 	/** Account currency. Default EUR. */
 	currency?: string;
 	/** Account for uncategorized incoming payments. Default is the placeholder account. */
 	defaultIncome?: string;
 	/** Account for uncategorized outgoing payments. Default is the placeholder account. */
 	defaultExpense?: string;
-	/** @deprecated Use `distributionAccount` (the shared base field). */
-	dividendAccount?: string;
-	/** @deprecated Use `distributionPayee` (the shared base field). */
-	dividendPayee?: string;
-	/** @deprecated Use `symbols` (the shared base field); migrated on load. */
-	isinToSymbol?: Record<string, string>;
 }
 
 /**
@@ -53,55 +46,6 @@ export interface N26Config extends DistributionConfig, RuleConfig {
 export const n26BuiltInDefaults = {
 	distribution: 'Income:Dividends:{symbol}'
 } as const satisfies Partial<Record<AccountRole, string>>;
-
-/**
- * Migrates a saved N26 config to the current format:
- * - `isinToSymbol` entries become `symbols` entries (`[symbol, isin]`), and the
- *   deprecated field is dropped. An ISIN already present in `symbols` is not
- *   migrated again — the newer entry wins, so the pair cannot become ambiguous.
- * - the legacy `dividendAccount`/`dividendPayee` move to `distributionAccount`/
- *   `distributionPayee` (the new field wins when both are set), and are dropped
- *   when equal to the built-in default — so old saved configs stop masking the
- *   common defaults.
- * Idempotent; configs already in the new format pass through unchanged.
- */
-export function migrateN26Config(config: N26Config): N26Config {
-	if (
-		!config.isinToSymbol &&
-		config.dividendAccount === undefined &&
-		config.dividendPayee === undefined
-	) {
-		return config;
-	}
-	let migrated = config;
-	if (config.isinToSymbol) {
-		const known = new Set((config.symbols ?? []).map((e) => (e.length === 2 ? e[1] : e[2])));
-		const symbols = Object.entries(config.isinToSymbol)
-			.filter(([isin]) => !known.has(isin))
-			.map(([isin, symbol]): SymbolEntry => [symbol, isin]);
-		const { isinToSymbol: _deprecated, ...rest } = migrated;
-		migrated = { ...rest, symbols: [...(config.symbols ?? []), ...symbols] };
-	}
-	if (migrated.dividendAccount !== undefined) {
-		const { dividendAccount, ...rest } = migrated;
-		migrated = {
-			...rest,
-			distributionAccount:
-				migrated.distributionAccount ??
-				(dividendAccount === n26BuiltInDefaults.distribution ? undefined : dividendAccount)
-		};
-	}
-	if (migrated.dividendPayee !== undefined) {
-		const { dividendPayee, ...rest } = migrated;
-		migrated = {
-			...rest,
-			distributionPayee:
-				migrated.distributionPayee ??
-				(dividendPayee === '{symbol} distribution' ? undefined : dividendPayee)
-		};
-	}
-	return migrated;
-}
 
 function posting(account: string, amount: number, currency: string): Posting {
 	const p = new Posting();
@@ -116,20 +60,19 @@ export const n26Importer: Importer<N26Config> = {
 	name: 'N26 (CSV)',
 	usesRules: true,
 	defaultConfig: {
-		account: 'Assets:Bank-Accounts:N26',
+		cashAccount: 'Assets:Bank-Accounts:N26',
 		currency: 'EUR',
 		distributionPayee: '{symbol} distribution',
 		symbols: [],
 		rules: []
 	},
-	account: (config) => config.account,
+	account: (config) => config.cashAccount ?? '',
 
 	identify(text) {
 		return text.replace(/^﻿/, '').startsWith(HEADER_START);
 	},
 
 	extract(text, config, ctx = {}) {
-		config = migrateN26Config(config);
 		const currency = config.currency ?? 'EUR';
 		const rules = ctx.applyRules === false ? [] : compileRules(allRules(config));
 		const warnings = ctx.warnings ?? [];
@@ -139,13 +82,14 @@ export const n26Importer: Importer<N26Config> = {
 			ctx.symbolIsins ??
 			Object.entries(ctx.isinToSymbol ?? {}).map(([isin, symbol]) => [symbol, isin]);
 		const symbols = buildSymbolMap(bookPairs, config.symbols);
-		// The bank account yields no broker root (see brokerAccountRoot), so the
-		// holdings heuristic falls back to its lower tiers.
+		// The bank account yields no broker root (see brokerAccountRoot): without a
+		// broker name the holdings heuristic stays undecided and dual-listed ISINs
+		// warn. Setting the broker name scopes the position check to that root.
 		const env: DistributionEnv = {
 			symbols,
 			distributionKinds: ctx.distributionKinds,
 			openPositions: ctx.openPositions,
-			accountRoot: brokerAccountRoot(config.brokerName, config.account),
+			accountRoot: brokerAccountRoot(config.brokerName, config.cashAccount),
 			commonDefaults: ctx.commonDefaults,
 			builtInDefaults: n26BuiltInDefaults,
 			accountNames: ctx.accountNames
@@ -176,21 +120,20 @@ export const n26Importer: Importer<N26Config> = {
 				amount < 0
 					? (config.defaultExpense ?? PLACEHOLDER_ACCOUNT)
 					: (config.defaultIncome ?? PLACEHOLDER_ACCOUNT);
-			let cashAccount = config.account;
+			let cashAccount = config.cashAccount ?? '';
 			let resolvedFlag: string | undefined;
 			if (isin) {
 				// The shared pipeline: symbol resolution (holdings heuristic for dual
 				// listings), unknown/ambiguous warnings, flag, payee, account derivation
 				// and the isin metadata. The bank account is always the cash-leg
-				// override: a cashAccount override would book distributions on an
-				// account duplicate detection does not match on.
+				// override: duplicate detection matches on the same account.
 				const distConfig: DistributionConfig = {
 					brokerName: config.brokerName,
-					cashAccount: config.account,
-					distributionAccount: config.distributionAccount ?? config.dividendAccount,
+					cashAccount: config.cashAccount,
+					distributionAccount: config.distributionAccount,
 					interestAccount: config.interestAccount,
 					withholdingTaxAccount: config.withholdingTaxAccount,
-					distributionPayee: config.distributionPayee ?? config.dividendPayee
+					distributionPayee: config.distributionPayee
 				};
 				const result = resolveDistribution(
 					{ isin, amount, currency, date: row['Booking Date'], note: '' },
@@ -200,7 +143,7 @@ export const n26Importer: Importer<N26Config> = {
 				);
 				defaultPayee = result.xact.payee ?? partner;
 				defaultAccount = result.xact.postings[1]?.account ?? PLACEHOLDER_ACCOUNT;
-				cashAccount = result.xact.postings[0]?.account ?? config.account;
+				cashAccount = result.xact.postings[0]?.account ?? config.cashAccount ?? '';
 				resolvedFlag = result.xact.flag;
 				Object.assign(xact.meta, result.xact.meta);
 				xact.note = '';

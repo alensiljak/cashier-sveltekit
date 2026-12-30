@@ -6,7 +6,6 @@
 	import { allRules, type RuleConfig } from '#lib/importers/rules';
 	import { listImporters } from '#lib/importers';
 	import IbkrDownload from '#lib/downloaders/ibkr/IbkrDownload.svelte';
-	import { migrateN26Config, type N26Config } from '#lib/importers/n26';
 	import { savePendingImport } from '#lib/importers/pendingImport';
 	import { loadImporterConfig } from '#lib/importers/config';
 
@@ -17,10 +16,8 @@
 
 	onMount(async () => {
 		for (const importer of importers) {
-			let config = await loadImporterConfig<unknown>(importer.id);
+			const config = await loadImporterConfig<unknown>(importer.id);
 			if (config !== null) {
-				// Legacy N26 fields are migrated on load for the rules count.
-				if (importer.id === 'n26') config = migrateN26Config(config as N26Config);
 				configs[importer.id] = config;
 			}
 		}

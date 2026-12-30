@@ -85,7 +85,6 @@ Cash dividends and interest from an investment account are recognised by the ISI
 
 - The ISIN is mapped to the commodity symbol from the `isin` metadata on your commodity directives; the `symbols` list in the settings overrides it. A dual-listed ISIN (several book symbols) resolves to the listing the book actually holds; when the holdings do not decide, the first candidate is booked, flagged `!` with a warning.
 - The payee comes from `distributionPayee` (default `{symbol} distribution`), the account from `distributionAccount`. Left empty, the account falls back to the common default (Settings → Investment account defaults, see below), then to the importer's built-in default (N26: `Income:Dividends:{symbol}`). The account template does not have to contain `{symbol}` — the `isin` tag on the transaction identifies the security.
-- The old settings keys `isinToSymbol`, `dividendAccount` and `dividendPayee` are deprecated: a saved config holding them is migrated to `symbols`, `distributionAccount` and `distributionPayee` on load.
 - The card statement does not say if the payer paid in another currency. If the payment was converted, the original amount only exists in your broker's report.
 
 ## Interactive Brokers: download the Flex report
@@ -125,7 +124,7 @@ The Enable Banking importer is not file-based either: it reads your bank account
 
 | Key                                        | Meaning                                                                      |
 | ------------------------------------------ | ---------------------------------------------------------------------------- |
-| `account`                                  | The bank account the file belongs to.                                        |
+| `cashAccount`                            | The bank account the file belongs to; the cash leg of every row.             |
 | `currency`                                 | Account currency (default `EUR`).                                            |
 | `defaultExpense`, `defaultIncome`          | Account for payments no rule categorised (default: the placeholder account). |
 | `brokerName`                               | The broker name, filling `{broker}` in the account templates.                |
@@ -133,8 +132,6 @@ The Enable Banking importer is not file-based either: it reads your bank account
 | `interestAccount`, `withholdingTaxAccount` | Optional accounts for interest-tagged commodities and withholding tax.       |
 | `symbols`                                  | ISIN → symbol overrides.                                                     |
 | `rules`                                    | The rule list.                                                               |
-
-The deprecated keys `dividendAccount`, `dividendPayee` and `isinToSymbol` are migrated to `distributionAccount`, `distributionPayee` and `symbols` on load.
 
 ## Tips
 

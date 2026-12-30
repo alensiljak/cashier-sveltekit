@@ -32,7 +32,6 @@ const FIELDS: Record<string, Record<string, true>> = {
 		sections: true
 	} satisfies Fields<IbkrConfig>,
 	n26: {
-		account: true,
 		currency: true,
 		defaultIncome: true,
 		defaultExpense: true,
@@ -43,9 +42,6 @@ const FIELDS: Record<string, Record<string, true>> = {
 		withholdingTaxAccount: true,
 		distributionPayee: true,
 		symbols: true,
-		dividendAccount: true,
-		dividendPayee: true,
-		isinToSymbol: true,
 		rules: true,
 		payeeRenames: true,
 		categories: true

@@ -42,8 +42,8 @@ describe('n26 importer', () => {
 
 	it('extracts plain transactions and keeps the extra facts in details only', () => {
 		const [purchase, dividend] = n26Importer.extract(csv, {
-			account: ACCOUNT,
-			isinToSymbol: { IE00BZ163M45: 'VWRL' },
+			cashAccount: ACCOUNT,
+			symbols: [['VWRL', 'IE00BZ163M45']],
 			rules: [{ match: '^lidl', payee: 'Lidl', account: 'Expenses:Groceries' }]
 		});
 		expect(purchase.xact.payee).toBe('Lidl');
@@ -70,7 +70,7 @@ describe('n26 importer', () => {
 		const warnings: string[] = [];
 		const [, dividend] = n26Importer.extract(
 			csv,
-			{ account: ACCOUNT },
+			{ cashAccount: ACCOUNT },
 			{
 				symbolIsins: [
 					['VWRL', 'IE00BZ163M45'],
@@ -92,7 +92,7 @@ describe('n26 importer', () => {
 
 	it('reads the older payeeRenames / categories lists as rules', () => {
 		const [purchase] = n26Importer.extract(csv, {
-			account: ACCOUNT,
+			cashAccount: ACCOUNT,
 			payeeRenames: [['^lidl', 'Lidl']],
 			categories: [['^lidl', 'Expenses:Groceries']]
 		});
@@ -102,7 +102,7 @@ describe('n26 importer', () => {
 
 	it('takes each field from the first enabled matching rule that sets it', () => {
 		const [purchase] = n26Importer.extract(csv, {
-			account: ACCOUNT,
+			cashAccount: ACCOUNT,
 			rules: [
 				{ match: 'oesterreich', payee: 'Skipped', disabled: true },
 				{ match: 'oesterreich', account: 'Expenses:Electricity' },
@@ -114,10 +114,10 @@ describe('n26 importer', () => {
 	});
 
 	it('flags transactions still on the placeholder account with !', () => {
-		const plain = n26Importer.extract(csv, { account: ACCOUNT })[0];
+		const plain = n26Importer.extract(csv, { cashAccount: ACCOUNT })[0];
 		expect(plain.xact.flag).toBe('!');
 		const categorised = n26Importer.extract(csv, {
-			account: ACCOUNT,
+			cashAccount: ACCOUNT,
 			rules: [{ match: '^lidl', account: 'Expenses:Groceries' }]
 		})[0];
 		expect(categorised.xact.flag).toBe('*');
@@ -125,8 +125,8 @@ describe('n26 importer', () => {
 
 	it('applies rules to distributions too, e.g. a bond fund to an interest account', () => {
 		const [, dividend] = n26Importer.extract(csv, {
-			account: ACCOUNT,
-			isinToSymbol: { IE00BZ163M45: 'VUCP.AS' },
+			cashAccount: ACCOUNT,
+			symbols: [['VUCP.AS', 'IE00BZ163M45']],
 			rules: [{ match: 'VUCP\\.AS', account: 'Income:Interest:N26' }]
 		});
 		expect(dividend.xact.postings.map((p) => p.account)).toEqual([ACCOUNT, 'Income:Interest:N26']);
@@ -137,7 +137,7 @@ describe('n26 importer', () => {
 
 	it('reports which rules changed a row, and edits or deletes them by position', () => {
 		const config = {
-			account: ACCOUNT,
+			cashAccount: ACCOUNT,
 			rules: [
 				{ match: 'nomatch', payee: 'X' },
 				{ match: '^lidl', payee: 'Lidl' },
@@ -177,7 +177,7 @@ describe('n26 importer', () => {
 	it('shows the raw records when rules are muted', () => {
 		const [purchase] = n26Importer.extract(
 			csv,
-			{ account: ACCOUNT, rules: [{ match: '^lidl', payee: 'Lidl' }] },
+			{ cashAccount: ACCOUNT, rules: [{ match: '^lidl', payee: 'Lidl' }] },
 			{ applyRules: false }
 		);
 		expect(purchase.xact.payee).toBe('Lidl Oesterreich GmbH');
@@ -213,7 +213,7 @@ describe('findDuplicates', () => {
 	it('takes the ISIN symbol from the book context', () => {
 		const [, dividend] = n26Importer.extract(
 			csv,
-			{ account: ACCOUNT },
+			{ cashAccount: ACCOUNT },
 			{ isinToSymbol: { IE00BZ163M45: 'VUCP.AS' } }
 		);
 		expect(dividend.xact.payee).toBe('VUCP.AS distribution');
@@ -286,7 +286,7 @@ describe('n26 importer, review fixes (section 9)', () => {
 		const warnings: string[] = [];
 		const [dividend] = n26Importer.extract(
 			DIVIDEND_CSV,
-			{ account: ACCOUNT, brokerName: 'N26' },
+			{ cashAccount: ACCOUNT, brokerName: 'N26' },
 			{
 				symbolIsins: [
 					['VWRL', 'IE00BZ163M45'],
@@ -304,7 +304,7 @@ describe('n26 importer, review fixes (section 9)', () => {
 	it('routes an interest-tagged security to the interest account', () => {
 		const [dividend] = n26Importer.extract(
 			DIVIDEND_CSV,
-			{ account: ACCOUNT, interestAccount: 'Income:Interest:N26:{symbol}' },
+			{ cashAccount: ACCOUNT, interestAccount: 'Income:Interest:N26:{symbol}' },
 			{
 				isinToSymbol: { IE00BZ163M45: 'VWRL' },
 				distributionKinds: { VWRL: 'interest' }
@@ -316,31 +316,10 @@ describe('n26 importer, review fixes (section 9)', () => {
 		]);
 	});
 
-	it('books the cash leg on the bank account even when cashAccount is set (dedup stays consistent)', () => {
-		const config = {
-			account: ACCOUNT,
-			cashAccount: 'Assets:Other:Cash',
-			isinToSymbol: { IE00BZ163M45: 'VWRL' }
-		};
-		const [dividend] = n26Importer.extract(DIVIDEND_CSV, config);
-		expect(dividend.xact.postings[0].account).toBe(ACCOUNT);
-		// Duplicate detection matches on the same account the rows book on.
-		expect(n26Importer.account(config)).toBe(ACCOUNT);
-	});
-
-	it('still honors the legacy dividendAccount as an override', () => {
-		const [dividend] = n26Importer.extract(DIVIDEND_CSV, {
-			account: ACCOUNT,
-			dividendAccount: 'Income:Legacy:{symbol}',
-			isinToSymbol: { IE00BZ163M45: 'VWRL' }
-		});
-		expect(dividend.xact.postings.map((p) => p.account)).toEqual([ACCOUNT, 'Income:Legacy:VWRL']);
-	});
-
 	it('applies the common defaults at import, over the built-in default', () => {
 		const [dividend] = n26Importer.extract(
 			DIVIDEND_CSV,
-			{ account: ACCOUNT, isinToSymbol: { IE00BZ163M45: 'VWRL' } },
+			{ cashAccount: ACCOUNT, symbols: [['VWRL', 'IE00BZ163M45']] },
 			{ commonDefaults: { distribution: 'Income:Common:{symbol}' } }
 		);
 		expect(dividend.xact.postings.map((p) => p.account)).toEqual([ACCOUNT, 'Income:Common:VWRL']);
@@ -348,8 +327,8 @@ describe('n26 importer, review fixes (section 9)', () => {
 
 	it('falls back to the built-in distribution default when nothing else applies', () => {
 		const [dividend] = n26Importer.extract(DIVIDEND_CSV, {
-			account: ACCOUNT,
-			isinToSymbol: { IE00BZ163M45: 'VWRL' }
+			cashAccount: ACCOUNT,
+			symbols: [['VWRL', 'IE00BZ163M45']]
 		});
 		expect(dividend.xact.postings.map((p) => p.account)).toEqual([
 			ACCOUNT,
