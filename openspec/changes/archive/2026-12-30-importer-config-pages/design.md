@@ -5,6 +5,7 @@
 The main `/importers` page currently handles inline config editing for n26, scalable, and enablebanking, while IBKR already has a dedicated config page at `/importers/ibkr`. The inline editing machinery on the main page includes: JSON textareas, form components (`ScalableConfigForm`, `EnableBankingConfigForm`), a Form/JSON toggle, sessionStorage draft persistence, and per-importer reset logic with special cases (Enable Banking consent revocation, Scalable auth clearing). See proposal.md for motivation.
 
 Key constraints:
+
 - The IBKR config page (`src/routes/importers/ibkr/+page.svelte`) is the established pattern to follow.
 - API importers (scalable, enablebanking) have `viewRoute` pointing to their data views; these routes must move when config takes over `/importers/{id}`.
 - The Enable Banking OAuth callback URL is registered with the Enable Banking Control Panel; changing it requires updating both the code and the registered redirect URI.
@@ -13,6 +14,7 @@ Key constraints:
 ## Goals / Non-Goals
 
 **Goals:**
+
 - All importer config pages live at `/importers/{id}`, following the IBKR pattern.
 - API importer data views move to `/importers/{id}/data`.
 - Route segments match importer `id` values exactly (`enablebanking`, not `enable-banking`).
@@ -20,6 +22,7 @@ Key constraints:
 - Config pages share a common layout to avoid duplicating the form/JSON toggle, save/cancel/reset button row, and confirm dialog.
 
 **Non-Goals:**
+
 - Changing any importer's config schema or form fields.
 - Changing the behavior of data views (scalable data, enable-banking data).
 - Backward-compatible redirects from old URLs (old bookmarks will 404).
@@ -31,6 +34,7 @@ Key constraints:
 **Chosen**: Config pages at `/importers/{id}`; API data views at `/importers/{id}/data`.
 
 **Alternatives considered**:
+
 - Config at `/importers/{id}/config`, data stays at `/importers/{id}` — rejected because the user explicitly asked for config pages "at the same path" (i.e., `/importers/{id}`), matching the existing IBKR pattern.
 - Config at `/importers/{id}`, data at `/importers/{id}` with tabs — rejected because it conflates two distinct concerns on one page and doesn't declutter.
 
@@ -41,6 +45,7 @@ Key constraints:
 **Chosen**: `enablebanking` (not `enable-banking`), matching `id: 'enablebanking'` in the importer definition.
 
 **Alternatives considered**:
+
 - Keep `enable-banking` — rejected because it's inconsistent with the other three (`n26`, `ibkr`, `scalable` all match their ids exactly).
 
 **Rationale**: One canonical naming scheme. The importer `id` is the stable key used for config lookup; the route should mirror it.
@@ -50,6 +55,7 @@ Key constraints:
 **Chosen**: Extract a shared Svelte component that encapsulates the common config-page pattern: load config on mount, Form/JSON toggle, textarea for JSON mode, slot for the form component, Save/Cancel/Load defaults/Reset buttons, error display, and reset confirmation dialog.
 
 **Alternatives considered**:
+
 - Copy the IBKR page for each provider — rejected because it triples ~130 lines of near-identical code and makes future changes (e.g., adding a new button) require editing four files.
 - Fully generic page driven by importer metadata — rejected because each provider has unique extra actions (Scalable token paste, Enable Banking connect/disconnect) that don't fit a purely metadata-driven approach.
 

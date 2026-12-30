@@ -30,13 +30,7 @@
 		afterReset?: () => Promise<void>;
 	}
 
-	let {
-		importerId,
-		title,
-		formComponent: Form,
-		beforeReset,
-		afterReset
-	}: Props = $props();
+	let { importerId, title, formComponent: Form, beforeReset, afterReset }: Props = $props();
 
 	const importer = listImporters().find((i) => i.id === importerId)!;
 

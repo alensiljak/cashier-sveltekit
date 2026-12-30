@@ -262,10 +262,7 @@ export function resolveAccount(input: ResolveAccountInput): AccountResolution | 
  * account under it, deduplicated and sorted. Empty when the book has no such
  * accounts — the caller then offers a free-text input.
  */
-export function extractBrokerNames(
-	accountNames: string[],
-	parent = 'Assets:Investment'
-): string[] {
+export function extractBrokerNames(accountNames: string[], parent = 'Assets:Investment'): string[] {
 	const prefix = `${parent}:`;
 	const names = new Set<string>();
 	for (const name of accountNames) {

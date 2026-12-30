@@ -256,7 +256,7 @@
 			{#each brokers as b (b)}<option value={b}></option>{/each}
 		</datalist>
 		{#if brokerHint}
-			<span class="text-xs text-warning">
+			<span class="text-warning text-xs">
 				Important: needed to fill {'{broker}'} in the templates below — without a broker name, those
 				layers are skipped.
 			</span>

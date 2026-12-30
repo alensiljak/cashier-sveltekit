@@ -493,7 +493,9 @@
 						<code class="font-mono text-xs">scripts/scalable_token.py</code> on your computer and
 						paste the tokens on the configuration page first.
 					</p>
-					<a class="btn btn-primary btn-sm self-start" href="/importers/scalable">Go to Configuration</a>
+					<a class="btn btn-primary btn-sm self-start" href="/importers/scalable">
+						Go to Configuration
+					</a>
 				</div>
 			</div>
 		{:else if error && !overview}

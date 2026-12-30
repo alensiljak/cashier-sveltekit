@@ -3,8 +3,4 @@
 	import IbkrConfigForm from '#lib/importers/ibkr/IbkrConfigForm.svelte';
 </script>
 
-<ImporterConfigPage
-	importerId="ibkr"
-	title="Interactive Brokers"
-	formComponent={IbkrConfigForm}
-/>
+<ImporterConfigPage importerId="ibkr" title="Interactive Brokers" formComponent={IbkrConfigForm} />

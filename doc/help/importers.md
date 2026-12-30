@@ -124,7 +124,7 @@ The Enable Banking importer is not file-based either: it reads your bank account
 
 | Key                                        | Meaning                                                                      |
 | ------------------------------------------ | ---------------------------------------------------------------------------- |
-| `cashAccount`                            | The bank account the file belongs to; the cash leg of every row.             |
+| `cashAccount`                              | The bank account the file belongs to; the cash leg of every row.             |
 | `currency`                                 | Account currency (default `EUR`).                                            |
 | `defaultExpense`, `defaultIncome`          | Account for payments no rule categorised (default: the placeholder account). |
 | `brokerName`                               | The broker name, filling `{broker}` in the account templates.                |

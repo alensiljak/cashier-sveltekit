@@ -364,11 +364,13 @@
 			<div class="card bg-base-200">
 				<div class="card-body gap-3 p-4">
 					<p class="text-sm">
-						Not connected to Enable Banking on this device yet. Open the configuration
-						page, paste the application ID and private key from the Enable Banking Control
-						Panel, and connect a bank.
+						Not connected to Enable Banking on this device yet. Open the configuration page, paste
+						the application ID and private key from the Enable Banking Control Panel, and connect a
+						bank.
 					</p>
-					<a class="btn btn-primary btn-sm self-start" href="/importers/enablebanking">Go to Configuration</a>
+					<a class="btn btn-primary btn-sm self-start" href="/importers/enablebanking">
+						Go to Configuration
+					</a>
 				</div>
 			</div>
 		{:else if error && !sessions.length}
@@ -411,7 +413,9 @@
 						<p class="text-sm">
 							No bank connected on this device yet — connect one from the configuration page.
 						</p>
-						<a class="btn btn-primary btn-sm self-start" href="/importers/enablebanking">Go to Configuration</a>
+						<a class="btn btn-primary btn-sm self-start" href="/importers/enablebanking">
+							Go to Configuration
+						</a>
 					</div>
 				</div>
 			{/if}
