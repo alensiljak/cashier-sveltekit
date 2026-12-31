@@ -7,6 +7,7 @@
 	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import { isMoney, loadFiatCurrencies } from '#lib/services/fiatCurrencies';
 	import { SettingKeys, settings } from '#lib/settings';
+	import { formatAmount } from '#lib/utils/formatter';
 
 	interface DayEntry {
 		date: string;
@@ -22,6 +23,14 @@
 		isOutlier: boolean;
 	}
 
+	interface MonthGroup {
+		key: string;
+		label: string;
+		income: MonthDetail;
+		expenses: MonthDetail;
+		net: number;
+	}
+
 	const currentYear = new Date().getFullYear();
 	const availableYears = Array.from({ length: 10 }, (_, i) => currentYear - i);
 
@@ -31,15 +40,14 @@
 	let months = $state<string[]>([]);
 	let incomeData = $state<number[]>([]);
 	let expensesData = $state<number[]>([]);
-	let incomeMonths = $state<MonthDetail[]>([]);
-	let expenseMonths = $state<MonthDetail[]>([]);
-	let incomeExpanded = $state(false);
-	let expensesExpanded = $state(false);
+	let monthGroups = $state<MonthGroup[]>([]);
+	let expanded = $state(false);
 
 	let maxIncome = $derived(incomeData.reduce((m, v) => Math.max(m, v), 1));
 	let maxExpenses = $derived(expensesData.reduce((m, v) => Math.max(m, v), 1));
 	let incomeTotal = $derived(incomeData.reduce((s, v) => s + v, 0));
 	let expensesTotal = $derived(expensesData.reduce((s, v) => s + v, 0));
+	let netTotal = $derived(incomeTotal - expensesTotal);
 
 	function getLast12Months() {
 		const now = new Date();
@@ -205,11 +213,18 @@
 			const rawIncome = markOutliers(buildDetails(monthList, incomeMap));
 			const rawExpenses = markOutliers(buildDetails(monthList, expenseMap));
 
-			months = [...monthList].reverse().map((m) => m.label);
-			incomeData = [...rawIncome].reverse().map((m) => m.total);
-			expensesData = [...rawExpenses].reverse().map((m) => m.total);
-			incomeMonths = [...rawIncome].reverse();
-			expenseMonths = [...rawExpenses].reverse();
+			const incomeRev = [...rawIncome].reverse();
+			const expenseRev = [...rawExpenses].reverse();
+			months = incomeRev.map((m) => m.label);
+			incomeData = incomeRev.map((m) => m.total);
+			expensesData = expenseRev.map((m) => m.total);
+			monthGroups = incomeRev.map((income, i) => ({
+				key: income.key,
+				label: income.label,
+				income,
+				expenses: expenseRev[i],
+				net: income.total - expenseRev[i].total
+			}));
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {
@@ -254,130 +269,157 @@
 				<div class="text-base-content/50 py-12 text-center text-sm">No data available.</div>
 			{/if}
 
-			{#if incomeMonths.length > 0 || expenseMonths.length > 0}
-				<div class="mt-6 flex flex-col gap-3">
-					<!-- Income breakdown -->
-					<AccordionSection
-						title="Income"
-						badge={incomeTotal > 0 ? incomeTotal.toFixed(2) : undefined}
-						expanded={incomeExpanded}
-						onToggle={() => (incomeExpanded = !incomeExpanded)}
-					>
-						<div class="divide-base-200 flex flex-col divide-y">
-							{#each incomeMonths as month}
-								<details class="group">
-									<summary
-										class="flex cursor-pointer list-none items-center justify-between py-2 [&::-webkit-details-marker]:hidden"
-									>
-										<div class="flex items-center gap-2">
-											{#if month.isOutlier}
-												<span class="text-warning text-xs font-bold" title="Unusual amount">!</span>
-											{/if}
-											<span class="text-sm">{month.label}</span>
-										</div>
-										<div class="flex items-center gap-2">
-											<div class="bg-base-300 h-1.5 w-12 overflow-hidden rounded-full">
-												<div
-													class="bg-success h-full rounded-full"
-													style="width: {((month.total / maxIncome) * 100).toFixed(0)}%"
-												></div>
-											</div>
-											<span
-												class={[
-													'w-20 text-right font-mono text-sm tabular-nums',
-													{ 'text-warning': month.isOutlier }
-												]}
-											>
-												{month.total.toFixed(2)}
-											</span>
-											<span
-												class="text-base-content/40 text-xs transition-transform group-open:rotate-90"
-											>
-												▶
-											</span>
-										</div>
-									</summary>
-									<div class="mb-2 ml-4 flex flex-col">
-										<a
-											href={txSearchUrl('^Income', month.key)}
-											class="text-primary px-2 py-1 text-xs hover:underline"
-										>
-											All transactions — {month.label}
-										</a>
-										{#each month.days as day}
-											<a
-												href={txSearchUrl('^Income', undefined, day.date)}
-												class="hover:bg-base-200 flex items-center justify-between rounded px-2 py-1 text-sm"
-											>
-												<span class="text-base-content/70">{day.label}</span>
-												<span class="font-mono tabular-nums">{day.amount.toFixed(2)}</span>
-											</a>
-										{/each}
-									</div>
-								</details>
-							{/each}
-						</div>
-					</AccordionSection>
+			{#if monthGroups.length > 0}
+				{#snippet headerTotals()}
+					<div class="flex items-center gap-3 text-sm font-normal">
+						<span class="text-success font-mono tabular-nums" title="Total income for the period">
+							+{formatAmount(incomeTotal, 2)}
+						</span>
+						<span class="text-error font-mono tabular-nums" title="Total expenses for the period">
+							-{formatAmount(expensesTotal, 2)}
+						</span>
+						<span
+							class={['font-mono tabular-nums', netTotal >= 0 ? 'text-success' : 'text-error']}
+							title="Net for the period"
+						>
+							Net {formatAmount(netTotal, 2)}
+						</span>
+					</div>
+				{/snippet}
 
-					<!-- Expenses breakdown -->
+				<div class="mt-6 flex flex-col gap-3">
 					<AccordionSection
-						title="Expenses"
-						badge={expensesTotal > 0 ? expensesTotal.toFixed(2) : undefined}
-						expanded={expensesExpanded}
-						onToggle={() => (expensesExpanded = !expensesExpanded)}
+						title="Monthly"
+						{expanded}
+						onToggle={() => (expanded = !expanded)}
+						headerExtra={headerTotals}
 					>
 						<div class="divide-base-200 flex flex-col divide-y">
-							{#each expenseMonths as month}
-								<details class="group">
-									<summary
-										class="flex cursor-pointer list-none items-center justify-between py-2 [&::-webkit-details-marker]:hidden"
-									>
-										<div class="flex items-center gap-2">
-											{#if month.isOutlier}
-												<span class="text-warning text-xs font-bold" title="Unusual amount">!</span>
-											{/if}
-											<span class="text-sm">{month.label}</span>
-										</div>
-										<div class="flex items-center gap-2">
-											<div class="bg-base-300 h-1.5 w-12 overflow-hidden rounded-full">
-												<div
-													class="bg-error h-full rounded-full"
-													style="width: {((month.total / maxExpenses) * 100).toFixed(0)}%"
-												></div>
-											</div>
-											<span
-												class={[
-													'w-20 text-right font-mono text-sm tabular-nums',
-													{ 'text-warning': month.isOutlier }
-												]}
-											>
-												{month.total.toFixed(2)}
-											</span>
-											<span
-												class="text-base-content/40 text-xs transition-transform group-open:rotate-90"
-											>
-												▶
-											</span>
-										</div>
-									</summary>
-									<div class="mb-2 ml-4 flex flex-col">
-										<a
-											href={txSearchUrl('^Expenses', month.key)}
-											class="text-primary px-2 py-1 text-xs hover:underline"
+							{#each monthGroups as group (group.key)}
+								<div class="py-2">
+									<!-- Month header: name + net -->
+									<div class="flex items-center justify-between py-1">
+										<span class="text-sm font-medium">{group.label}</span>
+										<span
+											class={[
+												'font-mono text-sm tabular-nums',
+												group.net >= 0 ? 'text-success' : 'text-error'
+											]}
 										>
-											All transactions — {month.label}
-										</a>
-										{#each month.days as day}
-											<a
-												href={txSearchUrl('^Expenses', undefined, day.date)}
-												class="hover:bg-base-200 flex items-center justify-between rounded px-2 py-1 text-sm"
-											>
-												<span class="text-base-content/70">{day.label}</span>
-												<span class="font-mono tabular-nums">{day.amount.toFixed(2)}</span>
-											</a>
-										{/each}
+											Net {formatAmount(group.net, 2)}
+										</span>
 									</div>
-								</details>
+
+									<!-- Income row -->
+									<details class="group">
+										<summary
+											class="flex cursor-pointer list-none items-center justify-between py-1 [&::-webkit-details-marker]:hidden"
+										>
+											<div class="flex items-center gap-2">
+												{#if group.income.isOutlier}
+													<span class="text-warning text-xs font-bold" title="Unusual amount">
+														!
+													</span>
+												{/if}
+												<span class="text-base-content/60 w-16 text-xs">Income</span>
+											</div>
+											<div class="flex items-center gap-2">
+												<div class="bg-base-300 h-1.5 w-12 overflow-hidden rounded-full">
+													<div
+														class="bg-success h-full rounded-full"
+														style="width: {((group.income.total / maxIncome) * 100).toFixed(0)}%"
+													></div>
+												</div>
+												<span
+													class={[
+														'w-24 text-right font-mono text-sm tabular-nums',
+														{ 'text-warning': group.income.isOutlier }
+													]}
+												>
+													{formatAmount(group.income.total, 2)}
+												</span>
+												<span
+													class="text-base-content/40 text-xs transition-transform group-open:rotate-90"
+												>
+													▶
+												</span>
+											</div>
+										</summary>
+										<div class="mb-2 ml-4 flex flex-col">
+											<a
+												href={txSearchUrl('^Income', group.key)}
+												class="text-primary px-2 py-1 text-xs hover:underline"
+											>
+												All transactions — {group.label}
+											</a>
+											{#each group.income.days as day}
+												<a
+													href={txSearchUrl('^Income', undefined, day.date)}
+													class="hover:bg-base-200 flex items-center justify-between rounded px-2 py-1 text-sm"
+												>
+													<span class="text-base-content/70">{day.label}</span>
+													<span class="font-mono tabular-nums">{formatAmount(day.amount, 2)}</span>
+												</a>
+											{/each}
+										</div>
+									</details>
+
+									<!-- Expenses row -->
+									<details class="group">
+										<summary
+											class="flex cursor-pointer list-none items-center justify-between py-1 [&::-webkit-details-marker]:hidden"
+										>
+											<div class="flex items-center gap-2">
+												{#if group.expenses.isOutlier}
+													<span class="text-warning text-xs font-bold" title="Unusual amount">
+														!
+													</span>
+												{/if}
+												<span class="text-base-content/60 w-16 text-xs">Expenses</span>
+											</div>
+											<div class="flex items-center gap-2">
+												<div class="bg-base-300 h-1.5 w-12 overflow-hidden rounded-full">
+													<div
+														class="bg-error h-full rounded-full"
+														style="width: {((group.expenses.total / maxExpenses) * 100).toFixed(
+															0
+														)}%"
+													></div>
+												</div>
+												<span
+													class={[
+														'w-24 text-right font-mono text-sm tabular-nums',
+														{ 'text-warning': group.expenses.isOutlier }
+													]}
+												>
+													{formatAmount(group.expenses.total, 2)}
+												</span>
+												<span
+													class="text-base-content/40 text-xs transition-transform group-open:rotate-90"
+												>
+													▶
+												</span>
+											</div>
+										</summary>
+										<div class="mb-2 ml-4 flex flex-col">
+											<a
+												href={txSearchUrl('^Expenses', group.key)}
+												class="text-primary px-2 py-1 text-xs hover:underline"
+											>
+												All transactions — {group.label}
+											</a>
+											{#each group.expenses.days as day}
+												<a
+													href={txSearchUrl('^Expenses', undefined, day.date)}
+													class="hover:bg-base-200 flex items-center justify-between rounded px-2 py-1 text-sm"
+												>
+													<span class="text-base-content/70">{day.label}</span>
+													<span class="font-mono tabular-nums">{formatAmount(day.amount, 2)}</span>
+												</a>
+											{/each}
+										</div>
+									</details>
+								</div>
 							{/each}
 						</div>
 					</AccordionSection>
