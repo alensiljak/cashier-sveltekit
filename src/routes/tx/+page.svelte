@@ -20,6 +20,7 @@
 	import type { StoredXact } from '#lib/storage/crdtXactStore';
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import type { ValidationIssue } from '#lib/data/validation';
+	import { unknownAccountIssues } from '#lib/data/validation';
 
 	Notifier.init();
 
@@ -181,14 +182,12 @@
 				const knownAccounts = new Set(
 					(await fullLedgerService.getAllAccounts()).map((a) => a.name)
 				);
-				for (const p of tx.postings) {
-					if (p.account && !knownAccounts.has(p.account)) {
-						issues.push({
-							kind: 'warning',
-							message: `Account "${p.account}" not found in full ledger`
-						});
-					}
-				}
+				issues.push(
+					...unknownAccountIssues(
+						tx.postings.map((p) => p.account ?? ''),
+						knownAccounts
+					)
+				);
 			} catch {
 				// best-effort
 			}
