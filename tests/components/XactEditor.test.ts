@@ -48,7 +48,12 @@ import { SelectionModeMetadata } from '#lib/settings';
 import { Account } from '#lib/data/model';
 import { loadAccount } from '#lib/services/accountsService';
 import { makeXact } from '../helpers/factories';
-import { navigationMock, resetAppMocks } from '../helpers/renderRoute';
+import {
+	navigationMock,
+	resetAppMocks,
+	ledgerWorkerMock,
+	resetLedgerWorkerMock
+} from '../helpers/renderRoute';
 
 const twoPostings = () =>
 	makeXact({
@@ -60,6 +65,7 @@ const twoPostings = () =>
 
 beforeEach(() => {
 	resetAppMocks();
+	resetLedgerWorkerMock();
 	selectionMetadata.set(undefined);
 	xact.set(twoPostings());
 });
@@ -186,5 +192,52 @@ describe('XactEditor', () => {
 		await vi.waitFor(() => {
 			expect(get(xact).flag).toBe('!');
 		});
+	});
+
+	it('warns live when a posting account is not open in the ledger (renamed account)', async () => {
+		ledgerWorkerMock.isLoaded = true;
+		ledgerWorkerMock.getAllAccounts.mockImplementation(async () => [
+			{ name: 'Expenses:Groceries', currencies: ['EUR'] },
+			{ name: 'Assets:Investment:Easybank:Easy-Verrechnungskonto-EUR', currencies: ['EUR'] }
+		]);
+		xact.set(
+			makeXact({
+				postings: [
+					{ account: 'Expenses:Groceries', amount: 45.5, currency: 'EUR' },
+					{
+						account: 'Assets:Investments:Easybank:Easy-Verrechnungskonto-EUR',
+						currency: 'EUR'
+					}
+				]
+			})
+		);
+
+		const { findByText } = render(XactEditor);
+
+		// the account check is debounced (500ms), so allow beyond the default timeout
+		const warning = await findByText(/not open in the ledger/, {}, { timeout: 3000 });
+		expect(warning.textContent).toContain(
+			'"Assets:Investments:Easybank:Easy-Verrechnungskonto-EUR"'
+		);
+		expect(warning.textContent).toContain(
+			'did you mean "Assets:Investment:Easybank:Easy-Verrechnungskonto-EUR"?'
+		);
+	});
+
+	it('shows no account warning when every posting account is open in the ledger', async () => {
+		ledgerWorkerMock.isLoaded = true;
+		ledgerWorkerMock.getAllAccounts.mockImplementation(async () => [
+			{ name: 'Expenses:Groceries', currencies: ['EUR'] },
+			{ name: 'Assets:Bank:Checking', currencies: ['EUR'] }
+		]);
+
+		const { queryByText } = render(XactEditor);
+
+		await vi.waitFor(() => {
+			expect(ledgerWorkerMock.getAllAccounts).toHaveBeenCalled();
+		});
+		// let the debounced account check (500ms) actually run before asserting
+		await new Promise((resolve) => setTimeout(resolve, 700));
+		expect(queryByText(/not open in the ledger/)).toBeNull();
 	});
 });

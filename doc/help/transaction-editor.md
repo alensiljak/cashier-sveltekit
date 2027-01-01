@@ -17,6 +17,8 @@ Two buttons mark the transaction's Beancount flag:
 
 If a posting is missing its account, a "Has uncategorized postings" notice appears and the flag is forced to `!`. If the postings for a currency don't sum to zero, an "unbalanced" notice appears next to the flags.
 
+While the full ledger is loaded, every posting's account is also checked against the accounts open in your book. If an account is not open — because it was renamed or moved in the ledger, closed, or never opened — a warning appears next to the flags (and in the toolbar indicator), naming the account and suggesting the closest matching open account when one is similar enough. The warning is informational: saving is not blocked, since a brand-new account may be intentional.
+
 ## Postings
 
 The Postings panel shows a running sum of all posting amounts, for a quick balance check.

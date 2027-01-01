@@ -9,12 +9,13 @@
 	import Notifier from '#lib/utils/notifier';
 	import appService from '#lib/services/appService';
 	import { ensureInitialized, validateSource } from '#lib/services/rustledger';
+	import fullLedgerService from '#lib/services/ledgerWorkerClient';
 	import { resolveAccountSelection } from '#lib/services/accountsService';
 	import { SelectionModeMetadata } from '#lib/settings';
 	import { getEmptyPostingIndex, xactToBeancountText } from '#lib/utils/xactUtils';
 	import { debounce } from '#lib/utils/debounce';
 	import { Posting } from '#lib/data/model';
-	import type { ValidationIssue } from '#lib/data/validation';
+	import { unknownAccountIssues, type ValidationIssue } from '#lib/data/validation';
 	import SigmaIcon from '@lucide/svelte/icons/sigma';
 	import UserIcon from '@lucide/svelte/icons/user';
 	import FileTextIcon from '@lucide/svelte/icons/file-text';
@@ -78,6 +79,9 @@
 	let hasPlaceholder = $derived($xact?.postings?.some((p) => !p.account) ?? false);
 
 	let liveIssues = $state<ValidationIssue[]>([]);
+	let wasmIssues = $state<ValidationIssue[]>([]);
+	let accountIssues = $state<ValidationIssue[]>([]);
+	let knownAccounts = $state<ReadonlySet<string> | null>(null);
 
 	// Error codes that only make sense with full-ledger context (open/close directives,
 	// commodity declarations, prior lots, balance assertions). Validating a single
@@ -118,7 +122,7 @@
 	 */
 	function applyLiveIssues(next: ValidationIssue[]) {
 		liveIssues = next;
-		onValidationChange?.(liveIssues);
+		onValidationChange?.(next);
 	}
 
 	/**
@@ -127,22 +131,20 @@
 	 */
 	async function validateXactSource(source: string) {
 		if (!source) {
-			applyLiveIssues([]);
+			wasmIssues = [];
 			return;
 		}
 		try {
 			await ensureInitialized();
 			const result = validateSource(source);
-			applyLiveIssues(
-				result.errors
-					.filter((err) => !LEDGER_CONTEXT_ERROR_CODES.has(err.code ?? ''))
-					.map((err) => ({
-						kind: err.severity === 'error' ? 'error' : ('warning' as const),
-						message: err.message
-					}))
-			);
+			wasmIssues = result.errors
+				.filter((err) => !LEDGER_CONTEXT_ERROR_CODES.has(err.code ?? ''))
+				.map((err) => ({
+					kind: err.severity === 'error' ? 'error' : ('warning' as const),
+					message: err.message
+				}));
 		} catch {
-			applyLiveIssues([]);
+			wasmIssues = [];
 		}
 	}
 
@@ -159,6 +161,51 @@
 		const hasAnyAmount = $xact?.postings?.some((p) => p.amount != null) ?? false;
 		const source = hasAnyAmount && $xact ? xactToBeancountText($xact) : '';
 		debouncedValidate(source);
+	});
+
+	// The single-transaction WASM check has no ledger context (E1001 is filtered out
+	// above), so account existence is checked against the loaded ledger separately —
+	// this catches accounts renamed or moved in the book, e.g. a scheduled-transaction
+	// template still posting to the old name.
+	const ledgerVersion = fullLedgerService.version;
+
+	$effect(() => {
+		void $ledgerVersion;
+		if (!fullLedgerService.isLoaded) {
+			knownAccounts = null;
+			return;
+		}
+		let cancelled = false;
+		fullLedgerService
+			.getAllAccounts()
+			.then((accounts) => {
+				if (!cancelled) knownAccounts = new Set(accounts.map((a) => a.name));
+			})
+			.catch(() => {
+				if (!cancelled) knownAccounts = null;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	// Debounced like the WASM check: the effect below re-runs on every xact store
+	// change (each keystroke), but the account list only changes on pick/reload.
+	// Suggestions are additionally memoized per account list (see validation.ts).
+	const debouncedAccountCheck = debounce(
+		(accounts: string[], known: ReadonlySet<string> | null) => {
+			accountIssues = known ? unknownAccountIssues(accounts, known) : [];
+		},
+		500
+	);
+
+	$effect(() => {
+		const accounts = ($xact?.postings ?? []).map((p) => p.account ?? '');
+		debouncedAccountCheck(accounts, knownAccounts);
+	});
+
+	$effect(() => {
+		applyLiveIssues([...wasmIssues, ...accountIssues]);
 	});
 
 	$effect(() => {
